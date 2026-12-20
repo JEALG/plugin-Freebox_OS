@@ -5,11 +5,23 @@ if (!isConnect('admin')) {
 ?>
 <form class="form-horizontal">
     <fieldset>
+        <div class="col-xs-12" id="hostInfo" style="margin-bottom:10px;">
+            <legend style="padding-left:0;margin-left:0;"><i class="fas fa-info-circle"></i> {{Informations de l'appareil}}</legend>
+            <table class="table table-bordered table-condensed" id="table_hostInfo">
+                <tbody>
+                    <tr>
+                        <td colspan="4" class="text-center">{{Chargement...}}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="text-center" id="hostInfo_icon"></div>
+        </div>
+        <div class="clearfix"></div>
         <ul class="nav nav-tabs expertModeVisible" role="tablist">
             <li class="active"><a href="#PortForwarding" role="tab" data-toggle="tab">{{Gestion des ports}}</a></li>
             <li><a href="#WakeOnLAN" role="tab" data-toggle="tab">{{Wake on LAN}}</a></li>
         </ul>
-        <div class="tab-content">
+        <div class="tab-content" id="outilReseau_tabs">
             <div class="tab-pane active" id="PortForwarding">
                 <br />
                 <div class="EnregistrementDisplay">
@@ -84,7 +96,181 @@ if (!isConnect('admin')) {
     </fieldset>
 </form>
 
+<style>
+    #outilReseau_tabs .tab-pane::after {
+        content: '';
+        display: table;
+        clear: both;
+    }
+
+    #hostInfo_icon {
+        margin: 5px 0 15px;
+    }
+
+    #hostInfo_icon .hostInfo_tile {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    #hostInfo_icon .hostInfo_card {
+        position: relative;
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: 110px;
+        height: 110px;
+        padding: 8px;
+        box-sizing: border-box;
+        border: 1px solid rgba(128, 128, 128, 0.35);
+        border-radius: 12px;
+        background-color: rgba(128, 128, 128, 0.12);
+    }
+
+    #hostInfo_icon .hostInfo_card img {
+        display: block;
+        max-height: 75px;
+        max-width: 80px;
+    }
+
+    #hostInfo_icon .hostInfo_name {
+        margin-top: 6px;
+        max-width: 130px;
+        font-size: 0.9em;
+        line-height: 1.2;
+        text-align: center;
+        word-break: break-word;
+        /* 2 lignes maximum */
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    #hostInfo_icon .hostInfo_state {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        font-size: 8px;
+    }
+
+    #hostInfo_icon .hostInfo_on {
+        background-color: #4caf50;
+    }
+
+    #hostInfo_icon .hostInfo_off {
+        background-color: #333;
+    }
+</style>
+
 <script>
+    function loadHostInfo() {
+        $.ajax({
+            type: 'POST',
+            url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
+            data: {
+                action: 'HostInfo',
+                id: SelectEquipement
+            },
+            dataType: 'json',
+            global: false,
+            error: function(request, status, error) {
+                $('#table_hostInfo tbody td').text('{{Informations indisponibles}}');
+            },
+            success: function(data) {
+                if (data.state != 'ok') {
+                    $('#table_hostInfo tbody td').text(data.result);
+                    return;
+                }
+                fillHostInfo(data.result);
+            }
+        });
+    }
+
+    function fillHostInfo(_info) {
+        var type = _info.host_type || '';
+        if (_info.host_category) {
+            type += (type ? ' / ' : '') + _info.host_category;
+        }
+        var rows = [
+            ['{{Nom}}', _info.name],
+            ['{{État}}', _info.state],
+            ['{{Adresse IPv4}}', _info.ipv4],
+            ['{{Adresse IPv6}}', _info.ipv6],
+            ['{{Adresse MAC}}', _info.mac],
+            ['{{Fabricant}}', _info.vendor],
+            ['{{Type}}', type],
+            ['{{Connexion}}', _info.connection],
+            ['{{Contrôle parental}}', _info.parental],
+            ['{{Première activité}}', _info.first_activity],
+            ['{{Dernière activité}}', _info.last_activity],
+            ['{{Dernière joignabilité}}', _info.last_reachable]
+        ];
+        // Tous les champs restent affichés (même disposition pour tous les équipements) : « - » si vide
+        rows.forEach(function(row) {
+            if (Array.isArray(row[1]) ? row[1].length == 0 : (row[1] === undefined || row[1] === null || row[1] === '')) {
+                row[1] = '-';
+            }
+        });
+        // Ligne de deux informations (libellé + valeur, valeur sur plusieurs lignes si tableau)
+        var makeRow = function(pair) {
+            var tr = $('<tr>');
+            pair.forEach(function(row) {
+                if (!row) {
+                    tr.append($('<td>'), $('<td>'));
+                    return;
+                }
+                var value = $('<td>');
+                (Array.isArray(row[1]) ? row[1] : [row[1]]).forEach(function(line, index) {
+                    if (index > 0) {
+                        value.append('<br/>');
+                    }
+                    value.append(document.createTextNode(line));
+                });
+                tr.append($('<td style="width:20%;font-weight:bold;">').text(row[0]), value);
+            });
+            return tr;
+        };
+        // Accès réseau, sous les adresses IP : IP fixe sur une ligne, listes blanche et noire sur la suivante
+        var access = [
+            [['{{IP fixe}}', _info.static_lease ? '{{Oui}}' : '{{Non}}'], null],
+            [['{{Liste blanche}}', _info.whitelist ? '{{Oui}}' : '{{Non}}'], ['{{Liste noire}}', _info.blacklist ? '{{Oui}}' : '{{Non}}']]
+        ];
+        var tbody = $('#table_hostInfo tbody').empty();
+        // Deux informations par ligne
+        for (var i = 0; i < rows.length; i += 2) {
+            if (i == 4) {
+                access.forEach(function(pair) {
+                    tbody.append(makeRow(pair));
+                });
+            }
+            tbody.append(makeRow([rows[i], rows[i + 1]]));
+        }
+        // Carte de l'appareil : icône, nom et pastille d'état (vert = connecté, noir = déconnecté)
+        $('#hostInfo_icon').empty();
+        if (_info.icon) {
+            var card = $('<div class="hostInfo_card">').attr('title', _info.active ? '{{Connecté}}' : '{{Déconnecté}}');
+            card.append($('<img>').attr('src', _info.icon).attr('alt', _info.host_type || ''));
+            var name = $('<div class="hostInfo_name">').text(_info.name || '').attr('title', _info.name || '');
+            card.append($('<span class="hostInfo_state">')
+                .addClass(_info.active ? 'hostInfo_on' : 'hostInfo_off')
+                .append($('<i class="fas fa-power-off">')));
+            $('#hostInfo_icon').append($('<div class="hostInfo_tile">').append(card, name));
+        }
+        if (!_info.live) {
+            tbody.append($('<tr>').append($('<td colspan="4" class="text-center" style="font-style:italic;">').text('{{Box injoignable : informations enregistrées lors de la dernière mise à jour}}')));
+        }
+    }
+    loadHostInfo();
+
     function loadRedirTable() {
         $.ajax({
             type: 'POST',

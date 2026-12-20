@@ -153,9 +153,14 @@ class Free_Refresh
         } else {
             $search = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/', true, true, true);
             $DHCP_list = null;
+            $staticLeases = array(); // Adresses MAC avec une IP fixe
             if (isset($search['result'])) {
                 //log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ Nettoyage : :/fg:');
                 foreach ($search['result'] as $searchs) {
+                    $leaseMac = Free_Refresh::macKey($searchs['mac'] ?? '');
+                    if ($leaseMac !== '') {
+                        $staticLeases[$leaseMac] = true;
+                    }
                     if ($DHCP_list == null) {
                         $DHCP_list = $searchs['hostname'] . '(' . $searchs['ip'] . ')';
                     } else {
@@ -173,10 +178,24 @@ class Free_Refresh
                     return strcmp($a, $b);
                 });
                 // Étape 3: Convertir le tableau trié en une chaîne séparée par |
-                $$DHCP_list = implode('|', $tableau);
+                $DHCP_list = implode('|', $tableau);
                 log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Appareil(s) avec adresse IP fixe', __FILE__)) . ' ::/fg: ' . $DHCP_list);
             } else {
                 log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ Liste des appareils avec adresse IP fixe vide:/fg:');
+            }
+            // Configuration « Baux_statique » des commandes réseau (lue par la fenêtre outil réseau) : true si l'appareil a une IP fixe, false sinon
+            // null = réponse sans liste (aucun bail statique) ; false = erreur, rien n'est modifié
+            if ($search === null || (is_array($search) && !empty($search['success']))) {
+                foreach (Free_Refresh::networkCmdsByMac() as $networkMac => $cmdList) {
+                    $isStatic = isset($staticLeases[$networkMac]);
+                    foreach ($cmdList as $networkCmd) {
+                        if ($networkCmd->getConfiguration('Baux_statique', false) !== $isStatic) {
+                            $networkCmd->setConfiguration('Baux_statique', $isStatic);
+                            $networkCmd->save(true);
+                            log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Bail statique', __FILE__)) . ' : ' . $networkCmd->getName() . ' : ' . ($isStatic ? 'true' : 'false'));
+                        }
+                    }
+                }
             }
             $result = array(
                 "list_DHCP" => $DHCP_list
@@ -189,6 +208,34 @@ class Free_Refresh
             $para_resultC = array('nb' => 0, 1 => null, 2 => null, 3 => null);
             Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultC, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
         }
+    }
+    // Adresse MAC sans séparateur ni casse : 64:C0:45:0A:89:A2, 64-c0-45-0a-89-a2 et 64c0450a89a2 donnent la même clé
+    private static function macKey($mac)
+    {
+        $mac = strtoupper(preg_replace('/[^0-9a-f]/i', '', (string) $mac));
+        return (strlen($mac) == 12) ? $mac : '';
+    }
+    // Commandes des équipements Réseau et Réseau invité, par adresse MAC (configuration mac_address, sinon logicalId ether-xx:xx:...)
+    private static function networkCmdsByMac()
+    {
+        $networkCmds = array();
+        $logicalinfo = Freebox_OS::getlogicalinfo();
+        foreach (array($logicalinfo['networkID'], $logicalinfo['networkwifiguestID']) as $networkLogicalId) {
+            $networkEq = eqLogic::byLogicalId($networkLogicalId, 'Freebox_OS');
+            if (!is_object($networkEq)) {
+                continue;
+            }
+            foreach ($networkEq->getCmd('info') as $networkCmd) {
+                $networkMac = Free_Refresh::macKey($networkCmd->getConfiguration('mac_address', ''));
+                if ($networkMac === '' && stripos($networkCmd->getLogicalId(), 'ether-') === 0) {
+                    $networkMac = Free_Refresh::macKey(substr($networkCmd->getLogicalId(), 6));
+                }
+                if ($networkMac !== '') {
+                    $networkCmds[$networkMac][] = $networkCmd;
+                }
+            }
+        }
+        return $networkCmds;
     }
     private static function refresh_parental($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null,  $para_Value_calcul = null, $para_Config_eq = null)
     {
@@ -233,8 +280,27 @@ class Free_Refresh
             // --> MAC
             $macs = null;
             if (isset($resultPA['macs'])) {
+                // Commandes et noms des appareils connus dans les équipements réseau (Réseau et Réseau invité), par adresse MAC
+                $profileName = $resultPA['profile_name'] ?? $EqLogics->getName();
+                $networkCmds = Free_Refresh::networkCmdsByMac();
+                $networkNames = array();
+                foreach ($networkCmds as $networkMac => $cmdList) {
+                    $networkNames[$networkMac] = $cmdList[0]->getName();
+                }
+                log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Appareils connus dans les équipements réseau', __FILE__)) . ' : ' . count($networkNames));
+                $profileMacs = array();
                 if ($resultPA['macs'] != null) {
                     foreach ($resultPA['macs'] as $MAC) {
+                        if (is_array($MAC)) {
+                            $MAC = $MAC['mac'] ?? ($MAC['id'] ?? '');
+                        }
+                        $MAC = trim((string) $MAC);
+                        $MAC_key = Free_Refresh::macKey($MAC);
+                        if ($MAC_key !== '' && isset($networkNames[$MAC_key])) {
+                            log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Appareil trouvé dans l\'équipement réseau', __FILE__)) . ' : ' . $networkNames[$MAC_key] . ' (' . $MAC . ')');
+                            $MAC = $networkNames[$MAC_key] . ' (' . $MAC . ')';
+                            $profileMacs[$MAC_key] = true;
+                        }
                         if ($macs == null) {
                             $macs = $MAC;
                         } else {
@@ -243,6 +309,22 @@ class Free_Refresh
                     }
                 } else {
                     $macs =  (__('Aucun appareil associé au profil', __FILE__));
+                }
+                // Configuration « control_parental » des commandes réseau (lue par la fenêtre d'information de l'appareil) :
+                // nom du profil si l'appareil y est associé, effacée s'il ne l'est plus ou si la liste du profil est vide (sans toucher aux autres profils)
+                foreach ($networkCmds as $networkMac => $cmdList) {
+                    foreach ($cmdList as $networkCmd) {
+                        $current = $networkCmd->getConfiguration('control_parental', '');
+                        if (isset($profileMacs[$networkMac])) {
+                            if ($current !== $profileName) {
+                                $networkCmd->setConfiguration('control_parental', $profileName);
+                                $networkCmd->save(true);
+                            }
+                        } elseif ($current === $profileName) {
+                            $networkCmd->setConfiguration('control_parental', '');
+                            $networkCmd->save(true);
+                        }
+                    }
                 }
             }
             $Value_calcul = array('cdayranges' => $cdayranges, 'macs' => $macs);
@@ -1240,6 +1322,29 @@ class Free_Refresh
         $list = 'blacklist,whitelist';
         $para_resultWI = array('nb' => 0, 1 => null, 2 => null, 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultWI, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
+        // Configuration « Liste_blanche » / « Liste_noire » des commandes réseau (lue par la fenêtre outil réseau) : true si l'adresse MAC est dans la liste
+        // false = erreur, rien n'est modifié
+        if (is_array($result) && isset($result['entries'])) {
+            $macFilter = array();
+            foreach ($result['entries'] as $entry) {
+                $entryMac = Free_Refresh::macKey($entry['mac']);
+                if ($entryMac !== '') {
+                    $macFilter[$entryMac][$entry['type']] = true;
+                }
+            }
+            foreach (Free_Refresh::networkCmdsByMac() as $networkMac => $cmdList) {
+                $isWhite = isset($macFilter[$networkMac]['whitelist']);
+                $isBlack = isset($macFilter[$networkMac]['blacklist']);
+                foreach ($cmdList as $networkCmd) {
+                    if ($networkCmd->getConfiguration('Liste_blanche', false) !== $isWhite || $networkCmd->getConfiguration('Liste_noire', false) !== $isBlack) {
+                        $networkCmd->setConfiguration('Liste_blanche', $isWhite);
+                        $networkCmd->setConfiguration('Liste_noire', $isBlack);
+                        $networkCmd->save(true);
+                        log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Liste Noire / Blanche', __FILE__)) . ' : ' . $networkCmd->getName() . ' : whitelist = ' . ($isWhite ? 'true' : 'false') . ' - blacklist = ' . ($isBlack ? 'true' : 'false'));
+                    }
+                }
+            }
+        }
 
         log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('Economie Energie', __FILE__)));
         $result = $Free_API->universal_get('universalAPI', null, null, 'system', true, true, null);

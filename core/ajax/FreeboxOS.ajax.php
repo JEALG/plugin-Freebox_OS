@@ -94,6 +94,92 @@ try {
 			}
 			ajax::success($result);
 			break;
+		case 'HostInfo':
+			// Informations de l'appareil : lecture en direct sur la box, sinon valeurs enregistrées dans la commande.
+			$cmd = $getCmd(init('id'));
+			$logicalinfo = Freebox_OS::getlogicalinfo();
+			$eqLogic = $cmd->getEqLogic();
+			$interface = (is_object($eqLogic) && $eqLogic->getLogicalId() == $logicalinfo['networkwifiguestID']) ? 'wifiguest' : 'pub';
+			$host = (new Free_API())->universal_get('network_ID', $cmd->getLogicalId(), null, $interface, true, false);
+			if (!is_array($host) || !isset($host['id'])) {
+				$host = array();
+			}
+			$formatDate = function ($timestamp) {
+				return (is_numeric($timestamp) && $timestamp > 0) ? date('d/m/Y H:i:s', (int) $timestamp) : '';
+			};
+			$ipv4 = array();
+			$ipv6 = array();
+			foreach ($host['l3connectivities'] ?? array() as $ip) {
+				if (empty($ip['addr']) || empty($ip['active'])) {
+					continue;
+				}
+				if (($ip['af'] ?? '') == 'ipv4') {
+					$ipv4[] = $ip['addr'];
+				} else {
+					$ipv6[] = $ip['addr'];
+				}
+			}
+			if (empty($ipv4) && $cmd->getConfiguration('IPV4', '') != '') {
+				$ipv4[] = $cmd->getConfiguration('IPV4');
+			}
+			if (empty($ipv6) && $cmd->getConfiguration('IPV6', '') != '') {
+				$ipv6[] = $cmd->getConfiguration('IPV6');
+			}
+			$connection = '';
+			$accessPoint = $host['access_point'] ?? array();
+			if (($accessPoint['connectivity_type'] ?? '') == 'wifi') {
+				$wifi = $accessPoint['wifi_information'] ?? array();
+				$bands = array('2d4g' => '2,4 GHz', '5g' => '5 GHz', '6g' => '6 GHz', '60g' => '60 GHz');
+				$details = array();
+				if (!empty($wifi['ssid'])) {
+					$details[] = $wifi['ssid'];
+				}
+				if (!empty($wifi['band'])) {
+					$details[] = $bands[$wifi['band']] ?? $wifi['band'];
+				}
+				if (isset($wifi['signal']) && is_numeric($wifi['signal'])) {
+					$details[] = $wifi['signal'] . ' dBm';
+				}
+				$connection = 'Wifi' . (empty($details) ? '' : ' (' . implode(' - ', $details) . ')');
+			} elseif (($accessPoint['connectivity_type'] ?? '') == 'ethernet') {
+				$connection = 'Ethernet';
+			} elseif ($cmd->getConfiguration('wifiband', '') != '') {
+				$connection = 'Wifi (' . $cmd->getConfiguration('wifiband') . ')';
+			}
+			$state = '';
+			if (isset($host['active'])) {
+				$state = $host['active'] ? __('Connecté', __FILE__) : __('Déconnecté', __FILE__);
+			}
+			// Icône téléchargée depuis la box lors de la recherche des types (data/img/icons/host_<type>.png)
+			$hostType = preg_replace('/[^a-z0-9_]/i', '', (string) ($host['host_type'] ?? $cmd->getConfiguration('host_type', '')));
+			$icon = '';
+			if ($hostType !== '' && file_exists(__DIR__ . '/../../data/img/icons/host_' . $hostType . '.png')) {
+				$icon = 'plugins/Freebox_OS/data/img/icons/host_' . $hostType . '.png';
+			}
+			ajax::success(array(
+				'live' => !empty($host),
+				'icon' => $icon,
+				// Sans réponse de la box : valeur de la commande (1 = connecté)
+				'active' => isset($host['active']) ? (bool) $host['active'] : ($cmd->execCmd() == 1),
+				'name' => $host['primary_name'] ?? $cmd->getName(),
+				'state' => $state,
+				'host_type' => $host['host_type'] ?? $cmd->getConfiguration('host_type', ''),
+				'host_category' => $cmd->getConfiguration('host_category', ''),
+				'vendor' => $host['vendor_name'] ?? '',
+				'mac' => $host['l2ident']['id'] ?? $cmd->getConfiguration('mac_address', ''),
+				'ipv4' => $ipv4,
+				'ipv6' => $ipv6,
+				'connection' => $connection,
+				// Profil de contrôle parental : réponse de la box, sinon configuration « control_parental » de la commande
+				'static_lease' => ($cmd->getConfiguration('Baux_statique', false) === true),
+				'whitelist' => ($cmd->getConfiguration('Liste_blanche', false) === true),
+				'blacklist' => ($cmd->getConfiguration('Liste_noire', false) === true),
+				'parental' => !empty($host['network_control']['name']) ? $host['network_control']['name'] : $cmd->getConfiguration('control_parental', ''),
+				'first_activity' => $formatDate($host['first_activity'] ?? null),
+				'last_activity' => $formatDate($host['last_activity'] ?? null),
+				'last_reachable' => $formatDate($host['last_time_reachable'] ?? null)
+			));
+			break;
 		case 'WakeOnLAN':
 			$Mac = $getCmd(init('id'))->getConfiguration('mac_address', '00:00:00:00:00:00');
 			$option = array(

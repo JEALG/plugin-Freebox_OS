@@ -1130,6 +1130,7 @@ class Free_API
         $API_version = $this->API_version;
         $whitelist = '';
         $blacklist = '';
+        $entries = array(); // Liste brute : array('mac' => ..., 'type' => whitelist|blacklist)
         $Type_log = array(
             "log_request" => true,
             "log_result" => true
@@ -1149,6 +1150,9 @@ class Free_API
                     $comment = " - " . $mac['comment'];
                 }
                 $type = $mac['type'] ?? '';
+                if (!empty($mac['mac']) && ($type == 'whitelist' || $type == 'blacklist')) {
+                    $entries[] = array('mac' => $mac['mac'], 'type' => $type);
+                }
                 if ($type == 'whitelist') {
                     $whitelist .= ($whitelist === '' ? '' : '<br>') . $name . $comment;
                 }
@@ -1156,10 +1160,10 @@ class Free_API
                     $blacklist .= ($blacklist === '' ? '' : '<br>') . $name . $comment;
                 }
             }
-            return array('blacklist' => $blacklist, 'whitelist' => $whitelist);
+            return array('blacklist' => $blacklist, 'whitelist' => $whitelist, 'entries' => $entries);
         }
 
         $empty = __('Vide', __FILE__);
-        return array('blacklist' => $empty, 'whitelist' => $empty);
+        return array('blacklist' => $empty, 'whitelist' => $empty, 'entries' => array());
     }
 }
