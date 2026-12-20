@@ -581,7 +581,7 @@ class Free_API
         }
     }
 
-    public function PortForwarding($id, $fonction = "GET", $active = null, $Mac = null)
+    public function PortForwarding($id, $fonction = "GET", $active = null, $Mac = null, $fields = null, $lan_ip = null)
     {
         $API_version = $this->API_version;
         $PortForwardingUrl = '/api/' . $API_version . '/fw/redir/';
@@ -603,8 +603,20 @@ class Free_API
         if ($fonction == "GET") {
             $result = array();
             $ports = (isset($PortForwarding['result']) && is_array($PortForwarding['result'])) ? $PortForwarding['result'] : array();
+            $hostIp = null; // IPv4 de l'hôte connue de la Freebox (host.l3connectivities)
             foreach ($ports as $value) {
-                if (($value['host']['l2ident']['id'] ?? null) == $Mac) {
+                // Redirection de l'appareil : même adresse MAC (sans tenir compte de la casse) ou même IP de destination
+                $sameMac = strcasecmp((string) ($value['host']['l2ident']['id'] ?? ''), (string) $Mac) === 0;
+                $sameIp = ($lan_ip != null && ($value['lan_ip'] ?? null) === $lan_ip);
+                if ($sameMac || $sameIp) {
+                    if ($hostIp === null) {
+                        foreach (($value['host']['l3connectivities'] ?? array()) as $l3) {
+                            if (($l3['af'] ?? '') === 'ipv4' && !empty($l3['addr'])) {
+                                $hostIp = $l3['addr'];
+                                break;
+                            }
+                        }
+                    }
                     $enabled = "0";
                     if (($value['enabled'] ?? false) == true) $enabled = "1";
                     array_push($result, array(
@@ -620,20 +632,42 @@ class Free_API
                     ));
                 }
             }
+            log::add('Freebox_OS', 'debug', '───▶︎ ' . __('Redirections de ports', __FILE__) . ' : ' . count($result) . ' / ' . count($ports) . ' (MAC : ' . $Mac . ' - IP : ' . ($lan_ip ?: $hostIp) . ')');
             return $result;
         } elseif ($fonction == "PUT") {
-            if ($active == 1) {
-                $this->fetch($PortForwardingUrl . $id, array("enabled" => true), $fonction, $Type_log);
-                return true;
-            } elseif ($active == 0) {
-                $this->fetch($PortForwardingUrl . $id, array("enabled" => false), $fonction, $Type_log);
-                return true;
+            if ($active == 1 || $active == 0) {
+                // $fields : autres champs à modifier (comment, lan_port, wan_port_start, wan_port_end, lan_ip, ip_proto, src_ip)
+                $params = array("enabled" => ($active == 1));
+                if (is_array($fields)) {
+                    $params = $params + $fields;
+                }
+                $result = $this->fetch($PortForwardingUrl . $id, $params, $fonction, $Type_log);
+                return is_array($result) && ($result['success'] ?? false) === true;
             } elseif ($active == 3) {
-                $this->fetch($PortForwardingUrl . $id, null, "DELETE", $Type_log);
-                return true;
+                $result = $this->fetch($PortForwardingUrl . $id, null, "DELETE", $Type_log);
+                return is_array($result) && ($result['success'] ?? false) === true;
             }
         }
         return false;
+    }
+    /**
+     * Crée une redirection de port (POST fw/redir/).
+     *
+     * @param array $redir enabled, comment, lan_port, wan_port_start, wan_port_end, lan_ip, ip_proto, src_ip
+     * @return array|false Redirection créée, ou false en cas d'erreur
+     */
+    public function PortForwardingAdd($redir)
+    {
+        $PortForwardingUrl = '/api/' . $this->API_version . '/fw/redir/';
+        $Type_log = array(
+            "log_request" => true,
+            "log_result" => true
+        );
+        $result = $this->fetch($PortForwardingUrl, $redir, "POST", $Type_log);
+        if (!is_array($result) || !isset($result['success']) || $result['success'] !== true) {
+            return false;
+        }
+        return $result['result'] ?? array();
     }
     public function universal_get($update = 'wifi', $id = null, $boucle = 4, $update_type = 'config', $log_request = true, $log_result = true, $_onlyresult = false)
     {
@@ -668,16 +702,6 @@ class Free_API
             case 'tiles':
                 $config = 'api/' . $API_version . '/home/tileset' . $id;
                 $config_log = 'Traitement de la Mise à jour de l\'id ';
-                break;
-            case 'WebSocket':
-                $config = 'api/' . $API_version . '/ws/event';
-                $config_log = (__('Traitement de la Mise à jour de WebSocket', __FILE__));
-                $Parameter = array(
-                    "action" => 'notification',
-                    "success" => true,
-                    "source" => 'vm',
-                    "event" => 'VmStateChange',
-                );
                 break;
             case 'PortForwarding':
                 $config = 'api/' . $API_version . '/fw/redir';

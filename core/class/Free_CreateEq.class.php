@@ -88,7 +88,8 @@ class Free_CreateEq
                 Free_CreateEq::createEq_wifi($logicalinfo, $templatecore_V4, $order, $API_version);
                 break;
             default:
-                Freebox_OS::FreeboxAPI();
+                Freebox_OS::FreeboxAPI('info', false);
+                $Setting = Free_CreateEq::createEq_Type_Box();
                 log::add('Freebox_OS', 'debug', '[INFO] - ' . (__('ORDRE DE LA CREATION DES EQUIPEMENTS STANDARDS', __FILE__)) . ' -- ' . $date);
                 config::save('SEARCH_EQ', config::byKey('SEARCH_EQ', 'Freebox_OS', $date), 'Freebox_OS');
                 log::add('Freebox_OS', 'debug', ':fg-info:=================:/fg: ' . 'Récupération info de la box');
@@ -108,20 +109,15 @@ class Free_CreateEq
                 log::add('Freebox_OS', 'debug', ':fg-info:=================:/fg: ' . (__('ENSEMBLE DES VM', __FILE__)));
                 log::add('Freebox_OS', 'debug', '');
                 //log::add('Freebox_OS', 'debug', '====================================================================================');
-                $Setting = Free_CreateEq::createEq_Type_Box();
-                //log::add('Freebox_OS', 'debug', '====================================================================================');
                 Free_CreateEq::createEq_system_full($logicalinfo, $templatecore_V4, $order);
                 //log::add('Freebox_OS', 'debug', '====================================================================================');
                 Free_CreateEq::createEq_connexion($logicalinfo, $templatecore_V4);
                 //log::add('Freebox_OS', 'debug', '====================================================================================');
                 Free_CreateEq::createEq_FreePlug($logicalinfo, $templatecore_V4, $order);
                 if ($Setting['disk_status'] == 'active') {
-                    //$result_disk = Free_CreateEq::createEq_disk_check($logicalinfo);
-                    //if ($result_disk == true) {
                     Free_CreateEq::createEq_disk($logicalinfo, $templatecore_V4, $order);
-                    //}
                 } else {
-                    log::add('Freebox_OS', 'debug', ':fg-warning: ───▶︎ ' . (__('AUCUN DISQUE', __FILE__)) . ' ───▶︎ ' . (__('PAS DE CREATION DE L\'EQUIPEMENT', __FILE__)) . ':/fg: (' . $Setting['disk_status'] . ' / ' . $Setting['disk_status_description'] . ')');
+                    log::add('Freebox_OS', 'debug', ':fg-warning: ───▶︎ ' . (__('AUCUN DISQUE', __FILE__)) . ' ───▶︎ ' . (__('PAS DE CREATION DE L\'EQUIPEMENT', __FILE__)) . ':/fg: (' . $Setting['disk_status'] . ')');
                 }
 
                 Free_CreateEq::createEq_phone($logicalinfo, $templatecore_V4, $order);
@@ -135,7 +131,7 @@ class Free_CreateEq
                     if ($Setting['disk_status'] == 'active') {
                         Free_CreateEq::createEq_download($logicalinfo, $templatecore_V4, $order);
                     } else {
-                        log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . (__('AUCUN DISQUE', __FILE__)) . ' ───▶︎ ' . (__('PAS DE CREATION DE L\'EQUIPEMENT', __FILE__)) . ':/fg: (' . $Setting['disk_status'] . ' / ' . $Setting['disk_status_description'] . ')');
+                        log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . (__('AUCUN DISQUE', __FILE__)) . ' ───▶︎ ' . (__('PAS DE CREATION DE L\'EQUIPEMENT', __FILE__)) . ':/fg: (' . $Setting['disk_status'] . ')');
                     }
                     // log::add('Freebox_OS', 'debug', '└────────────────────');
 
@@ -149,12 +145,9 @@ class Free_CreateEq
                     log::add('Freebox_OS', 'debug', '| ───▶︎ ' . $logicalinfo['downloadsName']);
                     log::add('Freebox_OS', 'debug', '| ───▶︎ ' . $logicalinfo['networkName'] . ' / ' . $logicalinfo['networkwifiguestName']);
                 }
-                log::add('Freebox_OS', 'debug', '┌── :fg-success: ' . (__('Vérification Compatibilité avec l\'option VM', __FILE__)) . ' :/fg:──');
-                if ($Setting['has_vm'] == true) {
-                    log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . (__('BOX COMPATIBLE AVEC LES VM', __FILE__)) . ':/fg:');
+
+                if (config::byKey('FREEBOX_VM', 'Freebox_OS') == true) {
                     Free_CreateEq::createEq_VM($logicalinfo, $templatecore_V4, $order);
-                } else {
-                    log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . (__('BOX NON COMPATIBLE AVEC LES VM', __FILE__)) . ':/fg:');
                 }
                 log::add('Freebox_OS', 'debug', '└────────────────────');
                 config::save('SEARCH_EQ', $date, 'Freebox_OS');
@@ -166,10 +159,80 @@ class Free_CreateEq
     {
         log::add('Freebox_OS', $type_Log, '┌── :fg-success: ' . (__('Vérification de la compatibilité de la box avec certaines options', __FILE__)) . ' :/fg:──');
         $Free_API = new Free_API();
-        // Vérification mode freebox : router / Bridge
+
+        // Récupération des informations
         $router = $Free_API->universal_get('universalAPI', null, null, 'lan/config/', true, true, null);
-        // Vérification du système
         $result = $Free_API->universal_get('universalAPI', null, null, 'system', true, true, null);
+
+        //Sauvegarde la configuration du mode de la box
+        config::save('TYPE_FREEBOX_MODE', $router['mode'], 'Freebox_OS');
+        log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Mode réseau', __FILE__)) . ' ::/fg: ' . config::byKey('TYPE_FREEBOX_MODE', 'Freebox_OS'));
+
+        // Compatibilité VM
+        // has_vm (doc Freebox) : la box gère les VM seulement si la clé est présente ET à true
+        $has_vm = !empty($result['model_info']['has_vm']);
+        log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec les VM', __FILE__)) . '::/fg: ' . ($has_vm ? __('Oui', __FILE__) : __('Non', __FILE__)));
+        config::save('FREEBOX_VM', $has_vm, 'Freebox_OS');
+
+        // Compatibilité mode Eco Wfi
+        // has_eco_wifi : compatible seulement si la clé est présente ET à true
+        $has_eco_wifi = !empty($result['model_info']['has_eco_wifi']) ? 1 : 0;
+        log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec le mode Eco Wifi', __FILE__)) . ' ::/fg: ' . ($has_eco_wifi ? __('Oui', __FILE__) : __('Non', __FILE__)));
+        config::save('FREEBOX_HAS_ECO_WFI', $has_eco_wifi, 'Freebox_OS');
+
+        // Compatibilité LED Rouges
+        // has_led_strip : compatible seulement si la clé est présente ET à true
+        $has_led_strip = !empty($result['model_info']['has_led_strip']) ? 1 : 0;
+        log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec les LED rouges', __FILE__)) . ' ::/fg: ' . ($has_led_strip ? __('Oui', __FILE__) : __('Non', __FILE__)));
+
+        // Compatibilité Eteindre la LED sur la Box
+        // has_status_led : compatible seulement si la clé est présente ET à true
+        $has_status_led = !empty($result['model_info']['has_status_led']) ? 1 : 0;
+        log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec éteindre la LED', __FILE__)) . ' ::/fg: ' . ($has_status_led ? __('Oui', __FILE__) : __('Non', __FILE__)));
+        config::save('FREEBOX_LED_RD', $has_led_strip, 'Freebox_OS');
+
+        // Compatibilité oritentation texte
+        // has_lcd_orientation : compatible seulement si la clé est présente ET à true
+        $has_lcd_orientation = !empty($result['model_info']['has_lcd_orientation']) ? 1 : 0;
+        log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec l\'orientation du texte sur l\'afficheur', __FILE__)) . ' ::/fg: ' . ($has_lcd_orientation ? __('Oui', __FILE__) : __('Non', __FILE__)));
+        config::save('FREEBOX_LCD_TEXTE', $has_lcd_orientation, 'Freebox_OS');
+
+        // Compatibilité Domotique
+        // has_home_automation : présent seulement si la clé est présente ET à true
+        $has_home_automation = !empty($result['model_info']['has_home_automation']) ? 1 : 0;
+        log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Module domotique', __FILE__)) . ' ::/fg: ' . ($has_home_automation ? __('Présent', __FILE__) : __('Non présent', __FILE__)));
+        // Domotique (tiles) : uniquement la Freebox Delta (fbxgw7r)
+        $has_home_box = (($result['board_name'] ?? '') == 'fbxgw7r') ? 'OK' : 'KO';
+        if ($has_home_box == 'KO') {
+            // Box non compatible : désactivation et suppression du cron domotique
+            config::save('FREEBOX_TILES_CRON', 0, 'Freebox_OS');
+            $cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxGET');
+            if (is_object($cron)) {
+                $cron->stop();
+                $cron->remove();
+                log::add('Freebox_OS', $type_Log, '| [  OK  ] - ' . (__('SUPPRESSION CRON DOMOTIQUE', __FILE__)));
+            }
+            log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Etat CRON Domotique', __FILE__)) . ' ::/fg: 0');
+        }
+        log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec la domotique', __FILE__)) . ' ::/fg: ' . $has_home_box);
+
+        //Comptibilité WEBSTOCKET
+        // $router['mode'] = 'router' => websocket possible
+        // $has_vm = true => websocket possible
+        $websocket_types = array();
+        if (($router['mode'] ?? '') == 'router') {
+            $websocket_types[] = 'LAN';
+        }
+        if ($has_vm) {
+            $websocket_types[] = 'VM';
+        }
+        $websocket = !empty($websocket_types);
+        $websocket_type = implode(' + ', $websocket_types); // 'LAN', 'VM', 'LAN + VM' ou '' si non compatible
+        log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec le WebSocket', __FILE__)) . ' ::/fg: ' . ($websocket ? __('Oui', __FILE__) . ' (' . $websocket_type . ')' : __('Non', __FILE__)));
+        config::save('WEBSOCKET', $websocket, 'Freebox_OS');
+        config::save('WEBSOCKET_TYPE', $websocket_type, 'Freebox_OS');
+
+        // Vérification du système
         if (isset($result['disk_status'])) {
             $disk_status_description = $result['disk_status'];
             $disk_status_description = str_ireplace('not_detected', __('Le disque n\'a pas été détecté', __FILE__), $disk_status_description);
@@ -181,90 +244,20 @@ class Free_CreateEq
             $disk_status = $result['disk_status'];
         }
 
-        // Compatibilité VM
-        if (isset($result['model_info']['has_vm'])) {
-            log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec les VM', __FILE__)) . ' ::/fg: ' . $result['model_info']['has_vm']);
-            $has_vm = $result['model_info']['has_vm'];
-        } else {
-            $has_vm = false;
-            log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec les VM', __FILE__)) . '::/fg: ' . (__('Non', __FILE__)));
-        }
-        config::save('FREEBOX_VM', $has_vm, 'Freebox_OS');
-
-        // Compatibilité LED Rouges
-        if (isset($result['model_info']['has_led_strip'])) {
-            log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec les LED rouges', __FILE__)) . ' ::/fg: ' . $result['model_info']['has_led_strip']);
-            $has_led_strip = $result['model_info']['has_led_strip'];
-        } else {
-            $has_led_strip = '0';
-            log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec les LED rouges', __FILE__)) . '::/fg: ' . (__('Non', __FILE__)));
-        }
-        // Compatibilité Eteindre la LED sur la Box
-        if (isset($result['model_info']['has_status_led'])) {
-            log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec éteindre la LED', __FILE__)) . ' ::/fg: ' . $result['model_info']['has_status_led']);
-            $has_status_led = $result['model_info']['has_status_led'];
-        } else {
-            $has_status_led = '0';
-            log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec éteindre la LED', __FILE__)) . '::/fg: ' . (__('Non', __FILE__)));
-        }
-        config::save('FREEBOX_LED_RD', $has_led_strip, 'Freebox_OS');
-
-        // Compatibilité mode Eco Wfi
-        if (isset($result['model_info']['has_eco_wifi'])) {
-            $has_eco_wifi = 1;
-            log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec le mode Eco Wifi', __FILE__)) . ' ::/fg: ' . $result['model_info']['has_eco_wifi']);
-        } else {
-            $has_eco_wifi = '0';
-            log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec le mode Eco Wifi', __FILE__)) . ' ::/fg: ' . (__('Non', __FILE__)));
-        }
-        config::save('FREEBOX_HAS_ECO_WFI', $has_eco_wifi, 'Freebox_OS');
-
-        // Compatibilité oritentation texte
-        if (isset($result['model_info']['has_lcd_orientation'])) {
-            log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec l\'orientation du texte sur l\'afficheur', __FILE__)) . ' ::/fg: ' . $result['model_info']['has_lcd_orientation']);
-            $has_lcd_orientation = $result['model_info']['has_lcd_orientation'];
-        } else {
-            $has_lcd_orientation = false;
-            log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec l\'orientation du texte sur l\'afficheur', __FILE__)) . '::/fg: ' . (__('Non', __FILE__)));
-        }
-        config::save('FREEBOX_LCD_TEXTE', $has_lcd_orientation, 'Freebox_OS');
-
-        // Compatibilité Domotique
-        if (isset($result['model_info']['has_home_automation'])) {
-            log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Module domotique', __FILE__)) . ' ::/fg: ' . $result['model_info']['has_vm']);
-            $has_home_automation = $result['model_info']['has_home_automation'];
-        } else {
-            $has_home_automation = false;
-            log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Module domotique', __FILE__)) . ': :/fg: ' . (__('Non présent', __FILE__)));
-        }
-        if ($result['board_name'] == 'fbxgw7r') {
-            $has_home_box = 'OK';
-        } else {
-            $has_home_box = 'KO';
-            config::save('FREEBOX_TILES_CRON', 0, 'Freebox_OS');
-            $cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxGET');
-            if (is_object($cron)) {
-                $cron->stop();
-                $cron->remove();
-                log::add('Freebox_OS', $type_Log, '| [  OK  ] - ' . (__('SUPPRESSION CRON DOMOTIQUE', __FILE__)));
-            }
-            log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Etat CRON Domotique', __FILE__)) . ' ::/fg: ' . config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS'));
-        }
-        log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec la domotique', __FILE__)) . ' ::/fg: ' . config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS'));
         // Ecriture variable
         $Setting = array(
             'has_vm' => $has_vm,
-            'has_home_automation' => $has_home_automation,
-            'has_home_box' => $has_home_box,
             'has_eco_wifi' => $has_eco_wifi,
             'has_led_strip' => $has_led_strip,
             'has_status_led' => $has_status_led,
             'has_lcd_orientation' => $has_lcd_orientation,
-            'disk_status_description' => $disk_status_description,
-            'disk_status' => $disk_status
+            'has_home_automation' => $has_home_automation,
+            'has_home_box' => $has_home_box,
+            'disk_status' => $disk_status,
+            'websocket' => $websocket,
+            'websocket_type' => $websocket_type
         );
-        config::save('TYPE_FREEBOX_MODE', $router['mode'], 'Freebox_OS');
-        log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Mode réseau', __FILE__)) . ' ::/fg: ' . config::byKey('TYPE_FREEBOX_MODE', 'Freebox_OS'));
+
         // board_Name
         config::save('TYPE_FREEBOX', $result['board_name'], 'Freebox_OS');
         log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ Board name ::/fg: ' . config::byKey('TYPE_FREEBOX', 'Freebox_OS'));
@@ -413,7 +406,7 @@ class Free_CreateEq
         log::add('Freebox_OS', 'debug', '└────────────────────');
     }
 
-    private static function createEq_disk_check($logicalinfo)
+    private static function createEq_disk_check($logicalinfo, $templatecore_V4, $order)
     {
         $Free_API = new Free_API();
         log::add('Freebox_OS', 'debug', '| :fg-success:| ───▶︎ ' . (__('Contrôle présence disque', __FILE__)) . ' : ' . ':/fg:');
@@ -709,6 +702,95 @@ class Free_CreateEq
         log::add('Freebox_OS', 'debug', '└────────────────────');
     }
 
+    private static function createEq_management_types($destDir = null)
+    {
+        log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . (__('Recherche des types de périphériques et icônes des équipements', __FILE__)) . ' ::/fg: ');
+        $Free_API = new Free_API();
+        $result = $Free_API->universal_get('universalAPI', null, null, 'lan/browser/types', true, true, null);
+        if (!is_array($result)) {
+            log::add('Freebox_OS', 'debug', '[Types] ' . __('Aucun type de périphérique récupéré', __FILE__));
+            return array(
+                'types' => '',
+                'categories' => '',
+                'category_by_type' => array()
+            );
+        }
+
+        // Dossier de destination : __DIR__ correspond à core/class/.
+        if ($destDir === null) {
+            $destDir = __DIR__ . '/../../data/img/icons/';
+        }
+        $canDownload = true;
+        if (!is_dir($destDir) && !mkdir($destDir, 0775, true)) {
+            log::add('Freebox_OS', 'error', '[Download Icon] mkdir : ' . $destDir);
+            $canDownload = false;
+        }
+        $serveur = trim(config::byKey('FREEBOX_SERVER_IP', 'Freebox_OS'));
+        if ($serveur === '') {
+            $canDownload = false;
+        }
+
+        $list = array();
+        $listCategory = array();
+        $categoryByType = array();
+        $ok = 0;
+        $ko = 0;
+        foreach ($result as $item) {
+            if (!isset($item['type'], $item['name'])) {
+                continue;
+            }
+            $list[] = $item['type'] . '|' . $item['name'];
+            if (!empty($item['category'])) {
+                $listCategory[] = $item['type'] . '|' . $item['category'];
+                $categoryByType[$item['type']] = $item['category'];
+            }
+
+            if (!$canDownload) {
+                continue;
+            }
+            $icon = $item['icon'] ?? '';
+            $type = preg_replace('/[^a-z0-9_]/i', '', (string) $item['type']);
+            // On n'accepte que les icônes hébergées par la box.
+            if ($type === '' || strpos($icon, '/resources/images/') !== 0) {
+                continue;
+            }
+            $file = $destDir . 'host_' . $type . '.png';
+            if (file_exists($file)) {
+                continue;
+            }
+            try {
+                $http = new com_http('http://' . $serveur . $icon);
+                $content = $http->exec(10, 2);
+            } catch (Exception $e) {
+                $ko++;
+                log::add('Freebox_OS', 'debug', '[Download Icon] ' . $icon . ' : ' . $e->getMessage());
+                continue;
+            }
+            // Vérifie la signature PNG pour ne pas enregistrer une page d'erreur.
+            if (!is_string($content) || strncmp($content, "\x89PNG\r\n\x1a\n", 8) !== 0) {
+                $ko++;
+                log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ [' . (__('Téléchargement des icônes', __FILE__)) . '] ::/fg: '  . $icon . ' - ' . (__('fichier invalide', __FILE__)));
+                continue;
+            }
+            if (file_put_contents($file, $content) === false) {
+                $ko++;
+                log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ [' . (__('Téléchargement des icônes', __FILE__)) . '] ::/fg: '  . $file . ' - ' . (__('écriture impossible', __FILE__)));
+                continue;
+            }
+            $ok++;
+        }
+        log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . (__('Téléchargement des icônes', __FILE__)) . ' ::/fg: OK : ' . $ok . ' - KO : ' . $ko);
+        $listType = implode(';', $list);
+        $listCategoryType = implode(';', $listCategory);
+        log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . (__('Liste des types', __FILE__)) . ' ::/fg: ' . $listType);
+        log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . (__('Liste des catégories', __FILE__)) . ' ::/fg: ' . $listCategoryType);
+        return array(
+            'types' => $listType,
+            'categories' => $listCategoryType,
+            'category_by_type' => $categoryByType
+        );
+    }
+
     private static function createEq_management($logicalinfo, $templatecore_V4, $order = 0)
     {
         log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['managementName'] . ' ──');
@@ -723,8 +805,9 @@ class Free_CreateEq
         $_IsVisible = 0;
 
         $EqLogic = Freebox_OS::AddEqLogic($logicalinfo['managementName'], $logicalinfo['managementID'], 'default', false, null, null, null, '0 0 1 1 *', null, null, 'system', true, null);
-        // Type de phériphérique
-        $host_type_list = "other|" . __('Autre', __FILE__) . ";ip_camera|" . __('Caméra IP', __FILE__) . ";vg_console|" . __('Console de jeux', __FILE__) . ";freebox_crystal|" . __('Freebox Crystal', __FILE__) . ";freebox_delta|" . __('Freebox Delta', __FILE__) . ";freebox_hd|" . __('Freebox HD', __FILE__) . ";freebox_mini|" . __('Freebox Mini', __FILE__) . ";freebox_one|" . __('Freebox One', __FILE__) . ";freebox_player|" . __('Freebox Player', __FILE__) . ";freebox_pop|" . __('Freebox Pop', __FILE__) . ";freebox_wifi|" . __('Freebox Wi-Fi Pop', __FILE__) . ";printer|" . __('Imprimante', __FILE__) . ";nas|" . __('NAS', __FILE__) . ";workstation|" . __('Ordinateur Fixe', __FILE__) . ";laptop|" . __('Ordinateur Portable', __FILE__) . ";multimedia_device|" . __('Périphérique multimédia', __FILE__) . ";networking_device|" . __('Périphérique réseau', __FILE__) . ";smartphone|" . __('Smartphone', __FILE__) . ";tablet|" . __('Tablette', __FILE__) . ";ip_phone|" . __('Téléphone IP', __FILE__) . ";television|" . __('Télévision', __FILE__) . ";car|" . __('Véhicule connecté', __FILE__) . ";watch|" . __('Montre connectée', __FILE__) . ";light|" . __('Lumières', __FILE__) . ";outlet|" . __('Prise connectée', __FILE__) . ";appliances|" . __('Appareils électroménagers', __FILE__) . ";thermostat|" . __('Thermostat', __FILE__) . ";shutter|" . __('Volet électrique', __FILE__);
+        $result = self::createEq_management_types();
+        $host_type_list = $result['types'];
+        // $result['categories'] : liste "type|catégorie" disponible pour une autre commande select
         $host_type = $EqLogic->AddCommand(__('Type de périphérique choisi', __FILE__), 'host_type_info', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_host_type, 0, 'default', 'default', $order, '0', false, true, null, true);
         $EqLogic->AddCommand(__('Sélection Type de périphérique', __FILE__), 'host_type', 'action', 'select', null, null, null, $_IsVisible, $host_type, 'default', 0, $icon_host_type, 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, null, $host_type_list, null, null);
 
@@ -898,6 +981,8 @@ class Free_CreateEq
         $EqLogic = Freebox_OS::EqLogic_ID($_networkname, $_networkID);
         $EqLogic->AddCommand(__('Rechercher les nouveaux appareils', __FILE__), 'search', 'action', 'other',  $templatecore_V4 . 'line', null, null, true, 'default', 'default', 0, $icon_search, true, 'default', 'default',  -30, '0', $updateWidget, false, null, true, null, null, null, null, null, null, null, true);
         $result = $Free_API->universal_get('universalAPI', null, null, 'lan/browser/' . $_networkinterface, true, true, true);
+        // Correspondance host_type => catégorie (lan/browser/types)
+        $categoryByType = self::createEq_management_types()['category_by_type'];
         $order_count_active = 100;
         $order_count_noactive = 400;
         $network_list = null;
@@ -998,6 +1083,7 @@ class Free_CreateEq
                     $Parameter = array(
                         "updatename" =>  $updatename,
                         "host_type" => $result['host_type'],
+                        "host_category" => $categoryByType[$result['host_type']] ?? '',
                         "IPV4" => $Ipv4,
                         "IPV6" => $Ipv6,
                         "mac_address" => $mac_address,

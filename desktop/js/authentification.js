@@ -104,7 +104,7 @@ function autorisationFreebox() {
         success: function (data) {
 
             if (!data.result.success) {
-                $('div_alert').showAlert({
+                $('#div_alert').showAlert({
                     message: data.result.msg,
                     level: 'danger'
                 });
@@ -224,10 +224,10 @@ function sendToBdd(jsonParser) {
         success: function (data) {
             if (!data) {
                 $('#div_alert').showAlert({
-                    message: data,
+                    message: '{{Erreur lors de l\'enregistrement du token Freebox}}',
                     level: 'danger'
                 });
-                logs('error', +data);
+                logs('error', '{{Erreur lors de l\'enregistrement du token Freebox}}');
                 return;
             }
         }
@@ -259,7 +259,7 @@ function AskTrackAuthorization() {
                         message: data.result.msg,
                         level: 'danger'
                     });
-                    logs('error', +data.result.msg);
+                    logs('error', data.result.msg);
                 } else {
                     $('.textFreebox').show();
                     $('.bt_FreeboxOS_Next').show();
@@ -268,7 +268,7 @@ function AskTrackAuthorization() {
                         case "unknown":
                             $('.textFreebox').text('{{L\'application a un token invalide ou a été révoqué, il faut relancer l\'authentification. Merci}}');
                             logs('error', "ERREUR : " + '(' + data.result.result.status + ') ' + "{{L\'application a un token invalide ou a été révoqué, il faut relancer l\'authentification}}");
-                            Good();
+                            //Good();
                             progress(-1);
                             break;
                         case "pending":
@@ -315,8 +315,8 @@ function AskTrackAuthorization() {
 
 function Good() {
     $('.bt_FreeboxOS_Previous').hide();
-    $('.bt_Freebox_NEXT').hide();
-    $('.alert-info FreeboxOS_OK').text('{{Authentification réussi}}');
+    $('.bt_FreeboxOS_Next').hide();
+    $('.alert-info.FreeboxOS_OK').text('{{Authentification réussi}}');
     logs('info', "Authentification réussi");
 }
 

@@ -16,7 +16,7 @@ if (!isConnect('admin')) {
                     <br />
                 </div>
                 <div class="table-responsive">
-                    <table id="table_cmd" class="table table-bordered table-condensed">
+                    <table id="table_redir" class="table table-bordered table-condensed">
                         <thead>
                             <tr>
                                 <td>{{ID}}</td>
@@ -33,6 +33,25 @@ if (!isConnect('admin')) {
                         </thead>
                         <tbody>
                         </tbody>
+                        <tfoot>
+                            <tr class="newRedir">
+                                <td></td>
+                                <td></td>
+                                <td><input class="newRedirAttr form-control input-sm" data-l1key="src_ip" placeholder="{{Toutes}}" /></td>
+                                <td><input class="newRedirAttr form-control input-sm" data-l1key="wan_port_start" type="number" min="1" max="65535" style="min-width:110px;" placeholder="{{Port (1-65535)}}" /></td>
+                                <td><input class="newRedirAttr form-control input-sm" data-l1key="wan_port_end" type="number" min="1" max="65535" style="min-width:110px;" placeholder="{{Vide = port de début}}" /></td>
+                                <td>
+                                    <select class="newRedirAttr form-control input-sm" data-l1key="ip_proto">
+                                        <option value="tcp">TCP</option>
+                                        <option value="udp">UDP</option>
+                                    </select>
+                                </td>
+                                <td><input class="newRedirAttr form-control input-sm" data-l1key="lan_ip" placeholder="{{IP de l'appareil}}" /></td>
+                                <td><input class="newRedirAttr form-control input-sm" data-l1key="lan_port" type="number" min="1" max="65535" style="min-width:110px;" placeholder="{{Vide = port de début}}" /></td>
+                                <td><input class="newRedirAttr form-control input-sm" data-l1key="comment" placeholder="{{Commentaire}}" /></td>
+                                <td><a class="btn btn-sm btn-primary" data-action="AddPortForwarding"><i class="fas fa-plus-circle"></i> {{Ajouter}}</a></td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
             </div>
@@ -66,38 +85,13 @@ if (!isConnect('admin')) {
 </form>
 
 <script>
-    $.ajax({
-        type: 'POST',
-        async: false,
-        url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
-        data: {
-            action: 'PortForwarding',
-            id: SelectEquipement
-        },
-        dataType: 'json',
-        global: false,
-        error: function(request, status, error) {},
-        success: function(data) {
-            if (data.state != 'ok') {
-                $('#div_alert').showAlert({
-                    message: data.result,
-                    level: 'danger'
-                });
-                return;
-            }
-            for (var i in data.result) {
-                addRedirToTable(data.result[i])
-            }
-        }
-    });
-    $('.lanEqLogic[data-action=PortForwarding]').on('click', function() {
+    function loadRedirTable() {
         $.ajax({
             type: 'POST',
-            async: false,
             url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
             data: {
                 action: 'PortForwarding',
-                id: SelectEquipement,
+                id: SelectEquipement
             },
             dataType: 'json',
             global: false,
@@ -110,12 +104,73 @@ if (!isConnect('admin')) {
                     });
                     return;
                 }
-                for (var i in data.result) {
-                    addRedirToTable(data.result[i])
+                fillRedirTable(data.result)
+            }
+        });
+    }
+    loadRedirTable();
+
+    $('#table_redir').on('click', '[data-action=AddPortForwarding]', function() {
+        var row = $(this).closest('.newRedir');
+        var params = {
+            action: 'AddPortForwarding',
+            id: SelectEquipement
+        };
+        row.find('.newRedirAttr').each(function() {
+            params[$(this).attr('data-l1key')] = $(this).val();
+        });
+        if (params.wan_port_start == '') {
+            $('.EnregistrementDisplay').showAlert({
+                message: '{{Le port de début est obligatoire}}',
+                level: 'warning'
+            });
+            return;
+        }
+        $.ajax({
+            type: 'POST',
+            url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
+            data: params,
+            dataType: 'json',
+            global: false,
+            error: function(request, status, error) {
+                handleAjaxError(request, status, error, $('.EnregistrementDisplay'));
+            },
+            success: function(data) {
+                if (data.state != 'ok') {
+                    $('.EnregistrementDisplay').showAlert({
+                        message: data.result,
+                        level: 'danger'
+                    });
+                    return;
                 }
+                $('.EnregistrementDisplay').showAlert({
+                    message: '{{Redirection ajoutée}}',
+                    level: 'success'
+                });
+                row.find('input.newRedirAttr').val('');
+                loadRedirTable();
             }
         });
     });
+    $('.lanEqLogic[data-action=PortForwarding]').on('click', function() {
+        loadRedirTable();
+    });
+
+    function fillRedirTable(_result) {
+        $('#table_redir tbody').empty();
+        if (!Array.isArray(_result) || _result.length == 0) {
+            var colspan = $('#table_redir thead tr:first td').length;
+            $('#table_redir tbody').append(
+                $('<tr class="noRedir">').append(
+                    $('<td class="text-center">').attr('colspan', colspan).text('{{Aucune redirection de port configurée}}')
+                )
+            );
+            return;
+        }
+        _result.forEach(function(redir) {
+            addRedirToTable(redir)
+        });
+    }
 
     function addRedirToTable(_cmd) {
         var tr = $('<tr class="redir">');
@@ -124,39 +179,38 @@ if (!isConnect('admin')) {
         );
         tr.append($('<td style="width:100px;">')
             .append($('<select style="width:100px;" class="redirPort form-control input-sm" data-l1key="enabled">')
-                .append($('<option value="1">').text('Activer'))
-                .append($('<option value="0">').text('Désactiver'))
-                .append($('<option value="3">').text('Supprimer'))
-                .append($('</select>')))
+                .append($('<option value="1">').text('{{Activer}}'))
+                .append($('<option value="0">').text('{{Désactiver}}'))
+                .append($('<option value="3">').text('{{Supprimer}}')))
         );
 
         tr.append($('<td>')
-            .append($('<input class="redirPort" data-l1key="src_ip" disabled/>'))
+            .append($('<input class="redirPort form-control input-sm" data-l1key="src_ip" placeholder="{{Toutes}}"/>'))
         );
         tr.append($('<td style="width:150px;">')
-            .append($('<input style="width:150px;"class="redirPort" data-l1key="wan_port_start" disabled/>'))
+            .append($('<input style="width:150px;" class="redirPort form-control input-sm" data-l1key="wan_port_start" placeholder="{{Port de début}}" type="number" min="1" max="65535"/>'))
         );
         tr.append($('<td style="width:150px;">')
-            .append($('<input style="width:150px;" class="redirPort" data-l1key="wan_port_end" disabled/>'))
+            .append($('<input style="width:150px;" class="redirPort form-control input-sm" data-l1key="wan_port_end" placeholder="{{Port de fin}}" type="number" min="1" max="65535"/>'))
         );
         tr.append($('<td>')
-            .append($('<select style="width:80px; class="redirPort form-control input-sm" data-l1key="ip_proto" />')
+            .append($('<select style="width:80px;" class="redirPort form-control input-sm" data-l1key="ip_proto">')
                 .append($('<option value=tcp>').text('TCP'))
-                .append($('<option value=udp>').text('UDP'))
-                .append($('</select>')))
+                .append($('<option value=udp>').text('UDP')))
         );
         tr.append($('<td>')
-            .append($('<input class="redirPort" data-l1key="lan_ip" disabled/>'))
+            .append($('<input class="redirPort form-control input-sm" data-l1key="lan_ip" placeholder="{{IP Destination}}"/>'))
         );
         tr.append($('<td>')
-            .append($('<input class="redirPort" data-l1key="lan_port" disabled/>')));
+            .append($('<input class="redirPort form-control input-sm" data-l1key="lan_port" placeholder="{{Port de destination}}" type="number" min="1" max="65535"/>')));
         tr.append($('<td>')
-            .append($('<input class="redirPort" data-l1key="comment" disabled/>')));
+            .append($('<input class="redirPort form-control input-sm" data-l1key="comment" placeholder="{{Commentaires}}"/>')));
         tr.append($('<td style="width:250px;">')
-            .append($('<a class="btn btn-sm btn-success redirPort fas fa-check-circle" data-action="UpdatePortForwarding">')
-                .text('{{Mise à jour}}')));
-        $('#table_cmd tbody').append(tr);
-        $('#table_cmd tbody tr:last').setValues(_cmd, '.redirPort');
+            .append($('<a class="btn btn-sm btn-success redirPort" data-action="UpdatePortForwarding">')
+                .append($('<i class="fas fa-check-circle">'))
+                .append(' {{Mise à jour}}')));
+        $('#table_redir tbody').append(tr);
+        tr.setValues(_cmd, '.redirPort');
     }
     $('.lanEqLogic[data-action=wakeonlan]').on('click', function() {
         $.ajax({
@@ -181,12 +235,12 @@ if (!isConnect('admin')) {
                 } else {
                     if (data.result == true) {
                         $('.EnregistrementDisplaywakeonlan').showAlert({
-                            message: "Commande envoyée avec succès",
+                            message: '{{Commande envoyée avec succès}}',
                             level: 'success'
                         });
                     } else if (data.result != true) {
                         $('.EnregistrementDisplaywakeonlan').showAlert({
-                            message: "Wake on LAN : ".data.result,
+                            message: '{{Wake on LAN}} : ' + data.result,
                             level: 'warning'
                         });
                     }
@@ -194,17 +248,20 @@ if (!isConnect('admin')) {
             }
         });
     });
-    $('.redirPort[data-action=UpdatePortForwarding]').on('click', function() {
+    $('#table_redir').on('click', '.redirPort[data-action=UpdatePortForwarding]', function() {
+        var params = {
+            action: 'UpdatePortForwarding',
+            id2: SelectEquipement
+        };
+        // Tous les champs de la ligne (id, enabled, src_ip, ports, ip_proto, lan_ip, comment)
+        $(this).closest('.redir').find('.redirPort[data-l1key]').each(function() {
+            params[$(this).attr('data-l1key')] = $(this).val();
+        });
         $.ajax({
             type: 'POST',
             async: false,
             url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
-            data: {
-                action: 'UpdatePortForwarding',
-                id: $(this).closest('.redir').find('.redirPort[data-l1key=id]').val(),
-                enabled: $(this).closest('.redir').find('.redirPort[data-l1key=enabled]').val(),
-                id2: SelectEquipement,
-            },
+            data: params,
             dataType: 'json',
             global: false,
             error: function(request, status, error) {},
@@ -219,9 +276,10 @@ if (!isConnect('admin')) {
                 } else {
                     if (data.result == true) {
                         $('.EnregistrementDisplay').showAlert({
-                            message: "Commande envoyée avec succès ",
+                            message: '{{Commande envoyée avec succès}}',
                             level: 'success'
                         });
+                        loadRedirTable();
                     }
                 }
 

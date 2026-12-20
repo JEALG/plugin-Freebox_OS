@@ -31,8 +31,7 @@ $('.cmdAction[data-action=add]').on('click', function() {
   })
 
 $('body').off('Freebox_OS::camera').on('Freebox_OS::camera', function (_event, _options) {
-	var camera = jQuery.parseJSON(_options);
-
+	var camera = JSON.parse(_options);
 
 	//bootbox.confirm("{{Une caméra Freebox a été détectée (<b>" + camera.name + "</b>)<br>Voulez-vous l’ajouter au Plugin Caméra ?}}", function (result) {
 		//if (result) {
@@ -57,8 +56,9 @@ $('body').off('Freebox_OS::camera').on('Freebox_OS::camera', function (_event, _
 						});
 						return;
 					}
+					var cameraName = $('<div>').text(camera.name).html(); // échappe le nom venant de la Freebox
 					$.fn.showAlert({
-						message: "{{La caméra (<b>" + camera.name + "</b>) a été ajoutée avec succès}}",
+						message: '{{La caméra}} ( <b>' + cameraName + '</b> ) {{a été ajoutée avec succès}}',
 						level: 'success'
 					});
 					window.location.reload();
@@ -215,7 +215,7 @@ $('.Equipement').on('click', function () {
 	});
 	$.ajax({
 		type: 'POST',
-		async: false,
+		async: true,
 		url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
 		data: {
 			action: 'Search',
@@ -323,37 +323,37 @@ function addCmdToTable(_cmd) {
 	}
 	var tr = '<tr class="cmd" data-cmd_id="' + init(_cmd.id) + '">';
 	tr += '<td class="hidden-xs">'
-  	tr += '<span class="cmdAttr" data-l1key="id"></span>'
-  	tr += '</td>'
-  	tr += '<td>'
-  	tr += '<div class="input-group">'
-  	tr += '<input class="cmdAttr form-control input-sm roundedLeft" data-l1key="name" placeholder="{{Nom de la commande}}">'
-  	tr += '<span class="input-group-btn"><a class="cmdAction btn btn-sm btn-default" data-l1key="chooseIcon" title="{{Choisir une icône}}"><i class="fas fa-icons"></i></a></span>'
-  	tr += '<span class="cmdAttr input-group-addon roundedRight" data-l1key="display" data-l2key="icon" style="font-size:19px;padding:0 5px 0 0!important;"></span>'
-  	tr += '</div>'
-  	tr += '<select class="cmdAttr form-control input-sm" data-l1key="value" style="display:none;margin-top:5px;" title="{{Commande information liée}}">'
-  	tr += '<option value="">{{Aucune}}</option>'
-  	tr += '</select>'
-  	tr += '</td>'
-  	tr += '<td>'
-  	tr += '<span class="type" type="' + init(_cmd.type) + '">' + jeedom.cmd.availableType() + '</span>'
-  	tr += '<span class="subType" subType="' + init(_cmd.subType) + '"></span>'
-  	tr += '</td>'
+	tr += '<span class="cmdAttr" data-l1key="id"></span>'
+	tr += '</td>'
+	tr += '<td>'
+	tr += '<div class="input-group">'
+	tr += '<input class="cmdAttr form-control input-sm roundedLeft" data-l1key="name" placeholder="{{Nom de la commande}}">'
+	tr += '<span class="input-group-btn"><a class="cmdAction btn btn-sm btn-default" data-l1key="chooseIcon" title="{{Choisir une icône}}"><i class="fas fa-icons"></i></a></span>'
+	tr += '<span class="cmdAttr input-group-addon roundedRight" data-l1key="display" data-l2key="icon" style="font-size:19px;padding:0 5px 0 0!important;"></span>'
+	tr += '</div>'
+	tr += '<select class="cmdAttr form-control input-sm" data-l1key="value" style="display:none;margin-top:5px;" title="{{Commande information liée}}">'
+	tr += '<option value="">{{Aucune}}</option>'
+	tr += '</select>'
+	tr += '</td>'
+	tr += '<td>'
+	tr += '<span class="type" type="' + init(_cmd.type) + '">' + jeedom.cmd.availableType() + '</span>'
+	tr += '<span class="subType" subType="' + init(_cmd.subType) + '"></span>'
+	tr += '</td>'
 	tr += '<td>'
 	tr += '<label class="checkbox-inline"><input type="checkbox" class="cmdAttr" data-l1key="isVisible" checked/>{{Afficher}}</label> '
-  	tr += '<label class="checkbox-inline"><input type="checkbox" class="cmdAttr" data-l1key="isHistorized" checked/>{{Historiser}}</label> '
+	tr += '<label class="checkbox-inline"><input type="checkbox" class="cmdAttr" data-l1key="isHistorized" checked/>{{Historiser}}</label> '
 	tr += '<label class="checkbox-inline"><input type="checkbox" class="cmdAttr" data-l1key="display" data-l2key="invertBinary"/>{{Inverser}}</label> '
 	if ((init(_cmd.type) == 'action' && init(_cmd.subType) == 'slider')) {
 		tr += '<label class="checkbox-inline"><input type="checkbox" class="cmdAttr" data-l1key="configuration" data-l2key="invertslide"/>{{Inverser Curseur}}</label> ';
 	}
-  	tr += '<div style="margin-top:7px;">'
-  	tr += '<input class="tooltips cmdAttr form-control input-sm" data-l1key="configuration" data-l2key="minValue" placeholder="{{Min}}" title="{{Min}}" style="width:30%;max-width:80px;display:inline-block;margin-right:2px;">'
-  	tr += '<input class="tooltips cmdAttr form-control input-sm" data-l1key="configuration" data-l2key="maxValue" placeholder="{{Max}}" title="{{Max}}" style="width:30%;max-width:80px;display:inline-block;margin-right:2px;">'
-  	tr += '<input class="tooltips cmdAttr form-control input-sm" data-l1key="unite" placeholder="Unité" title="{{Unité}}" style="width:30%;max-width:80px;display:inline-block;margin-right:2px;">'
-  	tr += '</div>'
-  	tr += '</td>'
+	tr += '<div style="margin-top:7px;">'
+	tr += '<input class="tooltips cmdAttr form-control input-sm" data-l1key="configuration" data-l2key="minValue" placeholder="{{Min}}" title="{{Min}}" style="width:30%;max-width:80px;display:inline-block;margin-right:2px;">'
+	tr += '<input class="tooltips cmdAttr form-control input-sm" data-l1key="configuration" data-l2key="maxValue" placeholder="{{Max}}" title="{{Max}}" style="width:30%;max-width:80px;display:inline-block;margin-right:2px;">'
+	tr += '<input class="tooltips cmdAttr form-control input-sm" data-l1key="unite" placeholder="{{Unité}}" title="{{Unité}}" style="width:30%;max-width:80px;display:inline-block;margin-right:2px;">'
+	tr += '</div>'
+	tr += '</td>'
 	tr += '<td>';
-    tr += '<span class="cmdAttr" data-l1key="htmlstate"></span>'; 
+	tr += '<span class="cmdAttr" data-l1key="htmlstate"></span>';
 	tr += '</td>';
 	tr += '<td>'
 	if (is_numeric(_cmd.id)) {
@@ -362,76 +362,25 @@ function addCmdToTable(_cmd) {
 	}
 	tr += '<i class="fas fa-minus-circle pull-right cmdAction cursor" data-action="remove" title="{{Supprimer la commande}}"></i></td>'
 	tr += '</tr>'
-	if (jeeFrontEnd.jeedomVersion.substr(0, 3) < 4.4 && typeof jQuery === 'function') {      
-		/* 
-			à supprimer lorsque le require sera >= 4.4 
-		*/
-		$('#table_cmd tbody').append(tr)
-		var tr = $('#table_cmd tbody tr').last()
-		jeedom.eqLogic.buildSelectCmd({
-		  id:  $('.eqLogicAttr[data-l1key=id]').value(),
-		  filter: {type: 'info'},
-			error: function (error) {
-				$.fn.showAlert({
-				  message: error.message, level: 'danger'
-			  })
-		  },
-		  success: function (result) {
-			tr.find('.cmdAttr[data-l1key=value]').append(result)
-			tr.setValues(_cmd, '.cmdAttr')
-			jeedom.cmd.changeType(tr, init(_cmd.subType))
-		  }
-		})
-		
-	  } else {
-		/* 
-			garder que cette partie lorsque le require sera >= 4.4 
-		*/
-		let newRow = document.createElement('tr')
-		newRow.innerHTML = tr
-		newRow.addClass('cmd')
-		newRow.setAttribute('data-cmd_id', init(_cmd.id))
-		document.getElementById('table_cmd').querySelector('tbody').appendChild(newRow)
-		jeedom.eqLogic.buildSelectCmd({
-		  id: document.querySelector('.eqLogicAttr[data-l1key="id"]').jeeValue(),
-		  filter: { type: 'info' },
-		  error: function(error) {
-			jeedomUtils.showAlert({ message: error.message, level: 'danger' })
-		  },
-		  success: function(result) {
-			newRow.querySelector('.cmdAttr[data-l1key="value"]').insertAdjacentHTML('beforeend', result)
-			newRow.setJeeValues(_cmd, '.cmdAttr')
-			jeedom.cmd.changeType(newRow, init(_cmd.subType))
-		  }
-		})
-	  }
-
-
-	/*$('#table_cmd tbody').append(tr);
-	var tr = $('#table_cmd tbody tr').last();
+	
+	$('#table_cmd tbody').append(tr)
+	var tr = $('#table_cmd tbody tr').last()
 	jeedom.eqLogic.buildSelectCmd({
 		id: $('.eqLogicAttr[data-l1key=id]').value(),
 		filter: { type: 'info' },
 		error: function (error) {
-			$.fn.showAlert({
-			message: error.message, level: 'danger' });
+			$('#div_alert').showAlert({ message: error.message, level: 'danger' })
 		},
 		success: function (result) {
-			tr.find('.cmdAttr[data-l1key=value]').append(result);
-			tr.setValues(_cmd, '.cmdAttr');
-			jeedom.cmd.changeType(tr, init(_cmd.subType));
+			tr.find('.cmdAttr[data-l1key=value]').append(result)
+			tr.setValues(_cmd, '.cmdAttr')
+			jeedom.cmd.changeType(tr, init(_cmd.subType))
 		}
-	});
-	 $('#table_cmd tbody tr').last().setValues(_cmd, '.cmdAttr');
-	if (isset(_cmd.type)) {
-		$('#table_cmd tbody tr:last .cmdAttr[data-l1key=type]').value(init(_cmd.type));
-	}
-   
-	jeedom.cmd.changeType($('#table_cmd tbody tr').last(), init(_cmd.subType));*/
-
+	})
 }
-function setupCron($icon,$icon_type) {
-	$.ajax({	
+
+function setupCron($icon, $icon_type) {
+	$.ajax({
 		type: "POST",
 		url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
 		data: {
@@ -442,30 +391,23 @@ function setupCron($icon,$icon_type) {
 			handleAjaxError(request, status, error);
 		},
 		success: function (data) {
-			result = data.result.CronTiles;
-			console.log('Type : ' + $icon +' Type 2 : ' + $icon_type);
-			if ($icon_type === 'VM'|| $icon_type === 'parental'|| $icon_type === 'player'|| $icon_type === 'freeplug') {
-				$icon = $icon_type ;
+			let cronTiles = data.result.CronTiles;
+			if ($icon_type === 'VM' || $icon_type === 'parental' || $icon_type === 'player' || $icon_type === 'freeplug') {
+				$icon = $icon_type;
 			}
+			// Affichage par défaut
 			$('.IPV').hide();
 			$('.ADD_EQLOGIC').hide();
 			$('#CRON_TILES').show();
 			$('#CRON_TILES_INFO').hide();
 			switch ($icon) {
-				case 'disk':
-					$('.ADD_EQLOGIC').show();
-					break;
 				case 'network':
 				case 'networkwifiguest':
-					$('#CRON_TILES').show();
-					$('#CRON_TILES_INFO').hide();
 					$('.IPV').show();
 					$('.ADD_EQLOGIC').show();
 					break;
+				case 'disk':
 				case 'homeadapters':
-					$('.IPV').hide();
-					$('#CRON_TILES').show();
-					$('#CRON_TILES_INFO').hide();
 					$('.ADD_EQLOGIC').show();
 					break;
 				case 'airmedia':
@@ -481,14 +423,11 @@ function setupCron($icon,$icon_type) {
 				case 'netshare':
 				case 'management':
 				case 'VM':
-					$('.IPV').hide();
-					$('#CRON_TILES').show();
-					$('#CRON_TILES_INFO').hide();
+					// Équipements standards : affichage par défaut
 					break;
 				default:
-					$('.IPV').hide();
-					console.log('CRON TILES : ' + result)
-					if (result == "1") {
+					// Tiles : cron propre masqué si le cron global des tiles est actif
+					if (cronTiles == "1") {
 						$('#CRON_TILES').hide();
 						$('#CRON_TILES_INFO').show();
 					}

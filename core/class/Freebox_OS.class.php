@@ -125,7 +125,7 @@ class Freebox_OS extends eqLogic
 		log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-info:CRON DAILY' . (__('pour l\'actualisation de l\'API', __FILE__)) . ' : ' . ':/fg: ◀︎───────────');
 		$API_version = Freebox_OS::FreeboxAPI($type_Log = 'Debug');
 		if ($API_version_OLD != $API_version) {
-			message::add('Freebox_OS', '{{L\'API de la Freebox a été mis à jour de la version }}' . $API_version_OLD . ' à la version ' . $API_version);
+			message::add('Freebox_OS', __('L\'API de la Freebox a été mis à jour de la version', __FILE__) . ' ' . $API_version_OLD . __(' à la version', __FILE__) . ' ' . $API_version);
 		}
 
 		log::add('Freebox_OS', 'debug', '───────────────────────────────────────────');
@@ -196,7 +196,6 @@ class Freebox_OS extends eqLogic
 		// Le cron doit être activé et en cours d'exécution.
 		if ($cron->getEnable() != 1 || !$cron->running()) {
 			log::add('Freebox_OS', 'debug', ' KO  CRON FreeboxPUT - Enable : ' . $cron->getEnable() . ' - Running : ' . ($cron->running() ? '1' : '0'));
-
 			return $return;
 		}
 		$return['state'] = 'ok';
@@ -221,10 +220,35 @@ class Freebox_OS extends eqLogic
 		$cron->save();
 		$cron->run();
 
+		// Démarrage du cron Freebox_WebSocket (événements WebSocket).
+		if (self::isWebSocketCompatible()) {
+			$cron = cron::byClassAndFunction('Freebox_OS', 'Freebox_WebSocket');
+			if (!is_object($cron)) {
+				// Cron absent (plugin pas encore mis à jour, ou cron supprimé) : création
+				log::add('Freebox_OS', 'debug', ' OK  ' . __('Création du cron Freebox_WebSocket', __FILE__));
+				$cron = new cron();
+				$cron->setClass('Freebox_OS');
+				$cron->setFunction('Freebox_WebSocket');
+				$cron->setDeamon(1);
+				$cron->setDeamonSleepTime(10); // délai avant reconnexion
+				$cron->setSchedule('* * * * *');
+				$cron->setTimeout('1440');
+			}
+			$cron->setEnable(1);
+			$cron->save();
+			$cron->run();
+		} else {
+			// Box non compatible (plus en mode routeur et sans VM) : suppression du cron s'il existe,
+			$cron = cron::byClassAndFunction('Freebox_OS', 'Freebox_WebSocket');
+			if (is_object($cron)) {
+				log::add('Freebox_OS', 'debug', ' OK  ' . __('Suppression du cron Freebox_WebSocket (box non compatible)', __FILE__));
+				$cron->halt();
+				$cron->remove();
+			}
+		}
 		// Démarrage conditionnel du cron FreeboxGET.
 		if (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK' && config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == '1') {
 			$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxGET');
-
 			if (!is_object($cron)) {
 				throw new Exception(__('Le Cron FreeboxGET est introuvable', __FILE__));
 			}
@@ -236,15 +260,6 @@ class Freebox_OS extends eqLogic
 
 	public static function deamon_stop()
 	{
-		// Arrêt de l'ancien cron RefreshToken (désactivé).
-		$cron = cron::byClassAndFunction('Freebox_OS', 'RefreshToken');
-		if (!is_object($cron)) {
-			throw new Exception(__('Le Cron RefreshToken est introuvable', __FILE__));
-		}
-		if (is_object($cron)) {
-			log::add('Freebox_OS', 'debug', ' OK  ' . __('Arrêt ancien cron RefreshToken', __FILE__));
-			$cron->halt();
-		}
 		$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxPUT');
 		if (!is_object($cron)) {
 			throw new Exception(__('Le Cron FreeboxPUT est introuvable', __FILE__));
@@ -257,6 +272,16 @@ class Freebox_OS extends eqLogic
 			}
 		}
 		cache::delete("Freebox_OS::actionlist");
+
+		// Arrêt du cron Freebox_WebSocket (événements WebSocket).
+		$cron = cron::byClassAndFunction('Freebox_OS', 'Freebox_WebSocket');
+		if (is_object($cron)) {
+			$cron->stop();
+			sleep(3);
+			if ($cron->running()) {
+				$cron->halt();
+			}
+		}
 
 		if (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK') {
 			if (config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == '1') {
@@ -324,6 +349,31 @@ class Freebox_OS extends eqLogic
 		$action = cache::byKey("Freebox_OS::actionlist")->getValue();
 		array_shift($action);
 		cache::set("Freebox_OS::actionlist", $action);
+	}
+	public static function Freebox_WebSocket()
+	{
+		// Écoute des événements WebSocket ; rend la main à la déconnexion, le cron relance ensuite (reconnexion).
+		Free_WS::run();
+	}
+	/**
+	 * Types WebSocket gérés par la box : array('LAN'), array('VM'), array('LAN', 'VM') ou array().
+	 * Lus dans WEBSOCKET_TYPE, rempli par le scan (Free_CreateEq::createEq_Type_Box), obligatoire après la mise à jour.
+	 */
+	public static function getWebSocketTypes()
+	{
+		$websocket_type = config::byKey('WEBSOCKET_TYPE', 'Freebox_OS', '');
+		if ($websocket_type === '') {
+			return array();
+		}
+		return array_map('trim', explode('+', $websocket_type));
+	}
+	/**
+	 * La box peut-elle utiliser le WebSocket (au moins un type LAN ou VM).
+	 * Utilisé par install.php (mise à jour) et deamon_start pour créer ou supprimer le cron Freebox_WebSocket.
+	 */
+	public static function isWebSocketCompatible()
+	{
+		return !empty(self::getWebSocketTypes());
 	}
 	public static function FreeboxGET()
 	{
@@ -742,6 +792,9 @@ class Freebox_OS extends eqLogic
 				}
 			}
 			$Cmd->setConfiguration('host_type', $updatenetwork['host_type']);
+			if (isset($updatenetwork['host_category'])) {
+				$Cmd->setConfiguration('host_category', $updatenetwork['host_category']);
+			}
 			if (isset($updatenetwork['repeatevent'])) {
 				if ($repeatevent == $updatenetwork['repeatevent'] && $Type == 'info') {
 					$Cmd->setConfiguration('repeatEventManagement', 'never');
@@ -938,7 +991,8 @@ class Freebox_OS extends eqLogic
 		$WFI_ECO =  __('Box compatible avec le mode Eco Wifi', __FILE__) .  ' [' . config::byKey('FREEBOX_HAS_ECO_WFI', 'Freebox_OS') . ']';
 		$LCD_LED_RD =  __('Box compatible avec les LED rouges', __FILE__) .  ' [' . config::byKey('FREEBOX_LED_RD', 'Freebox_OS') . ']';
 		$LCD_TEXTE =  __('Box compatible avec l\'orientation du texte sur l\'afficheur', __FILE__) .  ' [' . config::byKey('FREEBOX_LCD_TEXTE', 'Freebox_OS') . ']';
-		$ligne4 = $WFI_ECO . ' ; ' . $LCD_LED_RD . ' ; ' . $LCD_TEXTE;
+		$WEBSOCKET = __('Box compatible avec le WebSocket', __FILE__) . ' [' . config::byKey('WEBSOCKET', 'Freebox_OS') . '] ; Type [' . config::byKey('WEBSOCKET_TYPE', 'Freebox_OS') . ']';
+		$ligne4 = $WFI_ECO . ' ; ' . $LCD_LED_RD . ' ; ' . $LCD_TEXTE . ' ; ' . $WEBSOCKET;
 
 		$FreeboxInfo = '<br>```<br>' . $ligne1 . '<br>' . $ligne2 . '<br>' . $ligne3 . '<br>' . $ligne4 . '<br>```	';
 		return $FreeboxInfo;
@@ -1040,7 +1094,7 @@ class Freebox_OS extends eqLogic
 			'wifiECOName' => (__('Mode Eco Wifi', __FILE__))
 		);
 	}
-	public static function FreeboxAPI($type_Log = 'info')
+	public static function FreeboxAPI($type_Log = 'info', $checkBox = true)
 	{
 		log::add('Freebox_OS', $type_Log, '┌── :fg-success: ' . (__('Check Version API de la Freebox', __FILE__)) . ' :/fg:──');
 		log::add('Freebox_OS', $type_Log, '|:fg-warning: ' . (__('Il est possible d\'avoir le message suivant dans les messages : API NON COMPATIBLE : Version d\'API inconnue', __FILE__)) . ' :/fg:');
@@ -1061,7 +1115,10 @@ class Freebox_OS extends eqLogic
 		config::save('FREEBOX_API', $API_version, 'Freebox_OS');
 		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Mise à jour de Version dans la base', __FILE__)) . ' ::/fg: ' . config::byKey('FREEBOX_API', 'Freebox_OS'));
 		log::add('Freebox_OS', $type_Log, '└────────────────────');
-		Free_CreateEq::createEq('box', true, 'Debug');
+		// $checkBox = false : l'appelant (scan complet) vérifie lui-même la compatibilité de la box
+		if ($checkBox) {
+			Free_CreateEq::createEq('box', true, 'Debug');
+		}
 		return $API_version;
 	}
 	public static function updateLogicalID($eq_version, $_update = false)

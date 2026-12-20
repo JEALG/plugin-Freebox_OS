@@ -2,18 +2,13 @@
 require_once dirname(__FILE__) . '/../../../core/php/core.inc.php';
 function Freebox_OS_install()
 {
-	$cron = cron::byClassAndFunction('Freebox_OS', 'RefreshToken');
-	if (!is_object($cron)) {
-		$cron = new cron();
-		$cron->setClass('Freebox_OS');
-		$cron->setFunction('RefreshToken');
-		$cron->setEnable(1);
-		//$cron->setDeamon(1);
-		$cron->setDeamonSleepTime(1);
-		$cron->setSchedule('*/30 * * * *');
-		$cron->setTimeout('10');
-		$cron->save();
-	}
+	//Clef API    
+	jeedom::getApiKey('Freebox_OS');
+	$pluginId = basename(realpath(__DIR__ . '/..'));
+	config::save("api::{$pluginId}::mode", 'disable');
+	config::save("api::{$pluginId}::restricted", 1);
+
+	// Config CRON
 	$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxPUT');
 	if (!is_object($cron)) {
 		$cron = new cron();
@@ -26,32 +21,24 @@ function Freebox_OS_install()
 		$cron->setTimeout('1440');
 		$cron->save();
 	}
-	/*$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxAPI');
-	if (!is_object($cron)) {
-		$cron = new cron();
-		$cron->setClass('Freebox_OS');
-		$cron->setFunction('FreeboxAPI');
-		//$cron->setDeamon(1);
-		$cron->setEnable(1);
-		$cron->setSchedule('0 0 * * 1');
-		//$cron->setDeamonSleepTime(1);
-		$cron->setTimeout('15');
-		$cron->save();
-	}*/
+
 	updateConfig();
 }
 function Freebox_OS_update()
 {
+	// Clef API
+	jeedom::getApiKey('Freebox_OS');
+	$pluginId = basename(realpath(__DIR__ . '/..'));
+	config::save("api::{$pluginId}::mode", 'disable');
+	config::save("api::{$pluginId}::restricted", 1);
+
 	$cron = cron::byClassAndFunction('Freebox_OS', 'RefreshToken');
-	if (!is_object($cron)) {
-		$cron = new cron();
-		$cron->setClass('Freebox_OS');
-		$cron->setFunction('RefreshToken');
-		$cron->setEnable(1);
-		$cron->setSchedule('*/30 * * * *');
-		$cron->setTimeout('10');
-		$cron->save();
+	if (is_object($cron)) {
+		$cron->stop();
+		$cron->remove();
 	}
+
+	// Cron FreeboxPUT (mise à jour des commandes)
 	$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxPUT');
 	if (!is_object($cron)) {
 		$cron = new cron();
@@ -62,6 +49,30 @@ function Freebox_OS_update()
 		$cron->setSchedule('* * * * *');
 		$cron->setTimeout('1440');
 		$cron->save();
+	}
+
+	// Vérification de la compatibilité de la box (remplit notamment WEBSOCKET / WEBSOCKET_TYPE)
+	try {
+		class_exists('Freebox_OS'); // charge Freebox_OS.class.php, qui inclut Free_CreateEq via Freebox_OS.inc.php
+		Free_CreateEq::createEq('box', true, 'debug');
+	} catch (Exception $e) {
+		log::add('Freebox_OS', 'error', '[Update] ' . __('Vérification de la compatibilité de la box impossible', __FILE__) . ' : ' . $e->getMessage());
+	}
+
+	// Cron Freebox_WebSocket (événements WebSocket)
+	if (Freebox_OS::isWebSocketCompatible()) {
+		$cron = cron::byClassAndFunction('Freebox_OS', 'Freebox_WebSocket');
+		if (!is_object($cron)) {
+			$cron = new cron();
+			$cron->setClass('Freebox_OS');
+			$cron->setFunction('Freebox_WebSocket');
+			$cron->setDeamon(1);
+			$cron->setDeamonSleepTime(10); // délai avant reconnexion
+			$cron->setEnable(1);
+			$cron->setSchedule('* * * * *');
+			$cron->setTimeout('1440');
+			$cron->save();
+		}
 	}
 	$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxAPI');
 	if (is_object($cron)) {
@@ -172,11 +183,21 @@ function Freebox_OS_remove()
 		$cron->stop();
 		$cron->remove();
 	}
+	$cron = cron::byClassAndFunction('Freebox_OS', 'Freebox_WebSocket');
+	if (is_object($cron)) {
+		$cron->stop();
+		$cron->remove();
+	}
 	$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxAPI');
 	if (is_object($cron)) {
 		$cron->stop();
 		$cron->remove();
 	}
+	// Suppression Clef API
+	$pluginId = basename(realpath(__DIR__ . '/..'));
+	config::remove('api', $pluginId);
+	config::remove("api::{$pluginId}::mode");
+	config::remove("api::{$pluginId}::restricted");
 }
 
 function updateLogicalId($eqLogic, $from, $to, $_historizeRound = null, $name = null, $unite = null)
@@ -214,7 +235,7 @@ function removeLogicId($cmdDel)
 
 function updateConfig()
 {
-	$FREEBOX_API = 'v15';
+	$FREEBOX_API = 'v16';
 	$Config_KEY = 'FREEBOX_SERVER_IP';
 	$Config_value = 'mafreebox.freebox.fr';
 	$Config = config::byKey($Config_KEY, 'Freebox_OS');

@@ -1,0 +1,514 @@
+<?php
+
+/* This file is part of Jeedom.
+ *
+ * Jeedom is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Jeedom is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Jeedom. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Client WebSocket de l'API Freebox (ws/event), en PHP natif (sans dépendance).
+ *
+ * Utilisé par le cron démon Freebox_WebSocket : Free_WS::run() ouvre la connexion,
+ * s'abonne aux événements puis les traite jusqu'à une coupure.
+ * Le cron relance ensuite run() (reconnexion).
+ */
+class Free_WS
+{
+    /** Événements réseau suivis uniquement si la box est en mode routeur */
+    const EVENTS = array('lan_host_l3addr_reachable', 'lan_host_l3addr_unreachable');
+    /** Événements suivis uniquement si la box est compatible avec les VM */
+    const EVENTS_VM = array('vm_state_changed', 'vm_disk_task_done');
+    /** Taille maximale d'un message (doc Freebox : 1 Mo) */
+    const MAX_SIZE = 1048576;
+    /** Intervalle d'envoi d'un ping (secondes) */
+    const PING_INTERVAL = 30;
+    /** Délai sans aucune donnée reçue avant de considérer la connexion perdue (secondes) */
+    const DEAD_TIMEOUT = 90;
+
+    private $socket = null;
+    private $buffer = '';
+    private $fragments = '';
+    private $lastReceived = 0;
+
+    /* ------------------------------------------------------------------ */
+    /*  Boucle principale (appelée par le cron démon)                       */
+    /* ------------------------------------------------------------------ */
+
+    public static function run()
+    {
+        $ws = new Free_WS();
+        try {
+            $events = self::getEvents();
+            if (empty($events)) {
+                // Aucun événement compatible avec la box : inutile d'ouvrir la connexion
+                log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Aucun événement compatible avec la box', __FILE__));
+                return;
+            }
+            $ws->connect(self::getSessionToken());
+            $ws->send(json_encode(array('action' => 'register', 'events' => $events)));
+            log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Connecté, abonnement aux événements', __FILE__) . ' : ' . implode(', ', $events));
+
+            $lastPing = time();
+            while (true) {
+                $message = $ws->receive(5);
+                if ($message !== null) {
+                    log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Reçu', __FILE__) . ' : ' . str_replace(array("\r", "\n"), ' ', $message));
+                    // « one json per line » : un message peut contenir plusieurs lignes JSON
+                    foreach (explode("\n", $message) as $line) {
+                        $line = trim($line);
+                        if ($line === '') {
+                            continue;
+                        }
+                        $data = json_decode($line, true);
+                        if (is_array($data)) {
+                            self::handle($data);
+                        } else {
+                            log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Message non JSON ignoré', __FILE__) . ' : ' . $line);
+                        }
+                    }
+                }
+                if (time() - $ws->lastReceived > self::DEAD_TIMEOUT) {
+                    throw new Exception(__('Aucune réponse de la Freebox', __FILE__));
+                }
+                if (time() - $lastPing >= self::PING_INTERVAL) {
+                    $ws->sendFrame(0x9, 'ping');
+                    $lastPing = time();
+                }
+            }
+        } catch (Throwable $e) {
+            log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Déconnecté', __FILE__) . ' : ' . $e->getMessage());
+        }
+        $ws->close();
+    }
+
+    /**
+     * Événements auxquels s'abonner selon les capacités de la box.
+     */
+    private static function getEvents()
+    {
+        $events = array();
+        // WEBSOCKET_TYPE : LAN (box en mode routeur) et/ou VM (box compatible VM)
+        $types = Freebox_OS::getWebSocketTypes();
+        if (in_array('LAN', $types)) {
+            $events = array_merge($events, self::EVENTS);
+        }
+        if (in_array('VM', $types)) {
+            $events = array_merge($events, self::EVENTS_VM);
+        }
+        return $events;
+    }
+
+    /**
+     * Jeton de session de Free_API (renouvelé si nécessaire).
+     */
+    private static function getSessionToken()
+    {
+        $Free_API = new Free_API();
+        $status = $Free_API->checkSessionToken();
+        if ($status === 'invalid' && $Free_API->getFreeboxOpenSession() === false) {
+            throw new Exception(__('Impossible d\'ouvrir une session Freebox', __FILE__));
+        }
+        if ($status === 'error') {
+            throw new Exception(__('Impossible de vérifier la session Freebox', __FILE__));
+        }
+        $session_token = cache::byKey('Freebox_OS::SessionToken');
+        $token = is_object($session_token) ? $session_token->getValue('') : '';
+        if ($token == '') {
+            throw new Exception(__('Le Token est introuvable', __FILE__));
+        }
+        return $token;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /*  Traitement des messages                                             */
+    /* ------------------------------------------------------------------ */
+
+    private static function handle($data)
+    {
+        $action = $data['action'] ?? '';
+        if ($action === 'register') {
+            if (($data['success'] ?? false) === true) {
+                log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Abonnement accepté', __FILE__));
+            } else {
+                // Session refusée : on force la vérification du token à la prochaine connexion
+                cache::delete('Freebox_OS::SessionCheck');
+                throw new Exception(__('Abonnement refusé', __FILE__) . ' : ' . ($data['error_code'] ?? '') . ' ' . ($data['msg'] ?? ''));
+            }
+            return;
+        }
+        if ($action !== 'notification') {
+            return;
+        }
+        // La Freebox découpe le nom de l'événement en source (préfixe) + event (suffixe)
+        $event = ($data['source'] ?? '') . '_' . ($data['event'] ?? '');
+        $result = (isset($data['result']) && is_array($data['result'])) ? $data['result'] : array();
+        switch ($event) {
+            case 'lan_host_l3addr_reachable':
+            case 'lan_host_l3addr_unreachable':
+                self::updateLanHost($result, $event === 'lan_host_l3addr_reachable', $data);
+                break;
+            case 'vm_state_changed':
+                self::updateVm($result, $data);
+                break;
+            case 'vm_disk_task_done':
+                // Fin d'une tâche disque (création / redimensionnement) : le résultat ne contient pas l'id de la VM
+                log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Tâche disque VM terminée', __FILE__) . ' : ' . ($result['type'] ?? '') . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+                break;
+            default:
+                log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Événement non géré', __FILE__) . ' : ' . $event);
+        }
+    }
+
+    /**
+     * Présence d'un appareil (LanHost) dans les équipements « Appareils connectés » et « Wifi Invité ».
+     */
+    private static function updateLanHost($host, $reachableEvent, $data = array())
+    {
+        if (empty($host['id'])) {
+            log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Événement réseau sans identifiant d\'appareil, ignoré', __FILE__) . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            return;
+        }
+        // Entrée fantôme de la box (MAC 00:00:00:00:00:00, sans nom) : ignorée sans message
+        if (($host['l2ident']['id'] ?? '') === '00:00:00:00:00:00' || $host['id'] === 'ether-00:00:00:00:00:00') {
+            return;
+        }
+        // « active » reflète l'état global de l'appareil (une adresse peut disparaître sans qu'il soit déconnecté)
+        $active = isset($host['active']) ? (bool) $host['active'] : $reachableEvent;
+        // IPv4 de l'appareil : priorité à l'adresse active, puis joignable, puis la plus récente
+        $ipv4 = null;
+        $bestScore = -1;
+        $bestActivity = -1;
+        foreach (($host['l3connectivities'] ?? array()) as $l3) {
+            if (($l3['af'] ?? '') !== 'ipv4' || empty($l3['addr'])) {
+                continue;
+            }
+            $score = !empty($l3['active']) ? 2 : (!empty($l3['reachable']) ? 1 : 0);
+            $activity = (int) ($l3['last_activity'] ?? 0);
+            if ($score > $bestScore || ($score === $bestScore && $activity > $bestActivity)) {
+                $ipv4 = $l3['addr'];
+                $bestScore = $score;
+                $bestActivity = $activity;
+            }
+        }
+        $logicalinfo = Freebox_OS::getlogicalinfo();
+        $found = false;
+        foreach (array($logicalinfo['networkID'], $logicalinfo['networkwifiguestID']) as $eqLogicalId) {
+            $eqLogic = eqLogic::byLogicalId($eqLogicalId, 'Freebox_OS');
+            if (!is_object($eqLogic) || !$eqLogic->getIsEnable()) {
+                log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Équipement absent ou désactivé', __FILE__) . ' : ' . $eqLogicalId);
+                continue;
+            }
+            $cmd = $eqLogic->getCmd('info', $host['id']);
+            if (!is_object($cmd)) {
+                continue;
+            }
+            $found = true;
+            $save = false;
+            if ($ipv4 !== null && $cmd->getConfiguration('IPV4') != $ipv4) {
+                $cmd->setConfiguration('IPV4', $ipv4);
+                $save = true;
+            }
+            if (!empty($host['host_type']) && $cmd->getConfiguration('host_type') != $host['host_type']) {
+                $cmd->setConfiguration('host_type', $host['host_type']);
+                $save = true;
+            }
+            // Option "Afficher uniquement les connectés"
+            if ($eqLogic->getConfiguration('UpdateVisible') == true && $cmd->getIsVisible() != ($active ? 1 : 0)) {
+                $cmd->setIsVisible($active ? 1 : 0);
+                $save = true;
+            }
+            if ($save) {
+                $cmd->save();
+            }
+            $eqLogic->checkAndUpdateCmd($cmd, $active ? 1 : 0);
+            log::add('Freebox_OS', 'debug', ':fg-info:[WebSocket]:/fg::fg-success: ' . ($host['primary_name'] ?? $host['id']) . ' ::/fg:  ' . ($active ? __('connecté', __FILE__) : __('déconnecté', __FILE__)) . ($ipv4 !== null ? ' (' . $ipv4 . ')' : '') . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        }
+        if (!$found) {
+            // Appareil sans commande (nouvel appareil, ou équipement désactivé) : pas de création automatique
+            log::add('Freebox_OS', 'info', '[WebSocket] ' . __('Nouvel appareil détecté, lancer Recherche des commandes pour les appareils connectés et/ou Appareils connectés Wifi Invité', __FILE__) . ' : ' . ($host['primary_name'] ?? '') . ' (' . $host['id'] . ')' . ($ipv4 !== null ? ' - ' . $ipv4 : '') . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        }
+    }
+
+    /**
+     * Changement d'état d'une VM : actualisation de son équipement.
+     */
+    private static function updateVm($vm, $data = array())
+    {
+        if (!isset($vm['id'])) {
+            return;
+        }
+        $eqLogic = eqLogic::byLogicalId('VM_' . $vm['id'], 'Freebox_OS');
+        if (!is_object($eqLogic)) {
+            // VM sans équipement : pas de création automatique
+            log::add('Freebox_OS', 'info', '[WebSocket] ' . __('Nouvelle VM détectée, Relancer le Scan - équipements standards', __FILE__) . ' : ID ' . $vm['id'] . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            return;
+        }
+        if (!$eqLogic->getIsEnable()) {
+            return;
+        }
+        log::add('Freebox_OS', 'debug', '[WebSocket] VM ' . $eqLogic->getName() . ' : ' . ($vm['status'] ?? '') . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        // Pas de GET vm/{id} : mise à jour directe des commandes info avec les valeurs reçues (ex. status)
+        foreach ($vm as $logicalId => $value) {
+            if ($logicalId === 'id' || is_array($value)) {
+                continue;
+            }
+            if (is_object($eqLogic->getCmd('info', $logicalId))) {
+                $eqLogic->checkAndUpdateCmd($logicalId, $value);
+            }
+        }
+    }
+
+    /* ------------------------------------------------------------------ */
+    /*  Protocole WebSocket (RFC 6455)                                      */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Ouverture du socket et échange d'ouverture (HTTP Upgrade).
+     */
+    private function connect($token)
+    {
+        $server = trim(config::byKey('FREEBOX_SERVER_IP', 'Freebox_OS'));
+        if ($server === '') {
+            throw new Exception(__('L\'adresse de la Freebox n\'est pas configurée', __FILE__));
+        }
+        $host = $server;
+        $port = 80;
+        if (preg_match('/^(.+):(\d+)$/', $server, $m)) {
+            $host = $m[1];
+            $port = (int) $m[2];
+        }
+        $API_version = config::byKey('FREEBOX_API', 'Freebox_OS');
+        if ($API_version == '') {
+            $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
+        }
+
+        $this->socket = @stream_socket_client('tcp://' . $host . ':' . $port, $errno, $errstr, 10);
+        if (!$this->socket) {
+            throw new Exception(__('Connexion impossible', __FILE__) . ' ' . $host . ':' . $port . ' : ' . $errstr . ' (' . $errno . ')');
+        }
+        stream_set_timeout($this->socket, 10);
+
+        $key = base64_encode(random_bytes(16));
+        $request = 'GET /api/' . $API_version . '/ws/event HTTP/1.1' . "\r\n"
+            . 'Host: ' . $host . "\r\n"
+            . 'Upgrade: websocket' . "\r\n"
+            . 'Connection: Upgrade' . "\r\n"
+            . 'Sec-WebSocket-Key: ' . $key . "\r\n"
+            . 'Sec-WebSocket-Version: 13' . "\r\n"
+            . 'X-Fbx-App-Auth: ' . $token . "\r\n"
+            . "\r\n";
+        $this->write($request);
+
+        // Lecture des en-têtes de réponse
+        $response = '';
+        while (strpos($response, "\r\n\r\n") === false) {
+            $chunk = fread($this->socket, 1024);
+            if ($chunk === false || $chunk === '') {
+                $meta = stream_get_meta_data($this->socket);
+                throw new Exception(__('Pas de réponse à l\'ouverture', __FILE__) . (!empty($meta['timed_out']) ? ' (timeout)' : ''));
+            }
+            $response .= $chunk;
+            if (strlen($response) > 16384) {
+                throw new Exception(__('Réponse d\'ouverture invalide', __FILE__));
+            }
+        }
+        list($headers, $this->buffer) = explode("\r\n\r\n", $response, 2);
+        $statusLine = strtok($headers, "\r\n");
+        if (!preg_match('#^HTTP/1\.[01] 101#', $statusLine)) {
+            // Refus (souvent session expirée) : on force la vérification du token à la prochaine connexion
+            cache::delete('Freebox_OS::SessionCheck');
+            throw new Exception(__('Ouverture refusée par la Freebox', __FILE__) . ' : ' . $statusLine);
+        }
+        $accept = base64_encode(sha1($key . '258EAFA5-E914-47DA-95CA-C5AB0DC85B11', true));
+        if (!preg_match('/^Sec-WebSocket-Accept:\s*(\S+)/mi', $headers, $m) || $m[1] !== $accept) {
+            throw new Exception(__('Clé Sec-WebSocket-Accept invalide', __FILE__));
+        }
+        $this->lastReceived = time();
+    }
+
+    /**
+     * Attend un message texte complet (au plus $timeout secondes).
+     *
+     * @return string|null Message reçu, ou null si rien n'est arrivé
+     */
+    private function receive($timeout)
+    {
+        $message = $this->parseFrames();
+        if ($message !== null) {
+            return $message;
+        }
+        $read = array($this->socket);
+        $write = null;
+        $except = null;
+        $ready = @stream_select($read, $write, $except, $timeout);
+        if ($ready === false) {
+            throw new Exception('stream_select');
+        }
+        if ($ready === 0) {
+            return null;
+        }
+        $data = fread($this->socket, 65536);
+        if ($data === false || $data === '') {
+            if (feof($this->socket)) {
+                throw new Exception(__('Connexion fermée par la Freebox', __FILE__));
+            }
+            return null;
+        }
+        $this->lastReceived = time();
+        $this->buffer .= $data;
+        return $this->parseFrames();
+    }
+
+    /**
+     * Extrait les trames complètes du tampon.
+     * Répond aux ping, gère la fermeture et les messages fragmentés.
+     *
+     * @return string|null Premier message texte complet, ou null
+     */
+    private function parseFrames()
+    {
+        while (true) {
+            $available = strlen($this->buffer);
+            if ($available < 2) {
+                return null;
+            }
+            $b1 = ord($this->buffer[0]);
+            $b2 = ord($this->buffer[1]);
+            $fin = ($b1 & 0x80) !== 0;
+            $opcode = $b1 & 0x0F;
+            $masked = ($b2 & 0x80) !== 0;
+            $length = $b2 & 0x7F;
+            $offset = 2;
+            if ($length === 126) {
+                if ($available < 4) {
+                    return null;
+                }
+                $length = unpack('n', substr($this->buffer, 2, 2))[1];
+                $offset = 4;
+            } elseif ($length === 127) {
+                if ($available < 10) {
+                    return null;
+                }
+                $length = unpack('J', substr($this->buffer, 2, 8))[1];
+                $offset = 10;
+            }
+            if ($length > self::MAX_SIZE) {
+                throw new Exception(__('Message trop grand', __FILE__) . ' : ' . $length);
+            }
+            $mask = '';
+            if ($masked) {
+                if ($available < $offset + 4) {
+                    return null;
+                }
+                $mask = substr($this->buffer, $offset, 4);
+                $offset += 4;
+            }
+            if ($available < $offset + $length) {
+                return null; // trame incomplète : on attend la suite
+            }
+            $payload = (string) substr($this->buffer, $offset, $length);
+            $this->buffer = (string) substr($this->buffer, $offset + $length);
+            if ($masked) {
+                $payload = $payload ^ substr(str_repeat($mask, intdiv($length, 4) + 1), 0, $length);
+            }
+
+            switch ($opcode) {
+                case 0x9: // ping
+                    $this->sendFrame(0xA, $payload);
+                    break;
+                case 0xA: // pong
+                    break;
+                case 0x8: // fermeture
+                    $this->sendFrame(0x8, substr($payload, 0, 2));
+                    throw new Exception(__('Fermeture demandée par la Freebox', __FILE__));
+                case 0x1: // texte
+                case 0x2: // binaire
+                    if ($fin) {
+                        return $payload;
+                    }
+                    $this->fragments = $payload;
+                    break;
+                case 0x0: // suite d'un message fragmenté
+                    $this->fragments .= $payload;
+                    if (strlen($this->fragments) > self::MAX_SIZE) {
+                        throw new Exception(__('Message trop grand', __FILE__));
+                    }
+                    if ($fin) {
+                        $message = $this->fragments;
+                        $this->fragments = '';
+                        return $message;
+                    }
+                    break;
+            }
+        }
+    }
+
+    /**
+     * Envoie un message texte.
+     */
+    private function send($text)
+    {
+        $this->sendFrame(0x1, $text);
+    }
+
+    /**
+     * Envoie une trame (masquée, obligatoire du client vers le serveur).
+     */
+    private function sendFrame($opcode, $payload)
+    {
+        $length = strlen($payload);
+        $frame = chr(0x80 | $opcode);
+        if ($length < 126) {
+            $frame .= chr(0x80 | $length);
+        } elseif ($length < 65536) {
+            $frame .= chr(0x80 | 126) . pack('n', $length);
+        } else {
+            $frame .= chr(0x80 | 127) . pack('J', $length);
+        }
+        $mask = random_bytes(4);
+        $frame .= $mask;
+        if ($length > 0) {
+            $frame .= $payload ^ substr(str_repeat($mask, intdiv($length, 4) + 1), 0, $length);
+        }
+        $this->write($frame);
+    }
+
+    private function write($data)
+    {
+        $total = strlen($data);
+        $written = 0;
+        while ($written < $total) {
+            $n = @fwrite($this->socket, substr($data, $written));
+            if ($n === false || $n === 0) {
+                throw new Exception(__('Écriture impossible sur la connexion', __FILE__));
+            }
+            $written += $n;
+        }
+    }
+
+    private function close()
+    {
+        if (is_resource($this->socket)) {
+            try {
+                $this->sendFrame(0x8, pack('n', 1000));
+            } catch (Throwable $e) {
+                // connexion déjà coupée
+            }
+            fclose($this->socket);
+        }
+        $this->socket = null;
+        $this->buffer = '';
+        $this->fragments = '';
+    }
+}
