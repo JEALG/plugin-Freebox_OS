@@ -82,6 +82,8 @@ $('.health').on('click', function () {
     jeeDialog.dialog({
         id: 'jee_modal',
         title: '{{Santé Freebox}}',
+        width: Math.min(1500, window.innerWidth - 40),
+        height: Math.min(870, window.innerHeight - 40),
         contentUrl: 'index.php?v=d&plugin=Freebox_OS&modal=health'
     });
 })
