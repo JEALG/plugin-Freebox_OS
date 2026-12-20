@@ -784,6 +784,12 @@
         "Équipement Type": "Equipment Type",
         "à cause du Démon": "because of the Demon"
     },
+    "plugins\/Freebox_OS\/core\/template\/dashboard\/cmd.info.binary.Network.html": {
+        "Connecté": "Connected",
+        "Date de collecte": "Date of collection",
+        "Date de valeur": "Value date",
+        "Déconnecté": "Offline"
+    },
     "plugins\/Freebox_OS\/desktop\/js\/Freebox_OS.js": {
         "Afficher": "Show",
         "Aucune": "None",
@@ -983,6 +989,7 @@
         "Désactiver": "Disable",
         "Envoyer la commande": "Send command",
         "Fabricant": "Manufacturer",
+        "Fermer": "Close",
         "Gestion des ports": "Port management",
         "ID": "ID",
         "IP Destination": "IP Destination",
@@ -1000,6 +1007,7 @@
         "Nom": "Name",
         "Non": "No",
         "Oui": "Yes",
+        "Paramètres de l\\'appareil connecté": "Connected Device Settings",
         "Password": "Password",
         "Port (1-65535)": "Port (1-65535)",
         "Port de Fin": "End port",

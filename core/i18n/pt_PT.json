@@ -784,6 +784,12 @@
         "Équipement Type": "Tipo de equipamento",
         "à cause du Démon": "devido ao Demónio"
     },
+    "plugins\/Freebox_OS\/core\/template\/dashboard\/cmd.info.binary.Network.html": {
+        "Connecté": "Conectado",
+        "Date de collecte": "Data de coleta",
+        "Date de valeur": "Data de validade",
+        "Déconnecté": "Desligado"
+    },
     "plugins\/Freebox_OS\/desktop\/js\/Freebox_OS.js": {
         "Afficher": "Mostrar",
         "Aucune": "Nenhuma",
@@ -983,6 +989,7 @@
         "Désactiver": "Desativar",
         "Envoyer la commande": "Enviar encomenda",
         "Fabricant": "Fabricante",
+        "Fermer": "Fechar",
         "Gestion des ports": "Gestão de portas",
         "ID": "EU IRIA",
         "IP Destination": "Destino IP",
@@ -1000,6 +1007,7 @@
         "Nom": "Nome",
         "Non": "Não",
         "Oui": "Sim",
+        "Paramètres de l\\'appareil connecté": "Parâmetros do dispositivo ligado",
         "Password": "Palavra-passe",
         "Port (1-65535)": "Porta (1-65535)",
         "Port de Fin": "Porto de chegada",

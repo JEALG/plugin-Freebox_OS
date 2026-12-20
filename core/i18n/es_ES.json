@@ -784,6 +784,12 @@
         "Équipement Type": "Tipo de equipo",
         "à cause du Démon": "por el Demonio"
     },
+    "plugins\/Freebox_OS\/core\/template\/dashboard\/cmd.info.binary.Network.html": {
+        "Connecté": "Conectado",
+        "Date de collecte": "Fecha de recogida",
+        "Date de valeur": "Fecha valor",
+        "Déconnecté": "Desconectado"
+    },
     "plugins\/Freebox_OS\/desktop\/js\/Freebox_OS.js": {
         "Afficher": "Mostrar",
         "Aucune": "Alguna",
@@ -983,6 +989,7 @@
         "Désactiver": "Desactivar",
         "Envoyer la commande": "Enviar pedido",
         "Fabricant": "Fabricante",
+        "Fermer": "Cerrar",
         "Gestion des ports": "Gestión portuaria",
         "ID": "IDENTIFICACIÓN",
         "IP Destination": "Destino IP",
@@ -1000,6 +1007,7 @@
         "Nom": "Nombre",
         "Non": "No",
         "Oui": "Si",
+        "Paramètres de l\\'appareil connecté": "Configuración del dispositivo conectado",
         "Password": "Contraseña",
         "Port (1-65535)": "Puerto (1-65535)",
         "Port de Fin": "Puerto de Fin",
