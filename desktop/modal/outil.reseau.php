@@ -7,6 +7,7 @@ if (!isConnect('admin')) {
     <fieldset>
         <div class="col-xs-12" id="hostInfo" style="margin-bottom:10px;">
             <legend style="padding-left:0;margin-left:0;"><i class="fas fa-info-circle"></i> {{Informations de l'appareil}}</legend>
+            <div id="hostInfo_alert"></div>
             <table class="table table-bordered table-condensed" id="table_hostInfo">
                 <tbody>
                     <tr>
@@ -195,6 +196,101 @@ if (!isConnect('admin')) {
         });
     }
 
+    // Type de périphérique modifiable : liste des types de la box + bouton d'enregistrement (texte seul si la liste est absente)
+    function hostTypeSelect(_info, _text) {
+        if (!Array.isArray(_info.host_types) || _info.host_types.length == 0) {
+            return _text;
+        }
+        var select = $('<select class="form-control input-sm" id="hostInfo_type" style="display:inline-block;width:200px;">');
+        var found = false;
+        _info.host_types.forEach(function(item) {
+            select.append($('<option>').val(item.type).text(item.name));
+            found = found || item.type == _info.host_type;
+        });
+        if (!found && _info.host_type) {
+            select.prepend($('<option>').val(_info.host_type).text(_info.host_type));
+        }
+        select.val(_info.host_type || '');
+        var button = $('<a class="btn btn-sm btn-success" style="margin-left:5px;" data-action="UpdateHostType">')
+            .append($('<i class="fas fa-check-circle">'), ' {{Modifier}}');
+        return $('<span>').append(select, button);
+    }
+
+    $('#table_hostInfo').on('click', '[data-action=UpdateHostType]', function() {
+        $.ajax({
+            type: 'POST',
+            url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
+            data: {
+                action: 'UpdateHostType',
+                id: SelectEquipement,
+                host_type: $('#hostInfo_type').val()
+            },
+            dataType: 'json',
+            global: false,
+            error: function(request, status, error) {
+                handleAjaxError(request, status, error, $('#hostInfo_alert'));
+            },
+            success: function(data) {
+                if (data.state != 'ok') {
+                    $('#hostInfo_alert').showAlert({
+                        message: data.result,
+                        level: 'danger'
+                    });
+                    return;
+                }
+                $('#hostInfo_alert').showAlert({
+                    message: '{{Type de périphérique modifié}}',
+                    level: 'success'
+                });
+                loadHostInfo();
+            }
+        });
+    });
+
+    // Liste blanche / noire modifiable : Oui / Non + bouton d'enregistrement
+    function macFilterSelect(_list, _enabled) {
+        var select = $('<select class="form-control input-sm hostInfo_macFilter" style="display:inline-block;width:200px;">').attr('data-list', _list)
+            .append($('<option value="1">').text('{{Oui}}'))
+            .append($('<option value="0">').text('{{Non}}'))
+            .val(_enabled ? '1' : '0');
+        var button = $('<a class="btn btn-sm btn-success" style="margin-left:5px;" data-action="UpdateMacFilter">').attr('data-list', _list)
+            .append($('<i class="fas fa-check-circle">'), ' {{Modifier}}');
+        return $('<span>').append(select, button);
+    }
+
+    $('#table_hostInfo').on('click', '[data-action=UpdateMacFilter]', function() {
+        var list = $(this).attr('data-list');
+        $.ajax({
+            type: 'POST',
+            url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
+            data: {
+                action: 'UpdateMacFilter',
+                id: SelectEquipement,
+                list: list,
+                enabled: $('.hostInfo_macFilter[data-list=' + list + ']').val()
+            },
+            dataType: 'json',
+            global: false,
+            error: function(request, status, error) {
+                handleAjaxError(request, status, error, $('#hostInfo_alert'));
+            },
+            success: function(data) {
+                if (data.state != 'ok') {
+                    $('#hostInfo_alert').showAlert({
+                        message: data.result,
+                        level: 'danger'
+                    });
+                    return;
+                }
+                $('#hostInfo_alert').showAlert({
+                    message: (list == 'whitelist' ? '{{Liste blanche}}' : '{{Liste noire}}') + ' : {{modification enregistrée}}',
+                    level: 'success'
+                });
+                loadHostInfo();
+            }
+        });
+    });
+
     function fillHostInfo(_info) {
         var type = _info.host_type || '';
         if (_info.host_category) {
@@ -207,7 +303,7 @@ if (!isConnect('admin')) {
             ['{{Adresse IPv6}}', _info.ipv6],
             ['{{Adresse MAC}}', _info.mac],
             ['{{Fabricant}}', _info.vendor],
-            ['{{Type}}', type],
+            ['{{Type}}', hostTypeSelect(_info, type)],
             ['{{Connexion}}', _info.connection],
             ['{{Contrôle parental}}', _info.parental],
             ['{{Première activité}}', _info.first_activity],
@@ -229,6 +325,10 @@ if (!isConnect('admin')) {
                     return;
                 }
                 var value = $('<td>');
+                if (row[1] instanceof jQuery) {
+                    tr.append($('<td style="width:20%;font-weight:bold;">').text(row[0]), value.append(row[1]));
+                    return;
+                }
                 (Array.isArray(row[1]) ? row[1] : [row[1]]).forEach(function(line, index) {
                     if (index > 0) {
                         value.append('<br/>');
@@ -242,7 +342,7 @@ if (!isConnect('admin')) {
         // Accès réseau, sous les adresses IP : IP fixe sur une ligne, listes blanche et noire sur la suivante
         var access = [
             [['{{IP fixe}}', _info.static_lease ? '{{Oui}}' : '{{Non}}'], null],
-            [['{{Liste blanche}}', _info.whitelist ? '{{Oui}}' : '{{Non}}'], ['{{Liste noire}}', _info.blacklist ? '{{Oui}}' : '{{Non}}']]
+            [['{{Liste blanche}}', macFilterSelect('whitelist', _info.whitelist)], ['{{Liste noire}}', macFilterSelect('blacklist', _info.blacklist)]]
         ];
         var tbody = $('#table_hostInfo tbody').empty();
         // Deux informations par ligne

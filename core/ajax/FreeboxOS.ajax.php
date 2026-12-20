@@ -146,6 +146,18 @@ try {
 			} elseif ($cmd->getConfiguration('wifiband', '') != '') {
 				$connection = 'Wifi (' . $cmd->getConfiguration('wifiband') . ')';
 			}
+			// Types de périphériques proposés : liste de la commande « Sélection Type de périphérique » (Gestion réseau), format type|nom;type|nom
+			$hostTypes = array();
+			$managementEq = eqLogic::byLogicalId($logicalinfo['managementID'], 'Freebox_OS');
+			$hostTypeCmd = is_object($managementEq) ? $managementEq->getCmd('action', 'host_type') : null;
+			if (is_object($hostTypeCmd)) {
+				foreach (explode(';', (string) $hostTypeCmd->getConfiguration('listValue', '')) as $item) {
+					$item = explode('|', $item, 2);
+					if ($item[0] !== '') {
+						$hostTypes[] = array('type' => $item[0], 'name' => $item[1] ?? $item[0]);
+					}
+				}
+			}
 			$state = '';
 			if (isset($host['active'])) {
 				$state = $host['active'] ? __('Connecté', __FILE__) : __('Déconnecté', __FILE__);
@@ -171,6 +183,7 @@ try {
 				'ipv6' => $ipv6,
 				'connection' => $connection,
 				// Profil de contrôle parental : réponse de la box, sinon configuration « control_parental » de la commande
+				'host_types' => $hostTypes,
 				'static_lease' => ($cmd->getConfiguration('Baux_statique', false) === true),
 				'whitelist' => ($cmd->getConfiguration('Liste_blanche', false) === true),
 				'blacklist' => ($cmd->getConfiguration('Liste_noire', false) === true),
@@ -179,6 +192,67 @@ try {
 				'last_activity' => $formatDate($host['last_activity'] ?? null),
 				'last_reachable' => $formatDate($host['last_time_reachable'] ?? null)
 			));
+			break;
+		case 'UpdateHostType':
+			// Modification du type de périphérique depuis la fenêtre outil réseau
+			$cmd = $getCmd(init('id'));
+			$hostType = preg_replace('/[^a-z0-9_]/i', '', (string) init('host_type'));
+			if ($hostType === '') {
+				throw new Exception(__('Type de périphérique invalide', __FILE__));
+			}
+			$logicalinfo = Freebox_OS::getlogicalinfo();
+			$eqLogic = $cmd->getEqLogic();
+			$interface = (is_object($eqLogic) && $eqLogic->getLogicalId() == $logicalinfo['networkwifiguestID']) ? 'wifiguest' : 'pub';
+			$return = (new Free_API())->universal_put(null, 'universal_put', $cmd->getLogicalId(), null, 'lan/browser/' . $interface . '/', 'PUT', array('host_type' => $hostType));
+			if ($return !== true) {
+				throw new Exception(__('La Freebox a refusé la modification (voir le log du plugin)', __FILE__));
+			}
+			log::add('Freebox_OS', 'debug', '| ───▶︎ ' . __('Type de périphérique modifié', __FILE__) . ' : ' . $cmd->getName() . ' : ' . $hostType);
+			$cmd->setConfiguration('host_type', $hostType);
+			$cmd->save(true);
+			ajax::success(true);
+			break;
+		case 'UpdateMacFilter':
+			// Ajout / retrait de l'appareil dans la liste blanche ou noire (filtrage MAC Wifi) depuis la fenêtre outil réseau
+			$cmd = $getCmd(init('id'));
+			$type = init('list');
+			if (!in_array($type, array('whitelist', 'blacklist'), true)) {
+				throw new Exception(__('Liste invalide', __FILE__));
+			}
+			$enabled = (init('enabled') == 1);
+			// Adresse MAC de la commande (configuration, sinon logicalId ether-xx:xx:...), au format XX:XX:XX:XX:XX:XX
+			$mac = (string) $cmd->getConfiguration('mac_address', '');
+			if ($mac === '' && stripos($cmd->getLogicalId(), 'ether-') === 0) {
+				$mac = substr($cmd->getLogicalId(), 6);
+			}
+			$macHex = strtoupper(preg_replace('/[^0-9a-f]/i', '', $mac));
+			if (strlen($macHex) != 12) {
+				throw new Exception(__('Adresse MAC de l\'appareil inconnue', __FILE__));
+			}
+			$mac = implode(':', str_split($macHex, 2));
+			$Free_API = new Free_API();
+			// Entrée existante pour cette adresse MAC et cette liste
+			$entryId = null;
+			$entries = $Free_API->universal_get('universalAPI', null, null, 'wifi/mac_filter/', true, true, null);
+			foreach ((is_array($entries) ? $entries : array()) as $entry) {
+				if (strtoupper(preg_replace('/[^0-9a-f]/i', '', (string) ($entry['mac'] ?? ''))) === $macHex && ($entry['type'] ?? '') === $type) {
+					$entryId = $entry['id'];
+					break;
+				}
+			}
+			$return = true;
+			if ($enabled && $entryId === null) {
+				$return = $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/mac_filter/', 'POST', array('mac' => $mac, 'type' => $type, 'comment' => ''));
+			} elseif (!$enabled && $entryId !== null) {
+				$return = $Free_API->universal_put(null, 'universal_put', $entryId, null, 'wifi/mac_filter/', 'DELETE', null);
+			}
+			if ($return !== true) {
+				throw new Exception(__('La Freebox a refusé la modification (voir le log du plugin)', __FILE__));
+			}
+			log::add('Freebox_OS', 'debug', '| ───▶︎ ' . __('Liste Noire / Blanche', __FILE__) . ' : ' . $cmd->getName() . ' : ' . $type . ' = ' . ($enabled ? 'true' : 'false'));
+			$cmd->setConfiguration($type == 'whitelist' ? 'Liste_blanche' : 'Liste_noire', $enabled);
+			$cmd->save(true);
+			ajax::success(true);
 			break;
 		case 'WakeOnLAN':
 			$Mac = $getCmd(init('id'))->getConfiguration('mac_address', '00:00:00:00:00:00');

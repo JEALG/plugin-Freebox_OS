@@ -151,6 +151,18 @@ class Free_Refresh
             $para_resultC = array('nb' => 0, 1 => null, 2 => null, 3 => null);
             Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultC, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
         } else {
+            // Mise à jour de la liste « Sélection Type de périphérique » (types de la box, triés par ordre alphabétique)
+            $types = Free_CreateEq::createEq_management_types(null, true);
+            $hostTypeCmd = $EqLogics->getCmd('action', 'host_type');
+            if ($types['types'] !== '' && is_object($hostTypeCmd)) {
+                if ($hostTypeCmd->getConfiguration('listValue', '') !== $types['types']) {
+                    $hostTypeCmd->setConfiguration('listValue', $types['types']);
+                    $hostTypeCmd->save(true);
+                    log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Mise à jour de la liste des types de périphériques', __FILE__)) . ':/fg:');
+                } else {
+                    log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Liste des types de périphériques inchangée', __FILE__)) . ':/fg:');
+                }
+            }
             $search = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/', true, true, true);
             $DHCP_list = null;
             $staticLeases = array(); // Adresses MAC avec une IP fixe
@@ -179,7 +191,6 @@ class Free_Refresh
                 });
                 // Étape 3: Convertir le tableau trié en une chaîne séparée par |
                 $DHCP_list = implode('|', $tableau);
-                log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Appareil(s) avec adresse IP fixe', __FILE__)) . ' ::/fg: ' . $DHCP_list);
             } else {
                 log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ Liste des appareils avec adresse IP fixe vide:/fg:');
             }

@@ -85,27 +85,12 @@ class Free_CreateTil
     {
         if (config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == 1) {
             if ($Type_box == 'OK') {
-                $cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxGET');
-                if (!is_object($cron)) {
-                    $cron = new cron();
-                    $cron->setClass('Freebox_OS');
-                    $cron->setFunction('FreeboxGET');
-                    $cron->setEnable(1);
-                    $cron->setDeamon(1);
-                    $cron->setDeamonSleepTime(1);
-                    $cron->setSchedule('* * * * *');
-                    $cron->setTimeout('1440');
-                    $cron->save();
-                }
+                Freebox_OS::cronCreate('FreeboxGET');
             }
             Freebox_OS::deamon_stop();
             Freebox_OS::deamon_start();
         } else {
-            $cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxGET');
-            if (is_object($cron)) {
-                $cron->stop();
-                $cron->remove();
-            }
+            Freebox_OS::cronRemove('FreeboxGET');
         }
     }
     public static function createTil_Camera()

@@ -8,19 +8,8 @@ function Freebox_OS_install()
 	config::save("api::{$pluginId}::mode", 'disable');
 	config::save("api::{$pluginId}::restricted", 1);
 
-	// Config CRON
-	$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxPUT');
-	if (!is_object($cron)) {
-		$cron = new cron();
-		$cron->setClass('Freebox_OS');
-		$cron->setFunction('FreeboxPUT');
-		$cron->setDeamon(1);
-		$cron->setEnable(1);
-		$cron->setSchedule('* * * * *');
-		//$cron->setDeamonSleepTime(1);
-		$cron->setTimeout('1440');
-		$cron->save();
-	}
+	// Cron FreeboxPUT (mise à jour des commandes)
+	Freebox_OS::cronCreate('FreeboxPUT');
 
 	updateConfig();
 }
@@ -32,24 +21,11 @@ function Freebox_OS_update()
 	config::save("api::{$pluginId}::mode", 'disable');
 	config::save("api::{$pluginId}::restricted", 1);
 
-	$cron = cron::byClassAndFunction('Freebox_OS', 'RefreshToken');
-	if (is_object($cron)) {
-		$cron->stop();
-		$cron->remove();
-	}
+	// Anciens crons
+	Freebox_OS::cronRemove('RefreshToken');
 
 	// Cron FreeboxPUT (mise à jour des commandes)
-	$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxPUT');
-	if (!is_object($cron)) {
-		$cron = new cron();
-		$cron->setClass('Freebox_OS');
-		$cron->setFunction('FreeboxPUT');
-		$cron->setEnable(1);
-		$cron->setDeamon(1);
-		$cron->setSchedule('* * * * *');
-		$cron->setTimeout('1440');
-		$cron->save();
-	}
+	Freebox_OS::cronCreate('FreeboxPUT');
 
 	// Vérification de la compatibilité de la box (remplit notamment WEBSOCKET / WEBSOCKET_TYPE)
 	try {
@@ -61,24 +37,9 @@ function Freebox_OS_update()
 
 	// Cron Freebox_WebSocket (événements WebSocket)
 	if (Freebox_OS::isWebSocketCompatible()) {
-		$cron = cron::byClassAndFunction('Freebox_OS', 'Freebox_WebSocket');
-		if (!is_object($cron)) {
-			$cron = new cron();
-			$cron->setClass('Freebox_OS');
-			$cron->setFunction('Freebox_WebSocket');
-			$cron->setDeamon(1);
-			$cron->setDeamonSleepTime(10); // délai avant reconnexion
-			$cron->setEnable(1);
-			$cron->setSchedule('* * * * *');
-			$cron->setTimeout('1440');
-			$cron->save();
-		}
+		Freebox_OS::cronCreate('Freebox_WebSocket');
 	}
-	$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxAPI');
-	if (is_object($cron)) {
-		$cron->stop();
-		$cron->remove();
-	}
+	Freebox_OS::cronRemove('FreeboxAPI');
 
 	try {
 		$plugin = plugin::byId('Freebox_OS');
@@ -168,30 +129,8 @@ function Freebox_OS_update()
 }
 function Freebox_OS_remove()
 {
-	$cron = cron::byClassAndFunction('Freebox_OS', 'RefreshToken');
-	if (is_object($cron)) {
-		$cron->stop();
-		$cron->remove();
-	}
-	$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxPUT');
-	if (is_object($cron)) {
-		$cron->stop();
-		$cron->remove();
-	}
-	$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxGET');
-	if (is_object($cron)) {
-		$cron->stop();
-		$cron->remove();
-	}
-	$cron = cron::byClassAndFunction('Freebox_OS', 'Freebox_WebSocket');
-	if (is_object($cron)) {
-		$cron->stop();
-		$cron->remove();
-	}
-	$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxAPI');
-	if (is_object($cron)) {
-		$cron->stop();
-		$cron->remove();
+	foreach (array('RefreshToken', 'FreeboxPUT', 'FreeboxGET', 'Freebox_WebSocket', 'FreeboxAPI') as $function) {
+		Freebox_OS::cronRemove($function);
 	}
 	// Suppression Clef API
 	$pluginId = basename(realpath(__DIR__ . '/..'));

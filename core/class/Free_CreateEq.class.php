@@ -206,10 +206,7 @@ class Free_CreateEq
         if ($has_home_box == 'KO') {
             // Box non compatible : désactivation et suppression du cron domotique
             config::save('FREEBOX_TILES_CRON', 0, 'Freebox_OS');
-            $cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxGET');
-            if (is_object($cron)) {
-                $cron->stop();
-                $cron->remove();
+            if (Freebox_OS::cronRemove('FreeboxGET')) {
                 log::add('Freebox_OS', $type_Log, '| [  OK  ] - ' . (__('SUPPRESSION CRON DOMOTIQUE', __FILE__)));
             }
             log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Etat CRON Domotique', __FILE__)) . ' ::/fg: 0');
@@ -702,11 +699,13 @@ class Free_CreateEq
         log::add('Freebox_OS', 'debug', '└────────────────────');
     }
 
-    private static function createEq_management_types($destDir = null)
+    // Liste des types de périphériques (lan/browser/types) et téléchargement des icônes
+    // $_refresh = true (Free_Refresh::refresh_management) : liste seule, sans icônes ni log détaillé
+    public static function createEq_management_types($destDir = null, $_refresh = false)
     {
-        log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . (__('Recherche des types de périphériques et icônes des équipements', __FILE__)) . ' ::/fg: ');
+        log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . ($_refresh ? __('Recherche des types de périphériques', __FILE__) : __('Recherche des types de périphériques et icônes des équipements', __FILE__)) . ' ::/fg: ');
         $Free_API = new Free_API();
-        $result = $Free_API->universal_get('universalAPI', null, null, 'lan/browser/types', true, true, null);
+        $result = $Free_API->universal_get('universalAPI', null, null, 'lan/browser/types', !$_refresh, !$_refresh, null);
         if (!is_array($result)) {
             log::add('Freebox_OS', 'debug', '[Types] ' . __('Aucun type de périphérique récupéré', __FILE__));
             return array(
@@ -715,13 +714,20 @@ class Free_CreateEq
                 'category_by_type' => array()
             );
         }
+        // Tri par ordre alphabétique du nom affiché (sans tenir compte des majuscules ni des accents si l'extension intl est présente)
+        $collator = class_exists('Collator') ? new Collator('fr_FR') : null;
+        usort($result, function ($a, $b) use ($collator) {
+            $nameA = (string) ($a['name'] ?? '');
+            $nameB = (string) ($b['name'] ?? '');
+            return ($collator !== null) ? $collator->compare($nameA, $nameB) : strnatcasecmp($nameA, $nameB);
+        });
 
         // Dossier de destination : __DIR__ correspond à core/class/.
         if ($destDir === null) {
             $destDir = __DIR__ . '/../../data/img/icons/';
         }
-        $canDownload = true;
-        if (!is_dir($destDir) && !mkdir($destDir, 0775, true)) {
+        $canDownload = !$_refresh;
+        if ($canDownload && !is_dir($destDir) && !mkdir($destDir, 0775, true)) {
             log::add('Freebox_OS', 'error', '[Download Icon] mkdir : ' . $destDir);
             $canDownload = false;
         }
@@ -769,21 +775,23 @@ class Free_CreateEq
             // Vérifie la signature PNG pour ne pas enregistrer une page d'erreur.
             if (!is_string($content) || strncmp($content, "\x89PNG\r\n\x1a\n", 8) !== 0) {
                 $ko++;
-                log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ [' . (__('Téléchargement des icônes', __FILE__)) . '] ::/fg: '  . $icon . ' - ' . (__('fichier invalide', __FILE__)));
+                log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ [' . (__('Téléchargement des icônes', __FILE__)) . '] ::/fg: '  . $icon . ' - ' . (__('fichier invalide', __FILE__)));
                 continue;
             }
             if (file_put_contents($file, $content) === false) {
                 $ko++;
-                log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ [' . (__('Téléchargement des icônes', __FILE__)) . '] ::/fg: '  . $file . ' - ' . (__('écriture impossible', __FILE__)));
+                log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ [' . (__('Téléchargement des icônes', __FILE__)) . '] ::/fg: '  . $file . ' - ' . (__('écriture impossible', __FILE__)));
                 continue;
             }
             $ok++;
         }
-        log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . (__('Téléchargement des icônes', __FILE__)) . ' ::/fg: OK : ' . $ok . ' - KO : ' . $ko);
         $listType = implode(';', $list);
         $listCategoryType = implode(';', $listCategory);
-        log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . (__('Liste des types', __FILE__)) . ' ::/fg: ' . $listType);
-        log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . (__('Liste des catégories', __FILE__)) . ' ::/fg: ' . $listCategoryType);
+        if (!$_refresh) {
+            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Téléchargement des icônes', __FILE__)) . ' ::/fg: OK : ' . $ok . ' - KO : ' . $ko);
+        }
+        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Liste des types', __FILE__)) . ' ::/fg: ' . $listType);
+        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Liste des catégories', __FILE__)) . ' ::/fg: ' . $listCategoryType);
         return array(
             'types' => $listType,
             'categories' => $listCategoryType,

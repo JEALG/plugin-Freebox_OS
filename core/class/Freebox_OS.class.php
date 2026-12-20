@@ -202,6 +202,75 @@ class Freebox_OS extends eqLogic
 		return $return;
 	}
 
+	/**
+	 * Délai entre deux passages des crons démons du plugin (en secondes, null = valeur par défaut de Jeedom).
+	 */
+	private static $cronSleepTime = array(
+		'FreeboxPUT' => null,
+		'Freebox_WebSocket' => 10, // délai avant reconnexion
+		'FreeboxGET' => 1
+	);
+	/**
+	 * Récupère le cron démon $_function du plugin, ou le crée (activé) s'il n'existe pas.
+	 */
+	public static function cronCreate($_function)
+	{
+		$cron = cron::byClassAndFunction('Freebox_OS', $_function);
+		if (!is_object($cron)) {
+			log::add('Freebox_OS', 'debug', ' OK  ' . __('Création du cron', __FILE__) . ' ' . $_function);
+			$cron = new cron();
+			$cron->setClass('Freebox_OS');
+			$cron->setFunction($_function);
+			$cron->setDeamon(1);
+			if (isset(self::$cronSleepTime[$_function])) {
+				$cron->setDeamonSleepTime(self::$cronSleepTime[$_function]);
+			}
+			$cron->setEnable(1);
+			$cron->setSchedule('* * * * *');
+			$cron->setTimeout('1440');
+			$cron->save();
+		}
+		return $cron;
+	}
+	/**
+	 * Active et lance le cron démon $_function du plugin (créé s'il n'existe pas).
+	 */
+	public static function cronStart($_function)
+	{
+		$cron = self::cronCreate($_function);
+		$cron->setEnable(1);
+		$cron->save();
+		$cron->run();
+	}
+	/**
+	 * Arrête le cron $_function du plugin s'il existe (arrêt forcé s'il tourne encore après 3 s).
+	 */
+	public static function cronStop($_function)
+	{
+		$cron = cron::byClassAndFunction('Freebox_OS', $_function);
+		if (!is_object($cron)) {
+			return;
+		}
+		$cron->stop();
+		sleep(3);
+		if ($cron->running()) {
+			$cron->halt();
+		}
+	}
+	/**
+	 * Arrête et supprime le cron $_function du plugin. Retourne true si un cron a été supprimé.
+	 */
+	public static function cronRemove($_function)
+	{
+		$cron = cron::byClassAndFunction('Freebox_OS', $_function);
+		if (!is_object($cron)) {
+			return false;
+		}
+		$cron->stop();
+		$cron->remove();
+		return true;
+	}
+
 	public static function deamon_start($_debug = false)
 	{
 		$deamon_info = self::deamon_info();
@@ -210,93 +279,29 @@ class Freebox_OS extends eqLogic
 		}
 		// Arrêt des anciennes tâches et fermeture de la session.
 		self::deamon_stop();
-		// Démarrage du cron FreeboxPUT.
-		$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxPUT');
-		if (!is_object($cron)) {
-			throw new Exception(__('Le Cron FreeboxPUT est introuvable', __FILE__));
-		}
-		// Activation du cron FreeboxPUT.
-		$cron->setEnable(1);
-		$cron->save();
-		$cron->run();
+		// Démarrage du cron FreeboxPUT (envoi des actions vers la box).
+		self::cronStart('FreeboxPUT');
 
 		// Démarrage du cron Freebox_WebSocket (événements WebSocket).
 		if (self::isWebSocketCompatible()) {
-			$cron = cron::byClassAndFunction('Freebox_OS', 'Freebox_WebSocket');
-			if (!is_object($cron)) {
-				// Cron absent (plugin pas encore mis à jour, ou cron supprimé) : création
-				log::add('Freebox_OS', 'debug', ' OK  ' . __('Création du cron Freebox_WebSocket', __FILE__));
-				$cron = new cron();
-				$cron->setClass('Freebox_OS');
-				$cron->setFunction('Freebox_WebSocket');
-				$cron->setDeamon(1);
-				$cron->setDeamonSleepTime(10); // délai avant reconnexion
-				$cron->setSchedule('* * * * *');
-				$cron->setTimeout('1440');
-			}
-			$cron->setEnable(1);
-			$cron->save();
-			$cron->run();
-		} else {
-			// Box non compatible (plus en mode routeur et sans VM) : suppression du cron s'il existe,
-			$cron = cron::byClassAndFunction('Freebox_OS', 'Freebox_WebSocket');
-			if (is_object($cron)) {
-				log::add('Freebox_OS', 'debug', ' OK  ' . __('Suppression du cron Freebox_WebSocket (box non compatible)', __FILE__));
-				$cron->halt();
-				$cron->remove();
-			}
+			self::cronStart('Freebox_WebSocket');
+		} elseif (self::cronRemove('Freebox_WebSocket')) {
+			// Box non compatible (plus en mode routeur et sans VM) : suppression du cron s'il existe
+			log::add('Freebox_OS', 'debug', ' OK  ' . __('Suppression du cron Freebox_WebSocket (box non compatible)', __FILE__));
 		}
-		// Démarrage conditionnel du cron FreeboxGET.
+		// Démarrage conditionnel du cron FreeboxGET (domotique).
 		if (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK' && config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == '1') {
-			$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxGET');
-			if (!is_object($cron)) {
-				throw new Exception(__('Le Cron FreeboxGET est introuvable', __FILE__));
-			}
-			$cron->setEnable(1);
-			$cron->save();
-			$cron->run();
+			self::cronStart('FreeboxGET');
 		}
 	}
 
 	public static function deamon_stop()
 	{
-		$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxPUT');
-		if (!is_object($cron)) {
-			throw new Exception(__('Le Cron FreeboxPUT est introuvable', __FILE__));
-		}
-		if (is_object($cron)) {
-			$cron->stop();
-			sleep(3);
-			if ($cron->running()) {
-				$cron->halt();
-			}
-		}
+		self::cronStop('FreeboxPUT');
 		cache::delete("Freebox_OS::actionlist");
-
-		// Arrêt du cron Freebox_WebSocket (événements WebSocket).
-		$cron = cron::byClassAndFunction('Freebox_OS', 'Freebox_WebSocket');
-		if (is_object($cron)) {
-			$cron->stop();
-			sleep(3);
-			if ($cron->running()) {
-				$cron->halt();
-			}
-		}
-
-		if (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK') {
-			if (config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == '1') {
-				$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxGET');
-				if (!is_object($cron)) {
-					throw new Exception(__('Le Cron FreeboxGET est introuvable', __FILE__));
-				}
-				if (is_object($cron)) {
-					$cron->stop();
-					sleep(3);
-					if ($cron->running()) {
-						$cron->halt();
-					}
-				}
-			}
+		self::cronStop('Freebox_WebSocket');
+		if (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK' && config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == '1') {
+			self::cronStop('FreeboxGET');
 		}
 		$Free_API = new Free_API();
 		$Free_API->close_session();
@@ -419,11 +424,8 @@ class Freebox_OS extends eqLogic
 			}
 		}
 		if ($TILES == true) {
-			$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxGET');
-			if (is_object($cron)) {
+			if (self::cronRemove('FreeboxGET')) {
 				log::add('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('SUPPRESSION CRON GLOBAL TITLES', __FILE__))  . ':/fg:');
-				$cron->stop();
-				$cron->remove();
 			}
 		}
 	}
