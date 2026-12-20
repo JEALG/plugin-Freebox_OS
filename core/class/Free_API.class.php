@@ -223,12 +223,11 @@ class Free_API
     public function getFreeboxOpenSessionData()
     {
         try {
-            $challenge = cache::byKey('Freebox_OS::Challenge');
-            if (!is_object($challenge) || $challenge->getValue('') == '') {
-                if ($this->getFreeboxPassword() === false)
-                    return false;
-                $challenge = cache::byKey('Freebox_OS::Challenge');
+            // Challenge toujours redemandé : celui en cache peut appartenir à la session du démon et ne plus être valable
+            if ($this->getFreeboxPassword() === false) {
+                return false;
             }
+            $challenge = cache::byKey('Freebox_OS::Challenge');
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');

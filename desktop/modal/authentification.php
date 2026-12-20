@@ -19,11 +19,11 @@
 require_once __DIR__ . '/../../../../core/php/core.inc.php';
 require_once dirname(__FILE__) . '/../../core/php/Freebox_OS.inc.php';
 
-include_file('core', 'authentification', 'php');
-
 if (!isConnect('admin')) {
     throw new Exception('{{401 - Accès non autorisé}}');
 }
+
+include_file('core', 'authentification', 'php');
 ?>
 <div class=" row row-overflow">
     <div class="col-lg-2">
@@ -43,7 +43,7 @@ if (!isConnect('admin')) {
     <div class="col-lg-10" id="div_Freebox_IncludeDisplay">
         <div class="col-md-12 text-center">
             <div id="contenuTextSpan" class="progress">
-                <div class="progress-bar progress-bar-striped progress-bar-animated active" id="div_progressbar" role="progressbar" style="width: 0; height:20px;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0%
+                <div class="progress-bar progress-bar-striped" id="div_progressbar" role="progressbar" style="width: 0; height:20px;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">0%
                 </div>
             </div>
         </div>
@@ -180,6 +180,7 @@ if (!isConnect('admin')) {
                     </a><a class="btn btn-sm btn-danger bt_FreeboxOS_droitVerif_pass" title="{{Ignorer la vérification des droits}}"><i class="fas fa-balance-scale"></i><span class="hidden-xs"> {{Ignorer Vérification des droits}}</span>
                     </a><a id="bt_FreeboxOS_droitVerif" class="btn btn-sm btn-warning bt_FreeboxOS_droitVerif" title="{{Lancer la vérification des droits}}"><i class="fas fa-balance-scale"></i><span class="hidden-xs"> {{Vérification des droits}}</span>
                     </a><a id="bt_FreeboxOS" class="btn btn-sm btn-default bt_FreeboxOS" target='_blank' href='http://mafreebox.freebox.fr'><i class="far fa-hand-point-right"></i> <span class="hidden-xs">{{Ouvrir Interface Freebox}}</span>
+                    </a><a id="bt_FreeboxOS_remote" class="btn btn-sm btn-default bt_FreeboxOS_remote" target='_blank' style="display:none;" title="{{Ouvrir l'interface Freebox via l'accès à distance (l'accès à distance doit être activé dans Freebox OS)}}"><i class="fas fa-globe"></i> <span class="hidden-xs">{{Interface à distance}}</span>
                     </a><a class="btn btn-sm bt_FreeboxOS_Previous" title="{{Précedent}}"><i class="fas fa-angle-double-left"></i><span class="hidden-xs"> {{Précédent}}</span>
                     </a><a class="btn btn-sm bt_FreeboxOS_Next roundedRight" title="{{Suivant}}"><span class="hidden-xs">{{Suivant}} </span><i class="fas fa-angle-double-right"></i>
                     </a>
@@ -207,7 +208,8 @@ if (!isConnect('admin')) {
                     </div>
                 </center>
                 <br />
-                <br />
+                <div id="rightsSummary" class="alert" style="display:none;text-align:left;"></div>
+                <div id="rightsAutoCheck" class="text-muted" style="display:none;text-align:left;margin:-10px 0 10px 0;"></div>
                 <table id="table_packages" class="table table-condensed">
                     <thead>
                         <tr>
@@ -221,7 +223,7 @@ if (!isConnect('admin')) {
                     </thead>
                     <tbody>
                         <tr>
-                            <td><b>Parental</b></td>
+                            <td><b>Parental</b> <sup class="text-danger" title="{{Droit obligatoire}}">*</sup></td>
                             <td id="parental" class="alert-danger">NOK</td>
                             <td>{{Accès au contrôle parental}}</td>
                             <td>TV</td>
@@ -240,28 +242,28 @@ if (!isConnect('admin')) {
                             <td>WDO</td>
                             <td id="wdo" class="alert-danger">NOK</td>
                             <td>{{Provisionnement des équipements}}</td>
-                            <td><b>Camera</b></td>
+                            <td><b>Camera</b> <sup class="text-danger" title="{{Droit obligatoire}}">*</sup></td>
                             <td id="camera" class="alert-danger">NOK</td>
                             <td>{{Accès aux caméras}}</td>
                         </tr>
                         <tr>
-                            <td><b>Profile</b></td>
+                            <td><b>Profile</b> <sup class="text-danger" title="{{Droit obligatoire}}">*</sup></td>
                             <td id="profile" class="alert-danger">NOK</td>
                             <td>{{Gestion des profils utilisateur}}</td>
-                            <td><b>Player</b></td>
+                            <td><b>Player</b> <sup class="text-danger" title="{{Droit obligatoire}}">*</sup></td>
                             <td id="player" class="alert-danger">NOK</td>
                             <td>{{Contrôle du Freebox Player}}</td>
                         </tr>
                         <tr>
-                            <td><b>Settings</b></td>
+                            <td><b>Settings</b> <sup class="text-danger" title="{{Droit obligatoire}}">*</sup></td>
                             <td id="settings" class="alert-danger">NOK</td>
                             <td>{{Modification des réglages de la Freebox}}</td>
-                            <td><b>Calls</b></td>
+                            <td><b>Calls</b> <sup class="text-danger" title="{{Droit obligatoire}}">*</sup></td>
                             <td id="calls" class="alert-danger">NOK</td>
                             <td>{{Accès au journal d'appels}}</td>
                         </tr>
                         <tr>
-                            <td><b>Home</b></td>
+                            <td><b>Home</b> <sup class="text-danger" title="{{Droit obligatoire}}">*</sup></td>
                             <td id="home" class="alert-danger">NOK</td>
                             <td>{{Gestion de l'alarme et maison connectée}}</td>
                             <td>PVR</td>
@@ -269,15 +271,16 @@ if (!isConnect('admin')) {
                             <td>{{Programmation des enregistrements}}</td>
                         </tr>
                         <tr>
-                            <td><b>VM</b></td>
+                            <td><b>VM</b> <sup class="text-danger" title="{{Droit obligatoire}}">*</sup></td>
                             <td id="vm" class="alert-danger">NOK</td>
                             <td>{{Contrôle de la VM}}</td>
-                            <td><b>Download</b></td>
+                            <td><b>Download</b> <sup class="text-danger" title="{{Droit obligatoire}}">*</sup></td>
                             <td id="downloader" class="alert-danger">NOK</td>
                             <td>{{Accès au gestionnaire de téléchargements}}</td>
                         </tr>
                     </tbody>
                 </table>
+                <div class="text-left"><small><sup class="text-danger">*</sup> {{Droit obligatoire : nécessaire au fonctionnement du plugin. Les autres droits sont facultatifs.}}</small></div>
 
             </center>
         </div>
@@ -406,7 +409,7 @@ if (!isConnect('admin')) {
         <div class="FreeboxOS_Display end" style="display:none;">
             <center><i class="fas fa-check" style="font-size: 8em;"></i></center>
             <br />
-            <img class="img-responsive center-block" src="core/img/logo-jeedom-freebox-grand-nom-couleur.png" height="500" width="500" />
+            <img class="img-responsive center-block freeboxOS_logo" src="core/img/logo-jeedom-freebox-grand-nom-couleur.png" width="500" alt="Jeedom for Freebox" />
             <center>
                 <br />
                 <div class="alert alert-success">{{Bravo}} !!!</div>
@@ -420,11 +423,25 @@ if (!isConnect('admin')) {
     </div>
 </div>
 
-<?php
-include_file('desktop', 'authentification', 'js', 'Freebox_OS');
-?>
+<script>
+    // Script intégré à la page (comme outil.reseau) : évite le chargement séparé par getResource.php,
+    // qui mettait plusieurs secondes et bloquait l'ouverture de la fenêtre
+    <?php echo file_get_contents(__DIR__ . '/../js/authentification.js'); ?>
+</script>
 
 <style>
+    /* Logo Jeedom : texte gris foncé illisible sur fond sombre → carte claire en thème sombre */
+    .freeboxOS_logo {
+        height: auto;
+        border-radius: 16px;
+    }
+
+    body[data-theme$="Dark"] .freeboxOS_logo {
+        background: #f4f4f4;
+        padding: 20px 30px;
+        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+    }
+
     div#colonne1 {
         float: left;
         width: 280px;

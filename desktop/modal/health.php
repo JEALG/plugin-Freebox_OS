@@ -19,7 +19,6 @@ if (!isConnect('admin')) {
 	throw new Exception('{{401 - Accès non autorisé}}');
 }
 $eqLogics = Freebox_OS::byType('Freebox_OS');
-include_file('desktop', 'Freebox_OS', 'js', 'Freebox_OS');
 ?>
 
 <table class="table table-condensed tablesorter" id="table_healthFreebox_OS">

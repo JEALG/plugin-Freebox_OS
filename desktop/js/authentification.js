@@ -11,20 +11,17 @@ $('.bt_FreeboxOS_Previous').off('click').on('click', function () {
 
 $('.bt_eqlogic_standard').on('click', function () {
     logs('info', "──────────▶︎ :fg-warning:{{Lancement}}:/fg: {{recherche des équipements standards}} ◀︎───────────");
-    SearchArchi();
-    progress(85);
+    runScan($(this), 'SearchArchi');
 });
 
 $('.bt_eqlogic_tiles').on('click', function () {
     logs('info', "──────────▶︎ :fg-warning:{{Lancement}}:/fg: {{recherche des tiles}} ◀︎───────────");
-    SearchTile();
-    progress(90);
+    runScan($(this), 'SearchTile');
 });
 
 $('.bt_eqlogic_control_parental').on('click', function () {
     logs('info', "──────────▶︎ :fg-warning:{{Lancement}}:/fg: {{recherche des contrôles parentaux}} ◀︎───────────");
-    SearchParental();
-    progress(95);
+    runScan($(this), 'SearchParental');
 });
 
 $('.bt_FreeboxOS_Save').on('click', function () {
@@ -49,6 +46,10 @@ $('.bt_FreeboxOS_resetAPI').on('click', function () {
 $('.bt_FreeboxOS_droitVerif').on('click', function () {
     logs('info', "──────────▶︎ :fg-warning:{{Lancement}}:/fg: {{vérification des droits}} ◀︎───────────");
     GetSessionData();
+});
+// Ouverture de l'interface Freebox (locale ou à distance) : on relance la vérification automatiquement
+$('.bt_FreeboxOS, .bt_FreeboxOS_remote').on('click', function () {
+    startRightsAutoCheck();
 });
 $('.bt_FreeboxOS_droitVerif_pass').on('click', function () {
     logs('info', "──────────▶︎ :fg-warning:{{Ignorer la vérification des droits}}:/fg: ◀︎───────────");
@@ -124,39 +125,45 @@ function autorisationFreebox() {
     });
 }
 
-function SearchArchi() {
+// Scans de l'étape « Scan des équipements » : la carte est grisée une fois le scan terminé
+// et la barre avance de 5 % par scan effectué, quel que soit l'ordre (80 % → 95 %)
+var scansDone = {};
+
+function scanProgress() {
+    return 80 + Object.keys(scansDone).length * 5;
+}
+
+function runScan(button, action) {
+    var card = button.closest('.thumbnail');
+    if (scansDone[action] || button.hasClass('disabled')) {
+        return;
+    }
+    button.addClass('disabled');
     $.ajax({
         type: "POST",
         url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
         data: {
-            action: "SearchArchi",
+            action: action,
         },
         dataType: 'json',
         error: function (request, status, error) {
+            button.removeClass('disabled');
             handleAjaxError(request, status, error);
         },
         success: function (data) {
-
+            if (data.state != 'ok') {
+                button.removeClass('disabled');
+                $.fn.showAlert({ message: data.result, level: 'danger' });
+                return;
+            }
+            scansDone[action] = true;
+            card.css({ opacity: 0.45, filter: 'grayscale(100%)' });
+            button.html(button.text() + ' <i class="fas fa-check"></i>');
+            progress(scanProgress());
         }
     });
 }
 
-function SearchTile() {
-    $.ajax({
-        type: "POST",
-        url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
-        data: {
-            action: "SearchTile",
-        },
-        dataType: 'json',
-        error: function (request, status, error) {
-            handleAjaxError(request, status, error);
-        },
-        success: function (data) {
-
-        }
-    });
-}
 function SearchTile_room() { // Ligne 148
     $.ajax({
         type: "POST",
@@ -185,23 +192,6 @@ function SearchTile_room() { // Ligne 148
                 value = data.result.config[piece];
                 $('#' + piece).val(value);
             }
-        }
-    });
-}
-
-function SearchParental() {
-    $.ajax({
-        type: "POST",
-        url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
-        data: {
-            action: "SearchParental",
-        },
-        dataType: 'json',
-        error: function (request, status, error) {
-            handleAjaxError(request, status, error);
-        },
-        success: function (data) {
-
         }
     });
 }
@@ -330,14 +320,14 @@ function progress(ProgressPourcent) {
         return;
     }
     if (ProgressPourcent == 100) {
-        $('#div_progressbar').removeClass('active progress-bar-info progress-bar-danger progress-bar-warning');
+        $('#div_progressbar').removeClass('active progress-bar-animated progress-bar-info progress-bar-danger progress-bar-warning');
         $('#div_progressbar').addClass('progress-bar-success');
         $('#div_progressbar').width(ProgressPourcent + '%');
         $('#div_progressbar').attr('aria-valuenow', ProgressPourcent);
         $('#div_progressbar').html('{{FIN}}');
         return;
     }
-    $('#div_progressbar').removeClass('active progress-bar-info progress-bar-danger progress-bar-warning');
+    $('#div_progressbar').removeClass('active progress-bar-animated progress-bar-info progress-bar-danger progress-bar-warning');
     $('#div_progressbar').addClass('progress-bar-success');
     $('#div_progressbar').width(ProgressPourcent + '%');
     $('#div_progressbar').attr('aria-valuenow', ProgressPourcent);
@@ -499,7 +489,11 @@ function SetDefaultSetting() {
     });
 }
 
-function GetSessionData() {
+function GetSessionData(auto) {
+    if (auto && rightsAutoCheck.busy) {
+        return;
+    }
+    rightsAutoCheck.busy = true;
 
     $('.textFreebox').hide();
     $('.bt_FreeboxOS_Next').hide();
@@ -516,11 +510,21 @@ function GetSessionData() {
             action: "GetSessionData",
         },
         dataType: 'json',
+        complete: function () {
+            rightsAutoCheck.busy = false;
+        },
         error: function (request, status, error) {
-            handleAjaxError(request, status, error);
+            // En vérification automatique, une erreur ponctuelle est ignorée : le prochain passage réessaiera
+            if (!auto) {
+                handleAjaxError(request, status, error);
+            }
         },
         success: function (data) {
-            if (data.result.success) {
+            if (!data.result || !data.result.success) {
+                $('#rightsSummary').removeClass('alert-success alert-warning').addClass('alert-danger')
+                    .html('<i class="fas fa-times-circle"></i> {{Impossible de lire les droits : la Freebox a refusé la connexion. Vérifiez l\'authentification puis relancez la vérification.}}').show();
+            }
+            if (data.result && data.result.success) {
                 var permissions = data.result.result.permissions;
                 UpdateStatus("calls", permissions.calls);
                 UpdateStatus("camera", permissions.camera);
@@ -537,15 +541,8 @@ function GetSessionData() {
                 UpdateStatus("vm", permissions.vm);
                 UpdateStatus("wdo", permissions.wdo);
 
-                if (permissions.calls &&
-                    permissions.camera &&
-                    permissions.downloader &&
-                    permissions.home &&
-                    permissions.parental &&
-                    permissions.player &&
-                    permissions.vm &&
-                    permissions.profile &&
-                    permissions.settings) {
+                if (showRightsSummary(permissions)) {
+                    stopRightsAutoCheck();
                     logs('info', "───▶︎ :fg-info:{{Les droits sont}}:/fg: OK");
                     $('.textFreebox').show();
                     $('.bt_FreeboxOS_Next').show();
@@ -554,12 +551,111 @@ function GetSessionData() {
                     $('.FreeboxOS_OK_NEXT').show();
                     $('.bt_FreeboxOS_droitVerif').hide();
                     $('.bt_Freebox').hide();
-
                     progress(65);
                 }
             }
         }
     });
+}
+
+// Vérification automatique des droits après ouverture de l'interface Freebox
+// Intervalle de 5 s, arrêt de sécurité après 5 min (ou dès que les droits sont OK / qu'on quitte l'étape)
+var RIGHTS_AUTOCHECK_INTERVAL = 5000;
+var RIGHTS_AUTOCHECK_TIMEOUT = 5 * 60 * 1000;
+var rightsAutoCheck = { timer: null, end: 0, busy: false };
+
+function startRightsAutoCheck() {
+    stopRightsAutoCheck();
+    logs('info', "──────────▶︎ :fg-warning:{{Lancement}}:/fg: {{vérification automatique des droits}} ◀︎───────────");
+    rightsAutoCheck.end = Date.now() + RIGHTS_AUTOCHECK_TIMEOUT;
+    updateRightsAutoCheckStatus();
+    rightsAutoCheck.timer = setInterval(function () {
+        // Modale fermée ou étape quittée : on arrête
+        if (!$('.FreeboxOS_Display.rights').is(':visible')) {
+            stopRightsAutoCheck();
+            return;
+        }
+        if (Date.now() >= rightsAutoCheck.end) {
+            stopRightsAutoCheck();
+            logs('info', "───▶︎ :fg-warning:{{Vérification automatique des droits arrêtée (délai dépassé)}}:/fg:");
+            $('#rightsAutoCheck').html('<i class="fas fa-hourglass-end"></i> {{Vérification automatique arrêtée après 5 minutes : cliquez sur Vérification des droits une fois les droits modifiés.}}').show();
+            return;
+        }
+        updateRightsAutoCheckStatus();
+        GetSessionData(true);
+    }, RIGHTS_AUTOCHECK_INTERVAL);
+}
+
+function stopRightsAutoCheck() {
+    if (rightsAutoCheck.timer) {
+        clearInterval(rightsAutoCheck.timer);
+        rightsAutoCheck.timer = null;
+    }
+    $('#rightsAutoCheck').hide().empty();
+}
+
+function updateRightsAutoCheckStatus() {
+    var remaining = Math.max(0, Math.ceil((rightsAutoCheck.end - Date.now()) / 1000));
+    var min = Math.floor(remaining / 60);
+    var sec = ('0' + (remaining % 60)).slice(-2);
+    $('#rightsAutoCheck').html('<i class="fas fa-sync fa-spin"></i> {{Vérification automatique des droits toutes les 5 secondes}} ({{arrêt dans}} ' + min + ':' + sec + ')').show();
+}
+
+// Bouton « Interface à distance » : affiché seulement si la Freebox expose un accès https à distance
+function loadRemoteAccess() {
+    $.ajax({
+        type: "POST",
+        url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
+        data: {
+            action: "GetRemoteAccess",
+        },
+        dataType: 'json',
+        global: false,
+        success: function (data) {
+            if (data.state == 'ok' && data.result) {
+                $('.bt_FreeboxOS_remote').attr('href', data.result).show();
+            } else {
+                $('.bt_FreeboxOS_remote').hide();
+            }
+        }
+    });
+}
+
+// Droits nécessaires au fonctionnement du plugin (les autres sont facultatifs)
+var requiredRights = {
+    parental: '{{Accès au contrôle parental}}',
+    profile: '{{Gestion des profils utilisateur}}',
+    settings: '{{Modification des réglages de la Freebox}}',
+    home: '{{Gestion de l\'alarme et maison connectée}}',
+    vm: '{{Contrôle de la VM}}',
+    camera: '{{Accès aux caméras}}',
+    player: '{{Contrôle du Freebox Player}}',
+    calls: '{{Accès au journal d\'appels}}',
+    downloader: '{{Accès au gestionnaire de téléchargements}}'
+};
+
+// Affiche le résumé des droits obligatoires manquants ; renvoie true si tous sont accordés
+function showRightsSummary(permissions) {
+    var missing = [];
+    $.each(requiredRights, function (key, label) {
+        if (permissions[key] !== true) {
+            missing.push(label);
+        }
+    });
+    var summary = $('#rightsSummary').removeClass('alert-success alert-warning alert-danger');
+    if (missing.length === 0) {
+        summary.addClass('alert-success')
+            .html('<i class="fas fa-check-circle"></i> {{Tous les droits nécessaires sont accordés, cliquez sur Suivant}}').show();
+        return true;
+    }
+    var html = '<i class="fas fa-exclamation-triangle"></i> <b>' + missing.length + ' ' +
+        (missing.length > 1 ? '{{droits obligatoires manquants}}' : '{{droit obligatoire manquant}}') + ' :</b><ul style="margin:5px 0 0 0;">';
+    $.each(missing, function (i, label) {
+        html += '<li>' + label + '</li>';
+    });
+    html += '</ul><small>{{Les droits facultatifs (TV, PVR, Contacts, Explorer, WDO) ne bloquent pas.}}</small>';
+    summary.addClass('alert-warning').html(html).show();
+    return false;
 }
 
 function getBox(type) {
@@ -624,6 +720,7 @@ function SaveTitelRoom() {
 }
 
 function funNext() {
+    stopRightsAutoCheck();
     updateMenu($('.li_FreeboxOS_Summary.active').next());
 
     $('.bt_FreeboxOS_Next').show();
@@ -645,6 +742,7 @@ function funNext() {
         case 'rights':
             progress(50);
             GetSessionData();
+            loadRemoteAccess();
             break;
         case 'room':
             progress(75);
@@ -652,7 +750,7 @@ function funNext() {
             getBox("next");
             break;
         case 'scan':
-            progress(80);
+            progress(scanProgress());
             break;
         case 'end':
             progress(100);
@@ -661,6 +759,7 @@ function funNext() {
 }
 
 function funPrev() {
+    stopRightsAutoCheck();
     updateMenu($('.li_FreeboxOS_Summary.active').prev());
 
     $('.bt_FreeboxOS_Next').show();
@@ -680,13 +779,14 @@ function funPrev() {
         case 'rights':
             progress(50);
             GetSessionData();
+            loadRemoteAccess();
             break;
         case 'room':
             progress(75);
             getBox("prev");
             break;
         case 'scan':
-            progress(80);
+            progress(scanProgress());
             break;
         case 'end':
             progress(100);

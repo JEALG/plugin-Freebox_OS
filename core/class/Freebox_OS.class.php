@@ -80,12 +80,12 @@ class Freebox_OS extends eqLogic
 		$deamon_info = self::deamon_info();
 		if ($deamon_info['launchable'] == 'ok') {
 			if ($deamon_info['state'] != 'ok' && config::byKey('deamonAutoMode', 'Freebox_OS') != 0) {
-				log::add('Freebox_OS', 'debug', strtoupper($deamon_info['state']) . ' :fg-info:' . (__('Etat du Démon', __FILE__)) . ':/fg:');
+				log::add('Freebox_OS', 'debug', ' KO :fg-info:' . ' ' . (__('Etat du Démon', __FILE__)) . ':/fg:');
 				Freebox_OS::deamon_start();
 				$Free_API = new Free_API();
 				$Free_API->getFreeboxOpenSession();
 				$deamon_info = self::deamon_info();
-				log::add('Freebox_OS', 'debug', strtoupper($deamon_info['state']) . ' :fg-info:' . (__('Redémarrage du démon', __FILE__)) . ':/fg:');
+				log::add('Freebox_OS', 'debug', ' ' . strtoupper($deamon_info['state']) . ' :fg-info:' . ' ' . (__('Redémarrage du démon', __FILE__)) . ':/fg:');
 			}
 			foreach ($eqLogics as $eqLogic) {
 				$autorefresh = $eqLogic->getConfiguration('autorefresh', '*/5 * * * *');
@@ -1111,6 +1111,29 @@ class Freebox_OS extends eqLogic
 			'wifiECOName' => (__('Mode Eco Wifi', __FILE__))
 		);
 	}
+	// Mémorise les infos d'accès à distance renvoyées par api_version (domaine + port https)
+	public static function saveRemoteAccess($result)
+	{
+		if (!is_array($result)) {
+			return;
+		}
+		config::save('FREEBOX_API_DOMAIN', (string) ($result['api_domain'] ?? ''), 'Freebox_OS');
+		config::save('FREEBOX_HTTPS_PORT', (string) ($result['https_port'] ?? ''), 'Freebox_OS');
+		config::save('FREEBOX_HTTPS_AVAILABLE', !empty($result['https_available']) ? 1 : 0, 'Freebox_OS');
+	}
+	// URL de l'interface Freebox OS à distance (vide si l'accès https à distance n'est pas disponible)
+	public static function getRemoteAccessUrl()
+	{
+		if (trim(config::byKey('FREEBOX_API_DOMAIN', 'Freebox_OS')) == '') {
+			self::saveRemoteAccess((new Free_API())->universal_get('universalAPI', null, null, 'api_version', true, true, true));
+		}
+		$domain = trim(config::byKey('FREEBOX_API_DOMAIN', 'Freebox_OS'));
+		$port = trim(config::byKey('FREEBOX_HTTPS_PORT', 'Freebox_OS'));
+		if ($domain == '' || $port == '' || config::byKey('FREEBOX_HTTPS_AVAILABLE', 'Freebox_OS') != 1) {
+			return '';
+		}
+		return 'https://' . $domain . ':' . $port;
+	}
 	public static function FreeboxAPI($type_Log = 'info', $checkBox = true)
 	{
 		log::add('Freebox_OS', $type_Log, '┌── :fg-success: ' . (__('Check Version API de la Freebox', __FILE__)) . ' :/fg:──');
@@ -1126,6 +1149,7 @@ class Freebox_OS extends eqLogic
 		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Type de box', __FILE__)) . ' ::/fg: ' . $result['device_type']);
 		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ API domaine ::/fg: ' . $result['api_domain']);
 		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ API version ::/fg: ' . $result['api_version']);
+		self::saveRemoteAccess($result);
 		$API_version = 'v'  . $result['api_version'];
 		$API_version = strstr($API_version, '.', true);
 		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Version actuelle dans la base', __FILE__)) . ' ::/fg: ' . config::byKey('FREEBOX_API', 'Freebox_OS'));

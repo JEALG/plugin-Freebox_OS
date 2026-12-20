@@ -352,8 +352,15 @@ try {
 			ajax::success(true);
 			break;
 		case 'GetSessionData':
-			Freebox_OS::deamon_start();
+			// Démarrage du démon seulement s'il ne tourne pas : deamon_start() arrête d'abord les crons
+			// et attend leur arrêt propre (plusieurs secondes), ce qui bloquait l'assistant à chaque passage sur l'étape « Droits »
+			if (Freebox_OS::deamon_info()['state'] != 'ok') {
+				Freebox_OS::deamon_start();
+			}
 			ajax::success((new Free_API())->getFreeboxOpenSessionData());
+			break;
+		case 'GetRemoteAccess':
+			ajax::success(Freebox_OS::getRemoteAccessUrl());
 			break;
 		case 'resetSetting':
 			Freebox_OS::resetConfig();

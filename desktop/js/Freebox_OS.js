@@ -69,13 +69,21 @@ $('body').off('Freebox_OS::camera').on('Freebox_OS::camera', function (_event, _
 });
 
 $('.authentification').on('click', function () {
-    $('#md_modal').dialog({title: "{{Authentification Freebox}}"});
-    $('#md_modal').load('index.php?v=d&plugin=Freebox_OS&modal=authentification').dialog('open');
+    jeeDialog.dialog({
+        id: 'jee_modal',
+        title: '{{Authentification Freebox}}',
+        width: Math.min(1500, window.innerWidth - 40),
+        height: Math.min(870, window.innerHeight - 40),
+        contentUrl: 'index.php?v=d&plugin=Freebox_OS&modal=authentification'
+    });
 })
 
 $('.health').on('click', function () {
-    $('#md_modal').dialog({title: "{{Santé Freebox}}"});
-    $('#md_modal').load('index.php?v=d&plugin=Freebox_OS&modal=health').dialog('open');
+    jeeDialog.dialog({
+        id: 'jee_modal',
+        title: '{{Santé Freebox}}',
+        contentUrl: 'index.php?v=d&plugin=Freebox_OS&modal=health'
+    });
 })
 
 $('.eqLogicAction[data-action=eqlogic_standard]').on('click', function () {
