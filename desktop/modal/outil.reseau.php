@@ -123,7 +123,7 @@ if (!isConnect('admin')) {
         display: inline-flex;
         flex-direction: column;
         align-items: center;
-        justify-content: center;
+        justify-content: flex-start;
         width: 110px;
         height: 110px;
         padding: 8px 6px 6px;
@@ -136,6 +136,16 @@ if (!isConnect('admin')) {
     /* Connecté : bordure à la couleur du thème */
     #hostInfo_icon .hostInfo_card.hostInfo_on {
         border-color: var(--fbxNet-accent);
+    }
+
+    /* Zone de hauteur fixe : l'icône est toujours à la même hauteur, quel que soit le nom */
+    #hostInfo_icon .hostInfo_iconBox {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 64px;
     }
 
     #hostInfo_icon .hostInfo_card img {
@@ -376,11 +386,13 @@ if (!isConnect('admin')) {
         var card = $('<div class="hostInfo_card">')
             .addClass(_info.active ? 'hostInfo_on' : 'hostInfo_off')
             .attr('title', (_info.name ? _info.name + ' - ' : '') + (_info.active ? '{{Connecté}}' : '{{Déconnecté}}'));
+        var iconBox = $('<div class="hostInfo_iconBox">');
         if (_info.icon) {
-            card.append($('<img>').attr('src', _info.icon).attr('alt', _info.host_type || ''));
+            iconBox.append($('<img>').attr('src', _info.icon).attr('alt', _info.host_type || ''));
         } else {
-            card.append($('<i class="fas fa-laptop hostInfo_fallback">'));
+            iconBox.append($('<i class="fas fa-laptop hostInfo_fallback">'));
         }
+        card.append(iconBox);
         card.append($('<div class="hostInfo_name">').text(_info.name || ''));
         $('#hostInfo_icon').empty().append(card);
         if (!_info.live) {

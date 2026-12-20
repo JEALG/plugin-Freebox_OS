@@ -48,7 +48,7 @@
 			display: flex;
 			flex-direction: column;
 			align-items: center;
-			justify-content: center;
+			justify-content: flex-start;
 			width: 80px;
 			height: 92px;
 			padding: 5px 4px 6px;
@@ -66,6 +66,15 @@
 		/* Connecté : bordure à la couleur du thème */
 		.fbxNet-on .fbxNet-card {
 			border-color: var(--fbxNet-accent);
+		}
+
+		.fbxNet-iconBox {
+			flex: none;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			width: 100%;
+			height: 52px;
 		}
 
 		.fbxNet-card img {
@@ -124,8 +133,11 @@
 	<div class="content-sm">
 		<div class="fbxNet-tile fbxNet-off">
 			<div class="fbxNet-card">
-				<img class="hidden" alt="" />
-				<i class="fas fa-laptop fbxNet-fallback"></i>
+				<!-- Zone de hauteur fixe : l'icône est toujours à la même hauteur, quel que soit le nom -->
+				<div class="fbxNet-iconBox">
+					<img class="hidden" alt="" />
+					<i class="fas fa-laptop fbxNet-fallback"></i>
+				</div>
 				<!-- Nom dans le carré, sous l'icône (masquable par l'option Jeedom « Afficher le nom ») -->
 				<div class="title fbxNet-name #hide_name#">
 					<div class="cmdName">#name_display#</div>

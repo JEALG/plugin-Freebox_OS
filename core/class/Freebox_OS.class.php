@@ -176,16 +176,20 @@ class Freebox_OS extends eqLogic
 		}
 	}
 
+	/**
+	 * Configuration suffisante pour démarrer le démon (IP, token et identifiant de l'application).
+	 */
+	private static function deamonLaunchable()
+	{
+		return trim(config::byKey('FREEBOX_SERVER_IP', 'Freebox_OS')) != '' && config::byKey('FREEBOX_SERVER_APP_TOKEN', 'Freebox_OS') != '' && trim(config::byKey('FREEBOX_SERVER_APP_ID', 'Freebox_OS')) != '';
+	}
+
 	public static function deamon_info()
 	{
 		$return = array();
 		$return['log'] = 'Freebox_OS';
 		// Vérification de la configuration.
-		if (trim(config::byKey('FREEBOX_SERVER_IP', 'Freebox_OS')) != '' && config::byKey('FREEBOX_SERVER_APP_TOKEN', 'Freebox_OS') != '' && trim(config::byKey('FREEBOX_SERVER_APP_ID', 'Freebox_OS')) != '') {
-			$return['launchable'] = 'ok';
-		} else {
-			$return['launchable'] = 'nok';
-		}
+		$return['launchable'] = self::deamonLaunchable() ? 'ok' : 'nok';
 		$return['state'] = 'nok';
 		// Vérification du cron FreeboxPUT.
 		$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxPUT');
@@ -217,6 +221,7 @@ class Freebox_OS extends eqLogic
 	{
 		$cron = cron::byClassAndFunction('Freebox_OS', $_function);
 		if (!is_object($cron)) {
+			cache::delete('Freebox_OS::cronStop::' . $_function);
 			log::add('Freebox_OS', 'debug', ' OK  ' . __('Création du cron', __FILE__) . ' ' . $_function);
 			$cron = new cron();
 			$cron->setClass('Freebox_OS');
@@ -237,10 +242,29 @@ class Freebox_OS extends eqLogic
 	 */
 	public static function cronStart($_function)
 	{
+		cache::delete('Freebox_OS::cronStop::' . $_function); // demande d'arrêt précédente effacée
 		$cron = self::cronCreate($_function);
 		$cron->setEnable(1);
 		$cron->save();
 		$cron->run();
+	}
+	/**
+	 * Arrêt demandé pour le cron $_function (lu par les boucles bloquantes, ex. Free_WS::run, pour s'arrêter d'elles-mêmes).
+	 */
+	public static function cronStopRequested($_function)
+	{
+		return cache::byKey('Freebox_OS::cronStop::' . $_function)->getValue(0) == 1;
+	}
+	/**
+	 * À appeler par les fonctions des crons démons : si l'arrêt est demandé, le processus se termine de lui-même
+	 * (le démon Jeedom rappelle la fonction en boucle : sans cela, seul un kill l'arrête).
+	 */
+	public static function cronExitIfStopRequested($_function)
+	{
+		if (self::cronStopRequested($_function)) {
+			log::add('Freebox_OS', 'debug', ' OK  ' . __('Arrêt du cron', __FILE__) . ' ' . $_function);
+			exit(0);
+		}
 	}
 	/**
 	 * Arrête le cron $_function du plugin s'il existe (arrêt forcé s'il tourne encore après 3 s).
@@ -251,11 +275,37 @@ class Freebox_OS extends eqLogic
 		if (!is_object($cron)) {
 			return;
 		}
-		$cron->stop();
-		sleep(3);
 		if ($cron->running()) {
-			$cron->halt();
+			// 1. Demande d'arrêt : la fonction du démon termine elle-même son processus (cronExitIfStopRequested).
+			//    Le cron reste activé pendant l'attente, sinon Jeedom ne rappelle plus la fonction et la demande n'est jamais lue.
+			cache::set('Freebox_OS::cronStop::' . $_function, 1);
+			$pid = (int) $cron->getPID();
+			// 2. Attente de la fin du processus (15 s au plus : Free_WS::run lit la demande toutes les 5 s)
+			for ($i = 0; $i < 30 && self::cronProcessAlive($pid); $i++) {
+				usleep(500000);
+			}
+			if (self::cronProcessAlive($pid)) {
+				log::add('Freebox_OS', 'debug', ' KO  ' . __('Arrêt forcé du cron', __FILE__) . ' ' . $_function);
+				$cron->halt();
+			} else {
+				// Processus terminé de lui-même : cron marqué arrêté, sans kill (« kill: No such process »)
+				log::add('Freebox_OS', 'debug', ' OK  ' . __('Cron arrêté', __FILE__) . ' ' . $_function);
+				$cron->setState('stop');
+				$cron->setPID();
+			}
 		}
+		// 3. Désactivé : Jeedom ne le relance pas (réactivé par cronStart)
+		if ($cron->getEnable() != 0) {
+			$cron->setEnable(0);
+			$cron->save();
+		}
+	}
+	/**
+	 * Le processus $_pid existe-t-il encore (Linux : /proc/<pid>) ?
+	 */
+	private static function cronProcessAlive($_pid)
+	{
+		return $_pid > 0 && file_exists('/proc/' . $_pid);
 	}
 	/**
 	 * Arrête et supprime le cron $_function du plugin. Retourne true si un cron a été supprimé.
@@ -266,15 +316,16 @@ class Freebox_OS extends eqLogic
 		if (!is_object($cron)) {
 			return false;
 		}
-		$cron->stop();
+		self::cronStop($_function); // arrêt seulement s'il tourne
 		$cron->remove();
+		cache::delete('Freebox_OS::cronStop::' . $_function);
 		return true;
 	}
 
 	public static function deamon_start($_debug = false)
 	{
-		$deamon_info = self::deamon_info();
-		if ($deamon_info['launchable'] != 'ok') {
+		// Configuration seule (pas deamon_info : déjà appelé par le core juste avant, son log apparaîtrait deux fois)
+		if (!self::deamonLaunchable()) {
 			throw new Exception(__('Veuillez vérifier la configuration', __FILE__));
 		}
 		// Arrêt des anciennes tâches et fermeture de la session.
@@ -300,15 +351,15 @@ class Freebox_OS extends eqLogic
 		self::cronStop('FreeboxPUT');
 		cache::delete("Freebox_OS::actionlist");
 		self::cronStop('Freebox_WebSocket');
-		if (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK' && config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == '1') {
-			self::cronStop('FreeboxGET');
-		}
+		// Toujours arrêté s'il existe (même si l'option domotique a été désactivée entre-temps)
+		self::cronStop('FreeboxGET');
 		$Free_API = new Free_API();
 		$Free_API->close_session();
 	}
 
 	public static function FreeboxPUT()
 	{
+		self::cronExitIfStopRequested('FreeboxPUT');
 		$action = cache::byKey("Freebox_OS::actionlist")->getValue();
 		if (!is_array($action)) {
 			return;
@@ -382,9 +433,14 @@ class Freebox_OS extends eqLogic
 	}
 	public static function FreeboxGET()
 	{
+		self::cronExitIfStopRequested('FreeboxGET');
 		try {
 			Free_Refresh::RefreshInformation('Tiles_global');
-			sleep(15);
+			// Pause de 15 s entre deux mises à jour, par pas d'1 s : une demande d'arrêt est prise en compte aussitôt
+			for ($i = 0; $i < 15; $i++) {
+				sleep(1);
+				self::cronExitIfStopRequested('FreeboxGET');
+			}
 		} catch (Exception $exc) {
 			log::add('Freebox_OS', 'error', '[CRITICAL] - ' . __('ERREUR CRON UPDATE TILES/NODE ', __FILE__));
 		}
@@ -1002,47 +1058,6 @@ class Freebox_OS extends eqLogic
 
 	/*     * **********************Getteur Setteur*************************** */
 
-	public static function RefreshToken()
-	{
-		log::add('Freebox_OS', 'debug', '──────────▶︎:fg-warning: Refresh Token :/fg: ◀︎───────────');
-		$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxPUT');
-		if (is_object($cron)) {
-			$cron->stop();
-			log::add('Freebox_OS', 'debug', ' OK  ' . (__('Arrêt pour le', __FILE__))  . ' CRON Freebox PUT');
-		}
-		$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxGET');
-		if (is_object($cron)) {
-			$cron->stop();
-			log::add('Freebox_OS', 'debug', ' OK  ' . (__('Arrêt pour le', __FILE__))  . ' CRON Freebox GET');
-		}
-		sleep(1);
-		$Free_API = new Free_API();
-		$Free_API->close_session();
-		if ($Free_API->getFreeboxOpenSession() === false) {
-			self::deamon_stop();
-			log::add('Freebox_OS', 'debug', ' [REFRESH TOKEN] : FALSE / ' . $Free_API->getFreeboxOpenSession());
-		}
-		sleep(1);
-		$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxPUT');
-		if (!is_object($cron)) {
-			throw new Exception(__('Tache cron FreeboxPUT introuvable', __FILE__));
-		} else {
-			$cron->run();
-			log::add('Freebox_OS', 'debug', ' OK  ' . (__('Redémarrage', __FILE__)) . ' CRON Freebox PUT');
-		}
-		if (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK') {
-			if (config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == 1) {
-				$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxGET');
-				if (!is_object($cron)) {
-					throw new Exception(__('Tache cron FreeboxGET introuvable', __FILE__));
-				} else {
-					$cron->run();
-					log::add('Freebox_OS', 'debug', ' OK  ' . (__('Redémarrage', __FILE__)) . ' CRON Freebox GET');
-				}
-			}
-		}
-		log::add('Freebox_OS', 'debug', '───────────────────────────────────────────');
-	}
 	public static function getlogicalinfo()
 	{
 		return array(

@@ -604,6 +604,7 @@ class Free_Refresh
         $order_count_active = 100;
         $result_network = null;
         $order_count_noactive = 400;
+        $activeById = array(); // état connecté par logicalId, pour le tri
         if ($EqLogics->getConfiguration('UpdateVisible') == true) {
             $_UpdateVisible = true;
             log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('ETAT Option "Afficher uniquement les connectés"', __FILE__)) . ' = :/fg:' . $_UpdateVisible . ' :fg-info:───▶︎ ' . (__('Les équipements avec statut 0 ne seront pas affichés', __FILE__) . ':/fg:'));
@@ -676,6 +677,7 @@ class Free_Refresh
                             $wifiband = $result['access_point']['wifi_information']['band'];
                         }
 
+                        $activeById[$result['id']] = (isset($result['active']) && $result['active'] == true);
                         if (isset($result['active'])) {
                             if ($result['active'] == true) {
                                 $order = $order_count_active++;
@@ -708,7 +710,7 @@ class Free_Refresh
                             "IPV4" => $Ipv4,
                             "IPV6" => $Ipv6,
                             "mac_address" => $mac_address,
-                            "order" => $order,
+                            "order" => null, // ordre fixé après la boucle (tri par catégorie)
                             "repeatevent" => true,
                             "repeat" => true,
                             "UpdateVisible" => $_UpdateVisible,
@@ -746,6 +748,104 @@ class Free_Refresh
             // Étape 3: Convertir le tableau trié en une chaîne séparée par |
             $noactive_list = implode('|', $tableau);
             log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Appareil(s) non connecté(s)', __FILE__)) . ' ::/fg: ' . $noactive_list);
+            Free_Refresh::sortNetworkCmds($EqLogics, $activeById);
+        }
+    }
+    // Correspondances type de périphérique => catégorie / nom (lan/browser/types), gardées 24 h en cache
+    private static function networkTypesInfo()
+    {
+        $info = cache::byKey('Freebox_OS::types_info')->getValue(null);
+        if (!is_array($info) || empty($info['name'])) {
+            $result = Free_CreateEq::createEq_management_types(null, true);
+            $info = array('category' => $result['category_by_type'] ?? array(), 'name' => $result['name_by_type'] ?? array());
+        }
+        return array(
+            'category' => is_array($info['category'] ?? null) ? $info['category'] : array(),
+            'name' => is_array($info['name'] ?? null) ? $info['name'] : array()
+        );
+    }
+    // Tri des commandes des appareils de l'équipement réseau : par catégorie, puis connectés d'abord, puis par nom (ordre à partir de 100)
+    private static function sortNetworkCmds($EqLogics, $activeById = array())
+    {
+        $typesInfo = Free_Refresh::networkTypesInfo();
+        $categoryByType = $typesInfo['category'];
+        $nameByType = $typesInfo['name'];
+        $hosts = array();
+        foreach ($EqLogics->getCmd('info') as $Cmd) {
+            $hostType = (string) $Cmd->getConfiguration('host_type', '');
+            if ($hostType === '' && (string) $Cmd->getConfiguration('mac_address', '') === '') {
+                continue; // pas une commande d'appareil
+            }
+            // Type sans catégorie connue (ex : freebox_delta) : reste « Sans catégorie »
+            $category = (string) ($categoryByType[$hostType] ?? '');
+            if ((string) $Cmd->getConfiguration('host_category', '') !== $category) {
+                $Cmd->setConfiguration('host_category', $category);
+                $Cmd->save(true);
+            }
+            $hosts[] = array('category' => $category, 'type' => $hostType, 'active' => (isset($activeById[$Cmd->getLogicalId()]) ? $activeById[$Cmd->getLogicalId()] : ((int) $Cmd->execCmd() === 1)), 'name' => $Cmd->getName(), 'cmd' => $Cmd);
+        }
+        $collator = class_exists('Collator') ? new Collator('fr_FR') : null;
+        $compare = function ($a, $b) use ($collator) {
+            return ($collator !== null) ? $collator->compare($a, $b) : strnatcasecmp($a, $b);
+        };
+        usort($hosts, function ($a, $b) use ($compare) {
+            // Sans catégorie : en dernier
+            if (($a['category'] === '') != ($b['category'] === '')) {
+                return ($a['category'] === '') ? 1 : -1;
+            }
+            $result = $compare($a['category'], $b['category']);
+            if ($result != 0) {
+                return $result;
+            }
+            // Dans une même catégorie : connectés d'abord, puis déconnectés
+            if ($a['active'] !== $b['active']) {
+                return $a['active'] ? -1 : 1;
+            }
+            return $compare($a['name'], $b['name']);
+        });
+        $order = 100;
+        $changed = 0;
+        foreach ($hosts as $host) {
+            if ((int) $host['cmd']->getOrder() !== $order) {
+                $host['cmd']->setOrder($order);
+                $host['cmd']->save(true);
+                $changed++;
+            }
+            $order++;
+        }
+        if ($changed > 0) {
+            // save(true) ne vide pas le cache du widget : on force le rafraîchissement de l'affichage
+            $EqLogics->refreshWidget();
+        }
+        log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Tri des appareils par catégorie', __FILE__)) . ' ::/fg: ' . count($hosts) . ' - ' . (__('ordre modifié', __FILE__)) . ' : ' . $changed);
+        // Liste des appareils regroupés par catégorie puis par type (ordre du tri conservé dans chaque type)
+        $categoryLabels = array(
+            'home' => __('Maison', __FILE__),
+            'multimedia' => __('Multimédia', __FILE__),
+            'network' => __('Réseau', __FILE__),
+            'other' => __('Autres', __FILE__),
+            'personal_device' => __('Appareils personnels', __FILE__)
+        );
+        $byCategory = array();
+        foreach ($hosts as $host) {
+            $categoryLabel = ($host['category'] !== '') ? ($categoryLabels[$host['category']] ?? $host['category']) : __('Sans catégorie', __FILE__);
+            $typeLabel = ($host['type'] !== '') ? ($nameByType[$host['type']] ?? $host['type']) : __('Sans type', __FILE__);
+            $byCategory[$categoryLabel][$typeLabel][] = $host['name'];
+        }
+        // Catégories par ordre alphabétique, « Sans catégorie » en dernier
+        $noCategory = __('Sans catégorie', __FILE__);
+        uksort($byCategory, function ($a, $b) use ($compare, $noCategory) {
+            if (($a === $noCategory) != ($b === $noCategory)) {
+                return ($a === $noCategory) ? 1 : -1;
+            }
+            return $compare($a, $b);
+        });
+        foreach ($byCategory as $categoryLabel => $types) {
+            uksort($types, $compare);
+            log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-info:' . $categoryLabel . ' (' . array_sum(array_map('count', $types)) . ')::/fg:');
+            foreach ($types as $typeLabel => $names) {
+                log::add('Freebox_OS', 'debug', '|        ' . $categoryLabel . ' / ' . $typeLabel . ' (' . count($names) . ') : ' . implode('|', $names));
+            }
         }
     }
 

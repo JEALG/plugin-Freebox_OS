@@ -711,7 +711,8 @@ class Free_CreateEq
             return array(
                 'types' => '',
                 'categories' => '',
-                'category_by_type' => array()
+                'category_by_type' => array(),
+                'name_by_type' => array()
             );
         }
         // Tri par ordre alphabétique du nom affiché (sans tenir compte des majuscules ni des accents si l'extension intl est présente)
@@ -739,6 +740,7 @@ class Free_CreateEq
         $list = array();
         $listCategory = array();
         $categoryByType = array();
+        $nameByType = array();
         $ok = 0;
         $ko = 0;
         foreach ($result as $item) {
@@ -746,6 +748,7 @@ class Free_CreateEq
                 continue;
             }
             $list[] = $item['type'] . '|' . $item['name'];
+            $nameByType[$item['type']] = $item['name'];
             if (!empty($item['category'])) {
                 $listCategory[] = $item['type'] . '|' . $item['category'];
                 $categoryByType[$item['type']] = $item['category'];
@@ -792,10 +795,15 @@ class Free_CreateEq
         }
         log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Liste des types', __FILE__)) . ' ::/fg: ' . $listType);
         log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Liste des catégories', __FILE__)) . ' ::/fg: ' . $listCategoryType);
+        if (!empty($nameByType)) {
+            // Correspondances type => catégorie / nom, utilisées pour le tri des appareils réseau (24 h)
+            cache::set('Freebox_OS::types_info', array('category' => $categoryByType, 'name' => $nameByType), 86400);
+        }
         return array(
             'types' => $listType,
             'categories' => $listCategoryType,
-            'category_by_type' => $categoryByType
+            'category_by_type' => $categoryByType,
+            'name_by_type' => $nameByType
         );
     }
 
