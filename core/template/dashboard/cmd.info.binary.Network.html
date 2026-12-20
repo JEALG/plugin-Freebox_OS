@@ -1,429 +1,235 @@
 <div class="cmd tooltips cmd-widget cursor #history#" data-type="info" data-subtype="binary" data-cmd_id="#id#"
-	data-cmd_uid="#uid#" data-version="#version#" style="width:150px;min-height:20px;">
+	data-cmd_uid="#uid#" data-version="#version#" style="width:80px;min-height:20px;margin:0 !important;padding:0 !important;">
 	<style>
-		.lan-sprite,
-		.lan-car-0,
-		.lan-car-1,
-		.lan-freebox_crystal-0,
-		.lan-freebox_crystal-1,
-		.lan-freebox_delta-0,
-		.lan-freebox_delta-1,
-		.lan-freebox_hd-0,
-		.lan-freebox_hd-1,
-		.lan-freebox_mini-0,
-		.lan-freebox_mini-1,
-		.lan-freebox_one-0,
-		.lan-freebox_one-1,
-		.lan-freebox_player-0,
-		.lan-freebox_player-1,
-		.lan-freebox_pop-0,
-		.lan-freebox_pop-1,
-		.lan-freebox_wifi-0,
-		.lan-freebox_wifi-1,
-		.lan-group,
-		.lan-ip_camera-0,
-		.lan-ip_camera-1,
-		.lan-ip_phone-0,
-		.lan-ip_phone-1,
-		.lan-laptop-0,
-		.lan-laptop-1,
-		.lan-multimedia_device-0,
-		.lan-multimedia_device-1,
-		.lan-nas-0,
-		.lan-nas-1,
-		.lan-networking_device-0,
-		.lan-networking_device-1,
-		.lan-other-0,
-		.lan-other-1,
-		.lan-printer-0,
-		.lan-printer-1,
-		.lan-smartphone-0,
-		.lan-smartphone-1,
-		.lan-tablet-0,
-		.lan-tablet-1,
-		.lan-television-0,
-		.lan-television-1,
-		.lan-vg_console-0,
-		.lan-vg_console-1,
-		.lan-workstation-0,
-		.lan-workstation-1 {
-			background: url('plugins/Freebox_OS/core/img/lan-s74b3fabaf7.png') no-repeat
-		}
-		.lan-sprite,
-		.lan-car-0,
-		.lan-car-1,
-		.lan-freebox_crystal-0,
-		.lan-freebox_crystal-1,
-		.lan-freebox_delta-0,
-		.lan-freebox_delta-1,
-		.lan-freebox_hd-0,
-		.lan-freebox_hd-1,
-		.lan-freebox_mini-0,
-		.lan-freebox_mini-1,
-		.lan-freebox_one-0,
-		.lan-freebox_one-1,
-		.lan-freebox_player-0,
-		.lan-freebox_player-1,
-		.lan-freebox_pop-0,
-		.lan-freebox_pop-1,
-		.lan-freebox_wifi-0,
-		.lan-freebox_wifi-1,
-		.lan-group,
-		.lan-ip_camera-0,
-		.lan-ip_camera-1,
-		.lan-ip_phone-0,
-		.lan-ip_phone-1,
-		.lan-laptop-0,
-		.lan-laptop-1,
-		.lan-multimedia_device-0,
-		.lan-multimedia_device-1,
-		.lan-nas-0,
-		.lan-nas-1,
-		.lan-networking_device-0,
-		.lan-networking_device-1,
-		.lan-other-0,
-		.lan-other-1,
-		.lan-printer-0,
-		.lan-printer-1,
-		.lan-smartphone-0,
-		.lan-smartphone-1,
-		.lan-tablet-0,
-		.lan-tablet-1,
-		.lan-television-0,
-		.lan-television-1,
-		.lan-vg_console-0,
-		.lan-vg_console-1,
-		.lan-workstation-0,
-		.lan-workstation-1 {
-			width: 60px;
-			height: 60px;
-			background-repeat: no-repeat
+		/* Couleurs du thème Jeedom (clair / sombre) */
+		.eqLogic-widget .cmds:has(.fbxNet-tile) {
+			--fbxNet-fg: rgb(var(--contrast-color, 128, 128, 128));
+			--fbxNet-line: rgba(var(--contrast-color, 128, 128, 128), .18);
+			--fbxNet-soft: rgba(var(--contrast-color, 128, 128, 128), .07);
+			--fbxNet-hover: rgba(var(--contrast-color, 128, 128, 128), .14);
+			--fbxNet-accent: var(--logo-primary-color, rgb(150, 201, 39));
 		}
 
-		.lan-host {
-			padding: 3px;
-			width: 115px;
-			height: 115px;
-			margin: 5px;
-			overflow: hidden;
-			float: left
+		/* Équipement réseau : grille de carrés centrée dans l'équipement, dernière ligne alignée à gauche */
+		.eqLogic-widget .cmds:has(.fbxNet-tile) {
+			display: grid !important;
+			grid-template-columns: repeat(auto-fill, 80px);
+			justify-content: center !important;
+			gap: 6px;
 		}
 
-		.lan-host-0 {
-			color: #999
+		.eqLogic-widget .cmds:has(.fbxNet-tile)>.cmd {
+			margin: 0 !important;
 		}
 
-		.lan-host-selected {
-			border: 1px solid #DDD;
-			padding: 2px;
-			text-shadow: 1px 1px #000000;
-			background: #980000
+		/* Bouton « Rechercher les nouveaux appareils » et retours à la ligne : toute la largeur, centrés */
+		.eqLogic-widget .cmds:has(.fbxNet-tile)>.cmd[data-type=action],
+		.eqLogic-widget .cmds:has(.fbxNet-tile)>:not(.cmd) {
+			grid-column: 1 / -1;
+			justify-self: center;
 		}
 
-		.lan-host-0 {
-			opacity: 0.5
+		/* Carte de l'appareil : même présentation que la fenêtre outil réseau (desktop/modal/outil.reseau.php) */
+		.fbxNet-tile {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			padding: 0;
+			cursor: pointer !important;
 		}
 
-		.lan-host-img {
-			margin: 0 auto
+		/* le texte et l'icône laissent passer la souris jusqu'à la carte (curseur main partout) */
+		.fbxNet-tile * {
+			pointer-events: none;
 		}
 
-		.lan-host-name,
-		.lan-host-vendor {
-			margin-top: 5px;
-			overflow: hidden;
+		.fbxNet-card {
+			position: relative;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			width: 80px;
+			height: 92px;
+			padding: 5px 4px 6px;
+			box-sizing: border-box;
+			border: 1px solid var(--fbxNet-line);
+			border-radius: 12px;
+			background-color: var(--fbxNet-soft);
+			transition: background-color .15s, border-color .15s;
+		}
+
+		.fbxNet-tile:hover .fbxNet-card {
+			background-color: var(--fbxNet-hover);
+		}
+
+		/* Connecté : bordure à la couleur du thème */
+		.fbxNet-on .fbxNet-card {
+			border-color: var(--fbxNet-accent);
+		}
+
+		.fbxNet-card img {
+			display: block;
+			max-height: 48px;
+			max-width: 66px;
+		}
+
+		/* Thème sombre : les icônes de la box (gris foncé) sont inversées pour rester visibles */
+		body[data-theme*="Dark"] .fbxNet-card img,
+		body[data-theme*="dark"] .fbxNet-card img {
+			filter: invert(1);
+		}
+
+		.fbxNet-card .fbxNet-fallback {
+			font-size: 34px;
+			opacity: .6;
+		}
+
+		/* Déconnecté : icône estompée */
+		.fbxNet-off .fbxNet-card img,
+		.fbxNet-off .fbxNet-card .fbxNet-fallback {
+			opacity: .45;
+		}
+
+		.fbxNet-name {
+			margin: 3px 0 0 0 !important;
+			padding: 0 !important;
+			width: 100%;
 			text-align: center;
-			white-space: normal
 		}
 
-		.lan-host-vendor {
-			margin-top: 0px
+		.fbxNet-name .cmdName {
+			font-size: 9px;
+			line-height: 1.15;
+			white-space: normal;
+			word-break: break-word;
+			/* 2 lignes maximum (nom complet dans l'info-bulle) */
+			display: -webkit-box;
+			-webkit-line-clamp: 2;
+			-webkit-box-orient: vertical;
+			overflow: hidden;
 		}
 
-		.lan-vendor-name,
-		.lan-host-vendor,
-		.dhcp-host-detail {
-			f1t-size: 10px;
-			color: #666;
-			f1t-style: italic
-		}
-
-		.parental-filter-grid .x-grid-cell {
-			vertical-align: middle
-		}
-
-		.filter-row-allowed .x-grid-cell {
-			background-color: #EFE
-		}
-
-		.filter-row-denied .x-grid-cell {
-			background-color: #FEE
-		}
-
-		.filter-row-web1ly .x-grid-cell {
-			background-color: #EEF
-		}
-
-		.connection-status-down .x-grid-td {
-			background-color: #FEE
-		}
-
-		.connection-status-up .x-grid-td {
-			background-color: #EFE
-		}
-
-		.lan-car-0 {
-			background-position: 0 0
-		}
-
-		.lan-car-1 {
-			background-position: 0 2.27273%
-		}
-		.lan-freebox_crystal-0 {
-			background-position: 0 4.54545%
-		}
-
-		.lan-freebox_crystal-1 {
-			background-position: 0 6.81818%
-		}
-
-		.lan-freebox_delta-0 {
-			background-position: 0 9.09091%
-		}
-
-		.lan-freebox_delta-1 {
-			background-position: 0 11.36364%
-		}
-
-		.lan-freebox_hd-0 {
-			background-position: 0 13.63636%
-		}
-
-		.lan-freebox_hd-1 {
-			background-position: 0 15.90909%
-		}
-
-		.lan-freebox_mini-0 {
-			background-position: 0 18.18182%
-		}
-
-		.lan-freebox_mini-1 {
-			background-position: 0 20.45455%
-		}
-
-		.lan-freebox_one-0 {
-			background-position: 0 22.72727%
-		}
-
-		.lan-freebox_one-1 {
-			background-position: 0 25%
-		}
-
-		.lan-freebox_player-0 {
-			background-position: 0 27.27273%
-		}
-
-		.lan-freebox_player-1 {
-			background-position: 0 29.54545%
-		}
-
-		.lan-freebox_pop-0 {
-			background-position: 0 31.81818%
-		}
-
-		.lan-freebox_pop-1 {
-			background-position: 0 34.09091%
-		}
-
-		.lan-freebox_wifi-0 {
-			background-position: 0 36.36364%
-		}
-
-		.lan-freebox_wifi-1 {
-			background-position: 0 38.63636%
-		}
-
-		.lan-group {
-			background-position: 0 40.90909%
-		}
-
-		.lan-ip_camera-0 {
-			background-position: 0 43.18182%
-		}
-
-		.lan-ip_camera-1 {
-			background-position: 0 45.45455%
-		}
-
-		.lan-ip_phone-0 {
-			background-position: 0 47.72727%
-		}
-
-		.lan-ip_phone-1 {
-			background-position: 0 50%
-		}
-
-		.lan-laptop-0 {
-			background-position: 0 52.27273%
-		}
-
-		.lan-laptop-1 {
-			background-position: 0 54.54545%
-		}
-
-		.lan-multimedia_device-0 {
-			background-position: 0 56.81818%
-		}
-
-		.lan-multimedia_device-1 {
-			background-position: 0 59.09091%
-		}
-
-		.lan-nas-0 {
-			background-position: 0 61.36364%
-		}
-
-		.lan-nas-1 {
-			background-position: 0 63.63636%
-		}
-
-		.lan-networking_device-0 {
-			background-position: 0 65.90909%
-		}
-
-		.lan-networking_device-1 {
-			background-position: 0 68.18182%
-		}
-
-		.lan-other-0 {
-			background-position: 0 70.45455%
-		}
-
-		.lan-other-1 {
-			background-position: 0 72.72727%
-		}
-
-		.lan-printer-0 {
-			background-position: 0 75%
-		}
-
-		.lan-printer-1 {
-			background-position: 0 77.27273%
-		}
-
-		.lan-smartphone-0 {
-			background-position: 0 79.54545%
-		}
-
-		.lan-smartphone-1 {
-			background-position: 0 81.81818%
-		}
-
-		.lan-tablet-0 {
-			background-position: 0 84.09091%
-		}
-
-		.lan-tablet-1 {
-			background-position: 0 86.36364%
-		}
-
-		.lan-television-0 {
-			background-position: 0 88.63636%
-		}
-
-		.lan-television-1 {
-			background-position: 0 90.90909%
-		}
-
-		.lan-vg_console-0 {
-			background-position: 0 93.18182%
-		}
-
-		.lan-vg_console-1 {
-			background-position: 0 95.45455%
-		}
-
-		.lan-workstation-0 {
-			background-position: 0 97.72727%
-		}
-
-		.lan-workstation-1 {
-			background-position: 0 100%
+		.fbxNet-ip {
+			margin-top: 1px;
+			max-width: 80px;
+			font-size: 10px;
+			font-style: italic;
+			opacity: .7;
+			text-align: center;
+			word-break: break-all;
+			line-height: 1.2;
 		}
 	</style>
-	<div class="title #hide_name#">
-		<div class="cmdName">#name_display#</div>
-	</div>
 	<div class="content-sm">
-		<div class="lan-host-img" aria-label="#name#"></div>
-		<div class="lan-host-vendor ipv4">
-			<div class="ipv4"></div>
-			<div class="ipv6"></div>
+		<div class="fbxNet-tile fbxNet-off">
+			<div class="fbxNet-card">
+				<img class="hidden" alt="" />
+				<i class="fas fa-laptop fbxNet-fallback"></i>
+				<!-- Nom dans le carré, sous l'icône (masquable par l'option Jeedom « Afficher le nom ») -->
+				<div class="title fbxNet-name #hide_name#">
+					<div class="cmdName">#name_display#</div>
+				</div>
+			</div>
+			<div class="fbxNet-ip fbxNet-ipv4"></div>
+			<div class="fbxNet-ip fbxNet-ipv6"></div>
 		</div>
 	</div>
 	<script>
-		jeedom.cmd.update['#id#'] = function (_options) {
-			jeedom.cmd.byId({
-				id: '#id#',
-				success: function (data) {
-					$('.cmd[data-cmd_id=#id#]').attr('title', 'Date de valeur : ' + _options.valueDate +
-						'<br/>Date de collecte : ' + _options.collectDate);
-					$(".cmd[data-cmd_id=#id#] .lan-host-vendor .ipv4").text(data.configuration.IPV4);
-					$(".cmd[data-cmd_id=#id#] .lan-host-vendor .ipv6").text(data.configuration.IPV6);
-					if (_options.display_value == '1') {
-						$(".cmd[data-cmd_id=#id#] .lan-host-img").addClass('lan-host-1');
-						$(".cmd[data-cmd_id=#id#] .lan-host-img").addClass('lan-' + data.configuration
-							.host_type + '-1');
-					} else {
-						$(".cmd[data-cmd_id=#id#] .lan-host-img").addClass('lan-host-0');
-						$(".cmd[data-cmd_id=#id#] .lan-host-img").addClass('lan-' + data.configuration
-							.host_type + '-0');
-					}
+		(function () {
+			// Ce widget uniquement (uid) : la même commande peut être affichée plusieurs fois (dashboard, vue, design)
+			var root = document.querySelector('.cmd[data-cmd_uid="#uid#"]');
+			if (!root) return;
+			var q = function (sel) { return root.querySelector(sel); };
+			var tile = q('.fbxNet-tile'), img = q('.fbxNet-card img'), fallback = q('.fbxNet-fallback');
+			var ipv4 = q('.fbxNet-ipv4'), ipv6 = q('.fbxNet-ipv6');
+			var escape = function (text) {
+				var div = document.createElement('div');
+				div.textContent = text;
+				return div.innerHTML;
+			};
 
-					jeedom.eqLogic.byId({
-						id: data.eqLogic_id,
-						success: function (data2) {
-							if (data2.configuration == undefined) {
-								if (data2.result.configuration.IPV4 == 0) {
-									$(".cmd[data-cmd_id=#id#] .lan-host-vendor .ipv4").addClass(
-										'hidden');
-								}
-
-								if (data2.result.configuration.IPV6 == 0) {
-									$(".cmd[data-cmd_id=#id#] .ipv6").addClass('hidden');
-								}
-							} else {
-								if (data2.configuration.IPV4 == 0) {
-									$(".cmd[data-cmd_id=#id#] .lan-host-vendor .ipv4").addClass(
-										'hidden');
-								}
-
-								if (data2.configuration.IPV6 == 0) {
-									$(".cmd[data-cmd_id=#id#] .ipv6").addClass('hidden');
-								}
-							}
-						},
+			// Options de l'équipement (masquer IPv4 / IPv6) : une seule requête par équipement pour tous ses widgets
+			var eqCache = window.fbxNetEq = window.fbxNetEq || {};
+			var eqConfig = function (eqLogicId, callback) {
+				if (!eqCache[eqLogicId]) {
+					eqCache[eqLogicId] = new Promise(function (resolve) {
+						jeedom.eqLogic.byId({
+							id: eqLogicId,
+							success: function (data) { resolve(((data && data.result) ? data.result : data).configuration || {}); },
+							error: function () { resolve({}); }
+						});
 					});
 				}
+				eqCache[eqLogicId].then(callback);
+			};
+
+			// Icône téléchargée depuis la box (data/img/icons/host_<type>.png), sinon icône par défaut
+			img.addEventListener('load', function () {
+				img.classList.remove('hidden');
+				fallback.classList.add('hidden');
+			});
+			img.addEventListener('error', function () {
+				img.classList.add('hidden');
+				fallback.classList.remove('hidden');
+			});
+			var paintIcon = function (hostType) {
+				var type = String(hostType || '').replace(/[^a-z0-9_]/gi, '');
+				if (type === '') {
+					img.removeAttribute('data-type');
+					img.classList.add('hidden');
+					fallback.classList.remove('hidden');
+				} else if (img.getAttribute('data-type') !== type) { // rechargée seulement si le type change
+					img.setAttribute('data-type', type);
+					img.alt = type;
+					img.src = 'plugins/Freebox_OS/data/img/icons/host_' + type + '.png';
+				}
+			};
+
+			jeedom.cmd.update['#id#'] = function (_options) {
+				var active = (_options.display_value == '1');
+				var dates = '{{Date de valeur}} : ' + _options.valueDate + '<br/>{{Date de collecte}} : ' + _options.collectDate;
+				// État : classes remplacées (et non ajoutées) à chaque mise à jour
+				tile.classList.toggle('fbxNet-on', active);
+				tile.classList.toggle('fbxNet-off', !active);
+				root.setAttribute('title', dates);
+				jeedom.cmd.byId({
+					id: '#id#',
+					success: function (data) {
+						var config = data.configuration || {};
+						ipv4.textContent = config.IPV4 || '';
+						ipv6.textContent = config.IPV6 || '';
+						paintIcon(config.host_type);
+						// Info-bulle : nom, état, adresses IP puis dates
+						var name = escape(q('.fbxNet-name .cmdName').textContent.trim());
+						var ips = (config.IPV4 ? 'IPv4 : ' + escape(config.IPV4) + '<br/>' : '') + (config.IPV6 ? 'IPv6 : ' + escape(config.IPV6) + '<br/>' : '');
+						var state = (active ? '{{Connecté}}' : '{{Déconnecté}}') + '<br/>';
+						root.setAttribute('title', (name ? '<b>' + name + '</b><br/>' : '') + state + ips + dates);
+						eqConfig(data.eqLogic_id, function (eq) {
+							ipv4.classList.toggle('hidden', eq.IPV4 == 0);
+							ipv6.classList.toggle('hidden', eq.IPV6 == 0);
+						});
+					}
+				});
+			};
+			jeedom.cmd.update['#id#']({
+				display_value: '#state#',
+				valueDate: '#valueDate#',
+				collectDate: '#collectDate#',
+				alertLevel: '#alertLevel#'
 			});
 
-
-		}
-		jeedom.cmd.update['#id#']({
-			display_value: '#state#',
-			valueDate: '#valueDate#',
-			collectDate: '#collectDate#',
-			alertLevel: '#alertLevel#'
-		});
-
-		$(".cmd[data-cmd_id=#id#]").off().on("click", function () {
-			$('#md_modal').dialog({
-				title: "Paramètres de l'appareil connecté",
-				height: 700,
-				width: 850
+			// Clic : fenêtre outil réseau (titre défini et traduit dans desktop/modal/outil.reseau.php)
+			root.addEventListener('click', function () {
+				SelectEquipement = '#id#';
+				jeeDialog.dialog({
+					id: 'jee_modal',
+					title: '',
+					width: Math.min(1200, window.innerWidth - 40), // 1200 px, limité à la largeur de l'écran
+					height: Math.min(820, window.innerHeight - 40), // 820 px, limité à la hauteur de l'écran
+					contentUrl: 'index.php?v=d&modal=outil.reseau&plugin=Freebox_OS&type=Freebox_OS'
+				});
 			});
-			SelectEquipement = '#id#';
-			$('#md_modal').load('index.php?v=d&modal=outil.reseau&plugin=Freebox_OS&type=Freebox_OS').dialog('open');
-		});
+		})();
 	</script>
 </div>

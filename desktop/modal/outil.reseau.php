@@ -6,7 +6,7 @@ if (!isConnect('admin')) {
 <form class="form-horizontal">
     <fieldset>
         <div class="col-xs-12" id="hostInfo" style="margin-bottom:10px;">
-            <legend style="padding-left:0;margin-left:0;"><i class="fas fa-info-circle"></i> {{Informations de l'appareil}}</legend>
+            <legend style="padding-left:0;margin-left:0;"><i class="fas fa-info-circle icon_blue"></i> {{Informations de l'appareil}}</legend>
             <div id="hostInfo_alert"></div>
             <table class="table table-bordered table-condensed" id="table_hostInfo">
                 <tbody>
@@ -19,8 +19,8 @@ if (!isConnect('admin')) {
         </div>
         <div class="clearfix"></div>
         <ul class="nav nav-tabs expertModeVisible" role="tablist">
-            <li class="active"><a href="#PortForwarding" role="tab" data-toggle="tab">{{Gestion des ports}}</a></li>
-            <li><a href="#WakeOnLAN" role="tab" data-toggle="tab">{{Wake on LAN}}</a></li>
+            <li class="active"><a href="#PortForwarding" role="tab" data-toggle="tab"><i class="fas fa-ethernet icon_blue"></i> {{Gestion des ports}}</a></li>
+            <li><a href="#WakeOnLAN" role="tab" data-toggle="tab"><i class="fas fa-network-wired icon_blue"></i> {{Wake on LAN}}</a></li>
         </ul>
         <div class="tab-content" id="outilReseau_tabs">
             <div class="tab-pane active" id="PortForwarding">
@@ -96,6 +96,9 @@ if (!isConnect('admin')) {
         </div>
     </fieldset>
 </form>
+<div class="text-right" style="margin-top:10px;">
+    <a class="btn btn-sm btn-default" id="bt_outilReseauClose"><i class="fas fa-times"></i> {{Fermer}}</a>
+</div>
 
 <style>
     #outilReseau_tabs .tab-pane::after {
@@ -108,10 +111,11 @@ if (!isConnect('admin')) {
         margin: 5px 0 15px;
     }
 
-    #hostInfo_icon .hostInfo_tile {
-        display: inline-flex;
-        flex-direction: column;
-        align-items: center;
+    /* Carte de l'appareil : même présentation que le widget du dashboard (core/template/dashboard/cmd.info.binary.Network.html) */
+    #hostInfo_icon {
+        --fbxNet-line: rgba(var(--contrast-color, 128, 128, 128), .18);
+        --fbxNet-soft: rgba(var(--contrast-color, 128, 128, 128), .07);
+        --fbxNet-accent: var(--logo-primary-color, rgb(150, 201, 39));
     }
 
     #hostInfo_icon .hostInfo_card {
@@ -122,57 +126,71 @@ if (!isConnect('admin')) {
         justify-content: center;
         width: 110px;
         height: 110px;
-        padding: 8px;
+        padding: 8px 6px 6px;
         box-sizing: border-box;
-        border: 1px solid rgba(128, 128, 128, 0.35);
+        border: 1px solid var(--fbxNet-line);
         border-radius: 12px;
-        background-color: rgba(128, 128, 128, 0.12);
+        background-color: var(--fbxNet-soft);
+    }
+
+    /* Connecté : bordure à la couleur du thème */
+    #hostInfo_icon .hostInfo_card.hostInfo_on {
+        border-color: var(--fbxNet-accent);
     }
 
     #hostInfo_icon .hostInfo_card img {
         display: block;
-        max-height: 75px;
-        max-width: 80px;
+        max-height: 60px;
+        max-width: 84px;
+    }
+
+    #hostInfo_icon .hostInfo_card .hostInfo_fallback {
+        font-size: 44px;
+        opacity: .6;
+    }
+
+    /* Déconnecté : icône estompée */
+    #hostInfo_icon .hostInfo_off img,
+    #hostInfo_icon .hostInfo_off .hostInfo_fallback {
+        opacity: .45;
+    }
+
+    /* Thème sombre : les icônes de la box (gris foncé) sont inversées pour rester visibles */
+    body[data-theme*="Dark"] #hostInfo_icon .hostInfo_card img,
+    body[data-theme*="dark"] #hostInfo_icon .hostInfo_card img {
+        filter: invert(1);
     }
 
     #hostInfo_icon .hostInfo_name {
-        margin-top: 6px;
-        max-width: 130px;
-        font-size: 0.9em;
-        line-height: 1.2;
+        margin-top: 5px;
+        width: 100%;
+        font-size: 11px;
+        line-height: 1.15;
         text-align: center;
         word-break: break-word;
-        /* 2 lignes maximum */
+        /* 2 lignes maximum (nom complet au survol) */
         display: -webkit-box;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
     }
-
-    #hostInfo_icon .hostInfo_state {
-        position: absolute;
-        top: 5px;
-        right: 5px;
-        width: 18px;
-        height: 18px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: #fff;
-        font-size: 8px;
-    }
-
-    #hostInfo_icon .hostInfo_on {
-        background-color: #4caf50;
-    }
-
-    #hostInfo_icon .hostInfo_off {
-        background-color: #333;
-    }
 </style>
 
 <script>
+    // Titre de la fenêtre (traduit ici : les templates de widget ne passent pas par les traductions du plugin)
+    try {
+        jeeDialog.get('#jee_modal', 'title').innerHTML = '{{Paramètres de l\'appareil connecté}}';
+    } catch (e) {}
+
+    // Bouton Fermer
+    $('#bt_outilReseauClose').on('click', function() {
+        try {
+            jeeDialog.get('#jee_modal').close();
+        } catch (e) {
+            $(this).closest('.jeeDialog').hide();
+        }
+    });
+
     function loadHostInfo() {
         $.ajax({
             type: 'POST',
@@ -354,17 +372,17 @@ if (!isConnect('admin')) {
             }
             tbody.append(makeRow([rows[i], rows[i + 1]]));
         }
-        // Carte de l'appareil : icône, nom et pastille d'état (vert = connecté, noir = déconnecté)
-        $('#hostInfo_icon').empty();
+        // Carte de l'appareil : icône (sinon icône par défaut) et nom dans le carré ; bordure colorée si connecté, icône estompée sinon
+        var card = $('<div class="hostInfo_card">')
+            .addClass(_info.active ? 'hostInfo_on' : 'hostInfo_off')
+            .attr('title', (_info.name ? _info.name + ' - ' : '') + (_info.active ? '{{Connecté}}' : '{{Déconnecté}}'));
         if (_info.icon) {
-            var card = $('<div class="hostInfo_card">').attr('title', _info.active ? '{{Connecté}}' : '{{Déconnecté}}');
             card.append($('<img>').attr('src', _info.icon).attr('alt', _info.host_type || ''));
-            var name = $('<div class="hostInfo_name">').text(_info.name || '').attr('title', _info.name || '');
-            card.append($('<span class="hostInfo_state">')
-                .addClass(_info.active ? 'hostInfo_on' : 'hostInfo_off')
-                .append($('<i class="fas fa-power-off">')));
-            $('#hostInfo_icon').append($('<div class="hostInfo_tile">').append(card, name));
+        } else {
+            card.append($('<i class="fas fa-laptop hostInfo_fallback">'));
         }
+        card.append($('<div class="hostInfo_name">').text(_info.name || ''));
+        $('#hostInfo_icon').empty().append(card);
         if (!_info.live) {
             tbody.append($('<tr>').append($('<td colspan="4" class="text-center" style="font-style:italic;">').text('{{Box injoignable : informations enregistrées lors de la dernière mise à jour}}')));
         }
