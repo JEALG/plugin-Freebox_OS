@@ -96,9 +96,6 @@ if (!isConnect('admin')) {
         </div>
     </fieldset>
 </form>
-<div class="text-right" style="margin-top:10px;">
-    <a class="btn btn-sm btn-default" id="bt_outilReseauClose"><i class="fas fa-times"></i> {{Fermer}}</a>
-</div>
 
 <style>
     #outilReseau_tabs .tab-pane::after {
@@ -188,18 +185,25 @@ if (!isConnect('admin')) {
 
 <script>
     // Titre de la fenêtre (traduit ici : les templates de widget ne passent pas par les traductions du plugin)
+    // On ne remplace que le texte du titre : innerHTML sur la barre de titre effaçait aussi l'icône > du core
     try {
-        jeeDialog.get('#jee_modal', 'title').innerHTML = '{{Paramètres de l\'appareil connecté}}';
-    } catch (e) {}
-
-    // Bouton Fermer
-    $('#bt_outilReseauClose').on('click', function() {
-        try {
-            jeeDialog.get('#jee_modal').close();
-        } catch (e) {
-            $(this).closest('.jeeDialog').hide();
+        var titleBar = jeeDialog.get('#jee_modal', 'title');
+        var titleText = '{{Paramètres de l\'appareil connecté}}';
+        var titleSpan = titleBar.querySelector('span.title');
+        if (titleSpan) {
+            titleSpan.textContent = titleText;
+        } else {
+            // Sinon : remplacement du seul nœud texte, les icônes sont conservées
+            var textNode = Array.from(titleBar.childNodes).find(function(node) {
+                return node.nodeType === Node.TEXT_NODE;
+            });
+            if (textNode) {
+                textNode.textContent = titleText;
+            } else {
+                titleBar.appendChild(document.createTextNode(titleText));
+            }
         }
-    });
+    } catch (e) {}
 
     function loadHostInfo() {
         $.ajax({
