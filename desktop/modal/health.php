@@ -133,10 +133,17 @@ foreach ($groups as $objectName => $group) {
 		}
 
 		$lastCom = $eqLogic->getStatus('lastCommunication');
+		// Image : profil téléchargé depuis la box pour le contrôle parental, sinon image du plugin
+		$image = 'plugins/Freebox_OS/core/img/' . $icon . '.png';
+		$profileIcon = (string) $eqLogic->getConfiguration('profile_icon', '');
+		if ($type == 'parental' && $profileIcon !== '' && file_exists(__DIR__ . '/../../../../' . $profileIcon)) {
+			$image = $profileIcon;
+		}
 		$rows[] = array(
 			'eqLogic' => $eqLogic,
 			'enabled' => $enabled,
 			'icon' => $icon,
+			'image' => $image,
 			'type' => ($type2 != '') ? $type . ' / ' . $type2 : $type,
 			'status' => $status,
 			'battery' => $batteryHtml,
@@ -251,7 +258,7 @@ $colspan = 9;
 							$disabled = $row['enabled'] ? '' : ' disableCard';
 							$created = $eqLogic->getConfiguration('createtime');
 							echo '<tr class="healthEq">';
-							echo '<td class="text-center' . $disabled . '"><img src="plugins/Freebox_OS/core/img/' . $row['icon'] . '.png" height="35" width="35" alt="" /></td>';
+							echo '<td class="text-center' . $disabled . '"><img src="' . $row['image'] . '" height="35" width="35" alt=""' . ((strpos($row['image'], 'data/img/icons/') !== false && substr($row['image'], -9) !== '_card.png') ? ' style="background-color:#f4f4f4;border-radius:6px;padding:2px;"' : '') . ' /></td>';
 							echo '<td><a href="' . $eqLogic->getLinkToConfiguration() . '" style="text-decoration:none;">' . htmlspecialchars($eqLogic->getName()) . '</a>'
 								. ($created != '' ? '<br/><small class="text-muted hidden-xs">{{Créé le}} ' . htmlspecialchars($created) . '</small>' : '') . '</td>';
 							echo '<td class="hidden-xs">' . $eqLogic->getId() . '</td>';

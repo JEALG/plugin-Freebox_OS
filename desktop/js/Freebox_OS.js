@@ -500,3 +500,16 @@ function showWebSocketStatus(type) {
 		}
 	});
 }
+
+// Appelé par le core après l'affichage de l'équipement : image du profil pour les contrôles parentaux
+function printEqLogic(_eqLogic) {
+	$('#img_device').removeClass('freeboxOS_profileRaw');
+	if (_eqLogic && _eqLogic.configuration && _eqLogic.configuration.type === 'parental' && _eqLogic.configuration.profile_icon) {
+		var icon = _eqLogic.configuration.profile_icon;
+		$('#img_device').attr('src', icon);
+		// Image brute (sans cadre généré) : fond clair (style dans desktop/php/Freebox_OS.php)
+		if (icon.slice(-9) !== '_card.png') {
+			$('#img_device').addClass('freeboxOS_profileRaw');
+		}
+	}
+}

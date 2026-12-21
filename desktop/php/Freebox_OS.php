@@ -183,11 +183,21 @@ $eqLogics = eqLogic::byType($plugin->getId());
 			$eqLogic_parental = 0;
 			foreach ($eqLogics as $eqLogic) {
 				if ($eqLogic->getConfiguration('eq_group') == 'parental_controls') {
-					$icon = 'parental';
 					$eqLogic_parental = 1;
+					// Image du profil téléchargée depuis la box (scan du contrôle parental), sinon image par défaut
+					$image = 'plugins/Freebox_OS/core/img/parental.png';
+					$profileIcon = (string) $eqLogic->getConfiguration('profile_icon', '');
+					$imageClass = '';
+					if ($profileIcon !== '' && file_exists(__DIR__ . '/../../../../' . $profileIcon)) {
+						$image = $profileIcon;
+						// Image brute de la box (traits noirs, fond transparent) : fond clair pour rester visible en thème sombre
+						if (substr($profileIcon, -9) !== '_card.png') {
+							$imageClass = ' class="freeboxOS_profileRaw"';
+						}
+					}
 					$opacity = ($eqLogic->getIsEnable()) ? '' : 'disableCard';
 					echo '<div class="eqLogicDisplayCard cursor ' . $opacity . '" data-eqLogic_id="' . $eqLogic->getId() . '">';
-					echo '<img src="plugins/Freebox_OS/core/img/' . $icon . '.png"/>';
+					echo '<img src="' . $image . '"' . $imageClass . ' onerror="this.src=\'plugins/Freebox_OS/core/img/parental.png\';this.className=\'\'"/>';
 					echo '<br>';
 					echo '<span class="name">' . $eqLogic->getHumanName(true, true) . '</span>';
 					echo '<span class="hidden hiddenAsCard displayTableRight">';
@@ -419,4 +429,15 @@ $eqLogics = eqLogic::byType($plugin->getId());
 <?php
 include_file('desktop', 'Freebox_OS', 'js', 'Freebox_OS');
 include_file('core', 'plugin.template', 'js');
+?>
+<style>
+	/* Image de profil brute (sans cadre généré) : fond clair arrondi, visible en thème sombre */
+	img.freeboxOS_profileRaw {
+		box-sizing: border-box;
+		padding: 8px;
+		border-radius: 12px;
+		background-color: #f4f4f4;
+	}
+</style>
+<?php
 ?>

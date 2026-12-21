@@ -23,6 +23,9 @@ require_once __DIR__  . '/../../../../core/php/core.inc.php';
 
 class Free_CreateEq
 {
+    // Version du style des images mises au format (boxImageCard) : à changer pour régénérer les images existantes
+    const CARD_STYLE = 'v3';
+
     public static function createEq($create = 'default', $IsVisible = true, $type_Log = 'info')
     {
         $date = time();
@@ -651,6 +654,12 @@ class Free_CreateEq
                 $Equipement['name'] = preg_replace('/\'+/', ' ', $Equipement['profile_name']); // Suppression '
                 log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Nom du controle parental', __FILE__)) . ' : ' . $Equipement['profile_name']);
                 $parental = Freebox_OS::AddEqLogic($Equipement['profile_name'], 'parental_' . $Equipement['profile_id'], $category, true, 'parental', null, $Equipement['profile_id'], '*/5 * * * *', null, null, 'parental_controls');
+                // Image du profil (profile_icon fourni par network_control, comme les icônes des appareils réseau) : téléchargée depuis la box au format des icônes du plugin, sinon image par défaut
+                $profileIcon = self::downloadBoxImage($Equipement['profile_icon'] ?? '', 'parental_', true);
+                if ($parental->getConfiguration('profile_icon', '') !== $profileIcon) {
+                    $parental->setConfiguration('profile_icon', $profileIcon);
+                    $parental->save(true);
+                }
                 $StatusParental = $parental->AddCommand(__('Etat', __FILE__), 'current_mode', "info", 'string', $Templateparent, null, null, 1, '', '', '', '', 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, true);
                 $parental->AddCommand(__('Autoriser', __FILE__), 'allowed', 'action', 'other', null, null, null, 1, $StatusParental, 'parentalStatus', 0, $iconparent_allowed, 0, 'default', 'default', $order++, '0', false, false, null, true);
                 $parental->AddCommand(__('Bloquer', __FILE__), 'denied', 'action', 'other', null, null, null, 1, $StatusParental, 'parentalStatus', 0, $iconparent_denied, 0, 'default', 'default', $order++, '0', false, false, null, true);
@@ -701,6 +710,145 @@ class Free_CreateEq
 
     // Liste des types de périphériques (lan/browser/types) et téléchargement des icônes
     // $_refresh = true (Free_Refresh::refresh_management) : liste seule, sans icônes ni log détaillé
+    /**
+     * Télécharge une image hébergée par la box (/resources/images/...) dans data/img/icons/<prefixe><nom>.png.
+     * $_card = true : image mise au format des icônes du plugin (voir boxImageCard).
+     * Renvoie le chemin web de l'image (plugins/Freebox_OS/data/img/icons/...), ou '' si indisponible.
+     */
+    public static function downloadBoxImage($_iconPath, $_prefix = '', $_card = false)
+    {
+        $iconPath = (string) $_iconPath;
+        // On n'accepte que les images hébergées par la box
+        if (strpos($iconPath, '/resources/images/') !== 0) {
+            return '';
+        }
+        $name = preg_replace('/[^a-z0-9_]/i', '', pathinfo($iconPath, PATHINFO_FILENAME));
+        if ($name === '') {
+            return '';
+        }
+        // Nom de l'image mise au format : versionné par CARD_STYLE, se termine toujours par « _card.png » (testé par l'interface)
+        $fileName = $_prefix . $name . ($_card ? '_' . self::CARD_STYLE . '_card' : '') . '.png';
+        $destDir = __DIR__ . '/../../data/img/icons/';
+        $webPath = 'plugins/Freebox_OS/data/img/icons/' . $fileName;
+        if (file_exists($destDir . $fileName)) {
+            return $webPath;
+        }
+        $rawFile = $destDir . $_prefix . $name . '.png';
+        if ($_card) {
+            // Suppression des images d'un ancien style
+            foreach ((array) glob($destDir . $_prefix . $name . '_*card.png') as $oldCard) {
+                @unlink($oldCard);
+            }
+            // Image brute déjà téléchargée : mise au format sans nouvel appel à la box
+            if (file_exists($rawFile)) {
+                $raw = (string) file_get_contents($rawFile);
+                $card = self::boxImageCard($raw);
+                if ($card !== $raw && file_put_contents($destDir . $fileName, $card) !== false) {
+                    return $webPath;
+                }
+            }
+        }
+        $serveur = trim(config::byKey('FREEBOX_SERVER_IP', 'Freebox_OS'));
+        if ($serveur === '' || (!is_dir($destDir) && !mkdir($destDir, 0775, true))) {
+            return '';
+        }
+        try {
+            $http = new com_http('http://' . $serveur . $iconPath);
+            $content = $http->exec(10, 2);
+        } catch (Exception $e) {
+            log::add('Freebox_OS', 'debug', '[Download Icon] ' . $iconPath . ' : ' . $e->getMessage());
+            return '';
+        }
+        // Vérifie la signature PNG pour ne pas enregistrer une page d'erreur
+        if (is_string($content) && $_card && strncmp($content, "\x89PNG\r\n\x1a\n", 8) === 0) {
+            // Image brute conservée pour régénérer l'image si le style change
+            @file_put_contents($rawFile, $content);
+            $content = self::boxImageCard($content);
+        }
+        if (!is_string($content) || strncmp($content, "\x89PNG\r\n\x1a\n", 8) !== 0 || file_put_contents($destDir . $fileName, $content) === false) {
+            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ [' . (__('Téléchargement des icônes', __FILE__)) . '] ::/fg: '  . $iconPath . ' - ' . (__('fichier invalide', __FILE__)));
+            return '';
+        }
+        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ [' . (__('Téléchargement des icônes', __FILE__)) . '] ::/fg: '  . $iconPath . ' ───▶︎ ' . $fileName);
+        return $webPath;
+    }
+
+    /**
+     * Met une image (PNG) au format des icônes du plugin (core/img/*.png : 309 x 348 px), avec le fond de airmedia.png :
+     * carré rouge de 309 px aux coins arrondis, image centrée en blanc avec une ombre portée en diagonale, marge transparente en bas.
+     * Sans l'extension GD, l'image est renvoyée telle quelle.
+     */
+    private static function boxImageCard($_png)
+    {
+        if (!function_exists('imagecreatefromstring') || !function_exists('imagecreatetruecolor')) {
+            return $_png;
+        }
+        $source = @imagecreatefromstring($_png);
+        if ($source === false) {
+            return $_png;
+        }
+        $width = 309;
+        $height = 348;
+        $radius = 28;
+        $padding = 45;
+        $card = imagecreatetruecolor($width, $height);
+        imagealphablending($card, false);
+        imagesavealpha($card, true);
+        imagefill($card, 0, 0, imagecolorallocatealpha($card, 0, 0, 0, 127));
+        // Carré arrondi rouge (couleurs de airmedia.png)
+        $background = imagecolorallocate($card, 155, 53, 53);
+        $shadow = imagecolorallocate($card, 107, 37, 37);
+        $last = $width - 1;
+        imagefilledrectangle($card, $radius, 0, $last - $radius, $last, $background);
+        imagefilledrectangle($card, 0, $radius, $last, $last - $radius, $background);
+        foreach (array(array($radius, $radius), array($last - $radius, $radius), array($radius, $last - $radius), array($last - $radius, $last - $radius)) as $center) {
+            imagefilledellipse($card, $center[0], $center[1], $radius * 2, $radius * 2, $background);
+        }
+        // Image centrée dans le carré, proportions conservées (calque transparent de la taille du carré)
+        $layer = imagecreatetruecolor($width, $width);
+        imagealphablending($layer, false);
+        imagesavealpha($layer, true);
+        imagefill($layer, 0, 0, imagecolorallocatealpha($layer, 0, 0, 0, 127));
+        $srcW = imagesx($source);
+        $srcH = imagesy($source);
+        $box = $width - 2 * $padding;
+        $scale = min($box / $srcW, $box / $srcH);
+        $dstW = (int) round($srcW * $scale);
+        $dstH = (int) round($srcH * $scale);
+        imagecopyresampled($layer, $source, (int) (($width - $dstW) / 2), (int) (($width - $dstH) / 2), 0, 0, $dstW, $dstH, $srcW, $srcH);
+        // Image passée en blanc (comme airmedia.png), transparence conservée
+        for ($y = 0; $y < $width; $y++) {
+            for ($x = 0; $x < $width; $x++) {
+                $alpha = (imagecolorat($layer, $x, $y) >> 24) & 0x7F;
+                if ($alpha < 127) {
+                    imagesetpixel($layer, $x, $y, imagecolorallocatealpha($layer, 255, 255, 255, $alpha));
+                }
+            }
+        }
+        // Ombre portée vers le bas à droite : un pixel est dans l'ombre si l'image ou l'ombre couvre son voisin en haut à gauche
+        $inShadow = array_fill(0, $width, false);
+        for ($y = 1; $y < $width; $y++) {
+            $row = array_fill(0, $width, false);
+            for ($x = 1; $x < $width; $x++) {
+                $opaque = ((imagecolorat($layer, $x - 1, $y - 1) >> 24) & 0x7F) < 64;
+                $row[$x] = $opaque || $inShadow[$x - 1];
+                if ($row[$x] && ((imagecolorat($card, $x, $y) >> 24) & 0x7F) < 64) {
+                    imagesetpixel($card, $x, $y, $shadow);
+                }
+            }
+            $inShadow = $row;
+        }
+        imagealphablending($card, true);
+        imagecopy($card, $layer, 0, 0, 0, 0, $width, $width);
+        ob_start();
+        imagepng($card);
+        $result = ob_get_clean();
+        imagedestroy($source);
+        imagedestroy($layer);
+        imagedestroy($card);
+        return is_string($result) && $result !== '' ? $result : $_png;
+    }
+
     // Libellé d'une langue de la box (code Freebox : fra, eng, ita) ; code brut si la langue est inconnue
     public static function langLabel($code)
     {

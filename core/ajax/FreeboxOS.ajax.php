@@ -168,6 +168,66 @@ try {
 					}
 				}
 			}
+			// IP fixe (bail DHCP statique) : état, adresse et commentaire lus en direct, sinon configuration de la commande
+			$staticLease = array(
+				'enabled' => ($cmd->getConfiguration('Baux_statique', false) === true),
+				'ip' => (string) $cmd->getConfiguration('Baux_statique_ip', ''),
+				'comment' => (string) $cmd->getConfiguration('Baux_statique_comment', '')
+			);
+			$leaseMacHex = strtoupper(preg_replace('/[^0-9a-f]/i', '', (string) ($host['l2ident']['id'] ?? $cmd->getConfiguration('mac_address', ''))));
+			if (strlen($leaseMacHex) == 12) {
+				$leases = (new Free_API())->universal_get('universalAPI', null, null, 'dhcp/static_lease/', true, false, null);
+				if (is_array($leases) || $leases === null) {
+					$staticLease = array('enabled' => false, 'ip' => '', 'comment' => '');
+					foreach ((is_array($leases) ? $leases : array()) as $lease) {
+						if (strtoupper(preg_replace('/[^0-9a-f]/i', '', (string) ($lease['mac'] ?? ''))) === $leaseMacHex) {
+							$staticLease = array('enabled' => true, 'ip' => (string) ($lease['ip'] ?? ''), 'comment' => (string) ($lease['comment'] ?? ''));
+							break;
+						}
+					}
+					// Équipement aligné sur l'état lu sur la box
+					if (
+						$cmd->getConfiguration('Baux_statique', false) !== $staticLease['enabled']
+						|| (string) $cmd->getConfiguration('Baux_statique_ip', '') !== $staticLease['ip'] || (string) $cmd->getConfiguration('Baux_statique_comment', '') !== $staticLease['comment']
+					) {
+						$cmd->setConfiguration('Baux_statique', $staticLease['enabled']);
+						$cmd->setConfiguration('Baux_statique_ip', $staticLease['ip']);
+						$cmd->setConfiguration('Baux_statique_comment', $staticLease['comment']);
+						$cmd->save(true);
+					}
+				}
+			}
+			// Filtrage MAC (listes blanche / noire) : état et commentaire lus en direct, sinon configuration de la commande
+			$macFilter = array(
+				'whitelist' => array('enabled' => ($cmd->getConfiguration('Liste_blanche', false) === true), 'comment' => (string) $cmd->getConfiguration('Liste_blanche_comment', '')),
+				'blacklist' => array('enabled' => ($cmd->getConfiguration('Liste_noire', false) === true), 'comment' => (string) $cmd->getConfiguration('Liste_noire_comment', ''))
+			);
+			$macHex = strtoupper(preg_replace('/[^0-9a-f]/i', '', (string) ($host['l2ident']['id'] ?? $cmd->getConfiguration('mac_address', ''))));
+			if (strlen($macHex) == 12) {
+				$entries = (new Free_API())->universal_get('universalAPI', null, null, 'wifi/mac_filter/', true, false, null);
+				if (is_array($entries) || $entries === null) {
+					$macFilter['whitelist']['enabled'] = false;
+					$macFilter['blacklist']['enabled'] = false;
+					foreach ((is_array($entries) ? $entries : array()) as $entry) {
+						$entryType = $entry['type'] ?? '';
+						if (isset($macFilter[$entryType]) && strtoupper(preg_replace('/[^0-9a-f]/i', '', (string) ($entry['mac'] ?? ''))) === $macHex) {
+							$macFilter[$entryType] = array('enabled' => true, 'comment' => (string) ($entry['comment'] ?? ''));
+						}
+					}
+					// Équipement aligné sur l'état lu sur la box (sans attendre le rafraîchissement du Wifi)
+					$save = false;
+					foreach (array('whitelist' => 'Liste_blanche', 'blacklist' => 'Liste_noire') as $listType => $configKey) {
+						if ($cmd->getConfiguration($configKey, false) !== $macFilter[$listType]['enabled'] || (string) $cmd->getConfiguration($configKey . '_comment', '') !== $macFilter[$listType]['comment']) {
+							$cmd->setConfiguration($configKey, $macFilter[$listType]['enabled']);
+							$cmd->setConfiguration($configKey . '_comment', $macFilter[$listType]['comment']);
+							$save = true;
+						}
+					}
+					if ($save) {
+						$cmd->save(true);
+					}
+				}
+			}
 			$state = '';
 			if (isset($host['active'])) {
 				$state = $host['active'] ? __('Connecté', __FILE__) : __('Déconnecté', __FILE__);
@@ -194,9 +254,13 @@ try {
 				'connection' => $connection,
 				// Profil de contrôle parental : réponse de la box, sinon configuration « control_parental » de la commande
 				'host_types' => $hostTypes,
-				'static_lease' => ($cmd->getConfiguration('Baux_statique', false) === true),
-				'whitelist' => ($cmd->getConfiguration('Liste_blanche', false) === true),
-				'blacklist' => ($cmd->getConfiguration('Liste_noire', false) === true),
+				'static_lease' => $staticLease['enabled'],
+				'static_lease_ip' => $staticLease['ip'],
+				'static_lease_comment' => $staticLease['comment'],
+				'whitelist' => $macFilter['whitelist']['enabled'],
+				'whitelist_comment' => $macFilter['whitelist']['comment'],
+				'blacklist' => $macFilter['blacklist']['enabled'],
+				'blacklist_comment' => $macFilter['blacklist']['comment'],
 				'parental' => !empty($host['network_control']['name']) ? $host['network_control']['name'] : $cmd->getConfiguration('control_parental', ''),
 				'first_activity' => $formatDate($host['first_activity'] ?? null),
 				'last_activity' => $formatDate($host['last_activity'] ?? null),
@@ -222,6 +286,56 @@ try {
 			$cmd->save(true);
 			ajax::success(true);
 			break;
+		case 'UpdateStaticLease':
+			// Ajout / modification / suppression de l'IP fixe (bail DHCP statique) depuis la fenêtre outil réseau
+			$cmd = $getCmd(init('id'));
+			$enabled = (init('enabled') == 1);
+			$ip = trim((string) init('ip'));
+			$comment = trim((string) init('comment'));
+			if ($enabled && !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+				throw new Exception(__('Adresse IPv4 invalide', __FILE__));
+			}
+			// Adresse MAC de la commande (configuration, sinon logicalId ether-xx:xx:...), au format XX:XX:XX:XX:XX:XX (identifiant du bail)
+			$mac = (string) $cmd->getConfiguration('mac_address', '');
+			if ($mac === '' && stripos($cmd->getLogicalId(), 'ether-') === 0) {
+				$mac = substr($cmd->getLogicalId(), 6);
+			}
+			$macHex = strtoupper(preg_replace('/[^0-9a-f]/i', '', $mac));
+			if (strlen($macHex) != 12) {
+				throw new Exception(__('Adresse MAC de l\'appareil inconnue', __FILE__));
+			}
+			$mac = implode(':', str_split($macHex, 2));
+			$Free_API = new Free_API();
+			// Bail existant pour cette adresse MAC
+			$lease = null;
+			$leases = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/', true, true, null);
+			foreach ((is_array($leases) ? $leases : array()) as $item) {
+				if (strtoupper(preg_replace('/[^0-9a-f]/i', '', (string) ($item['mac'] ?? ''))) === $macHex) {
+					$lease = $item;
+					break;
+				}
+			}
+			$return = true;
+			if ($enabled && $lease === null) {
+				$return = $Free_API->universal_put(null, 'universal_put', null, null, 'dhcp/static_lease/', 'POST', array('mac' => $mac, 'ip' => $ip, 'comment' => $comment));
+			} elseif ($enabled && ((string) ($lease['ip'] ?? '') !== $ip || (string) ($lease['comment'] ?? '') !== $comment)) {
+				$return = $Free_API->universal_put(null, 'universal_put', $lease['id'] ?? $mac, null, 'dhcp/static_lease/', 'PUT', array('ip' => $ip, 'comment' => $comment));
+			} elseif (!$enabled && $lease !== null) {
+				$return = $Free_API->universal_put(null, 'universal_put', $lease['id'] ?? $mac, null, 'dhcp/static_lease/', 'DELETE', null);
+			}
+			if ($return !== true) {
+				throw new Exception(__('La Freebox a refusé la modification (voir le log du plugin)', __FILE__));
+			}
+			log::add('Freebox_OS', 'debug', '| ───▶︎ ' . __('Bail statique', __FILE__) . ' : ' . $cmd->getName() . ' : ' . ($enabled ? 'true (' . $ip . ($comment !== '' ? ' - ' . $comment : '') . ')' : 'false'));
+			$cmd->setConfiguration('Baux_statique', $enabled);
+			$cmd->setConfiguration('Baux_statique_ip', $enabled ? $ip : '');
+			$cmd->setConfiguration('Baux_statique_comment', $enabled ? $comment : '');
+			if ($enabled) {
+				$cmd->setConfiguration('IPV4', $ip);
+			}
+			$cmd->save(true);
+			ajax::success(true);
+			break;
 		case 'UpdateMacFilter':
 			// Ajout / retrait de l'appareil dans la liste blanche ou noire (filtrage MAC Wifi) depuis la fenêtre outil réseau
 			$cmd = $getCmd(init('id'));
@@ -230,6 +344,7 @@ try {
 				throw new Exception(__('Liste invalide', __FILE__));
 			}
 			$enabled = (init('enabled') == 1);
+			$comment = trim((string) init('comment'));
 			// Adresse MAC de la commande (configuration, sinon logicalId ether-xx:xx:...), au format XX:XX:XX:XX:XX:XX
 			$mac = (string) $cmd->getConfiguration('mac_address', '');
 			if ($mac === '' && stripos($cmd->getLogicalId(), 'ether-') === 0) {
@@ -243,24 +358,31 @@ try {
 			$Free_API = new Free_API();
 			// Entrée existante pour cette adresse MAC et cette liste
 			$entryId = null;
+			$entryComment = '';
 			$entries = $Free_API->universal_get('universalAPI', null, null, 'wifi/mac_filter/', true, true, null);
 			foreach ((is_array($entries) ? $entries : array()) as $entry) {
 				if (strtoupper(preg_replace('/[^0-9a-f]/i', '', (string) ($entry['mac'] ?? ''))) === $macHex && ($entry['type'] ?? '') === $type) {
 					$entryId = $entry['id'];
+					$entryComment = (string) ($entry['comment'] ?? '');
 					break;
 				}
 			}
 			$return = true;
 			if ($enabled && $entryId === null) {
-				$return = $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/mac_filter/', 'POST', array('mac' => $mac, 'type' => $type, 'comment' => ''));
+				$return = $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/mac_filter/', 'POST', array('mac' => $mac, 'type' => $type, 'comment' => $comment));
+			} elseif ($enabled && $entryComment !== $comment) {
+				// Entrée déjà présente : mise à jour du commentaire seul
+				$return = $Free_API->universal_put(null, 'universal_put', $entryId, null, 'wifi/mac_filter/', 'PUT', array('comment' => $comment));
 			} elseif (!$enabled && $entryId !== null) {
 				$return = $Free_API->universal_put(null, 'universal_put', $entryId, null, 'wifi/mac_filter/', 'DELETE', null);
 			}
 			if ($return !== true) {
 				throw new Exception(__('La Freebox a refusé la modification (voir le log du plugin)', __FILE__));
 			}
-			log::add('Freebox_OS', 'debug', '| ───▶︎ ' . __('Liste Noire / Blanche', __FILE__) . ' : ' . $cmd->getName() . ' : ' . $type . ' = ' . ($enabled ? 'true' : 'false'));
-			$cmd->setConfiguration($type == 'whitelist' ? 'Liste_blanche' : 'Liste_noire', $enabled);
+			log::add('Freebox_OS', 'debug', '| ───▶︎ ' . __('Liste Noire / Blanche', __FILE__) . ' : ' . $cmd->getName() . ' : ' . $type . ' = ' . ($enabled ? 'true' : 'false') . ($enabled ? ' - ' . __('Commentaire', __FILE__) . ' : ' . $comment : ''));
+			$configKey = ($type == 'whitelist') ? 'Liste_blanche' : 'Liste_noire';
+			$cmd->setConfiguration($configKey, $enabled);
+			$cmd->setConfiguration($configKey . '_comment', $enabled ? $comment : '');
 			$cmd->save(true);
 			ajax::success(true);
 			break;

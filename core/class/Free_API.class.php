@@ -1022,7 +1022,7 @@ class Free_API
     {
         $whitelist = '';
         $blacklist = '';
-        $entries = array(); // Liste brute : array('mac' => ..., 'type' => whitelist|blacklist)
+        $entries = array(); // Liste brute : array('mac' => ..., 'type' => whitelist|blacklist, 'comment' => ...)
         // Requête commune ; null = succès sans « result » (aucun filtre MAC défini)
         $result = $this->universal_get('universalAPI', null, null, 'wifi/mac_filter/', true, true, true);
         if ($result === null) {
@@ -1043,7 +1043,7 @@ class Free_API
                 }
                 $type = $mac['type'] ?? '';
                 if (!empty($mac['mac']) && ($type == 'whitelist' || $type == 'blacklist')) {
-                    $entries[] = array('mac' => $mac['mac'], 'type' => $type);
+                    $entries[] = array('mac' => $mac['mac'], 'type' => $type, 'comment' => (string) ($mac['comment'] ?? ''));
                 }
                 if ($type == 'whitelist') {
                     $whitelist .= ($whitelist === '' ? '' : '<br>') . $name . $comment;

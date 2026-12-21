@@ -171,7 +171,7 @@ class Free_Refresh
                 foreach ($search['result'] as $searchs) {
                     $leaseMac = Free_Refresh::macKey($searchs['mac'] ?? '');
                     if ($leaseMac !== '') {
-                        $staticLeases[$leaseMac] = true;
+                        $staticLeases[$leaseMac] = array('ip' => (string) ($searchs['ip'] ?? ''), 'comment' => (string) ($searchs['comment'] ?? ''));
                     }
                     if ($DHCP_list == null) {
                         $DHCP_list = $searchs['hostname'] . '(' . $searchs['ip'] . ')';
@@ -194,16 +194,24 @@ class Free_Refresh
             } else {
                 log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ Liste des appareils avec adresse IP fixe vide:/fg:');
             }
-            // Configuration « Baux_statique » des commandes réseau (lue par la fenêtre outil réseau) : true si l'appareil a une IP fixe, false sinon
+            // Configuration des commandes réseau (lue par la fenêtre outil réseau) : « Baux_statique » true si l'appareil a une IP fixe,
+            // « Baux_statique_ip » / « Baux_statique_comment » : adresse et commentaire du bail
             // null = réponse sans liste (aucun bail statique) ; false = erreur, rien n'est modifié
             if ($search === null || (is_array($search) && !empty($search['success']))) {
                 foreach (Free_Refresh::networkCmdsByMac() as $networkMac => $cmdList) {
                     $isStatic = isset($staticLeases[$networkMac]);
+                    $leaseIp = $isStatic ? $staticLeases[$networkMac]['ip'] : '';
+                    $leaseComment = $isStatic ? $staticLeases[$networkMac]['comment'] : '';
                     foreach ($cmdList as $networkCmd) {
-                        if ($networkCmd->getConfiguration('Baux_statique', false) !== $isStatic) {
+                        if (
+                            $networkCmd->getConfiguration('Baux_statique', false) !== $isStatic
+                            || (string) $networkCmd->getConfiguration('Baux_statique_ip', '') !== $leaseIp || (string) $networkCmd->getConfiguration('Baux_statique_comment', '') !== $leaseComment
+                        ) {
                             $networkCmd->setConfiguration('Baux_statique', $isStatic);
+                            $networkCmd->setConfiguration('Baux_statique_ip', $leaseIp);
+                            $networkCmd->setConfiguration('Baux_statique_comment', $leaseComment);
                             $networkCmd->save(true);
-                            log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Bail statique', __FILE__)) . ' : ' . $networkCmd->getName() . ' : ' . ($isStatic ? 'true' : 'false'));
+                            log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Bail statique', __FILE__)) . ' : ' . $networkCmd->getName() . ' : ' . ($isStatic ? 'true (' . $leaseIp . ($leaseComment !== '' ? ' - ' . $leaseComment : '') . ')' : 'false'));
                         }
                     }
                 }
@@ -252,6 +260,15 @@ class Free_Refresh
     {
         $result = $Free_API->universal_get('universalAPI', null, null, 'network_control/' . $EqLogics->getConfiguration('action'), true, true, true);
         if (isset($result['result']['profile_id'])) {
+            // Image du profil (profile_icon fourni par network_control) : mise à jour si elle a changé sur la box (fichier déjà téléchargé réutilisé sans nouvel appel)
+            if (!empty($result['result']['profile_icon'])) {
+                $profileIcon = Free_CreateEq::downloadBoxImage($result['result']['profile_icon'], 'parental_', true);
+                if ($profileIcon !== '' && $EqLogics->getConfiguration('profile_icon', '') !== $profileIcon) {
+                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour de l\'image du profil', __FILE__)) . ' ::/fg: ' . $profileIcon);
+                    $EqLogics->setConfiguration('profile_icon', $profileIcon);
+                    $EqLogics->save(true);
+                }
+            }
             $list = 'current_mode';
             // Traduction a faire
             //$para_Value = array('current_mode__denied' => __('l\'accès est refusé', __FILE__), 'current_mode__allowed' =>  __('l\'accès est autorisé', __FILE__), 'current_mode__webonly' =>  __('l\'accès est autorisé - Période vacances scolaires', __FILE__));
@@ -265,26 +282,20 @@ class Free_Refresh
             $list = 'cdayranges,macs';
             // --> Vacances
             $cdayranges = null;
-            $holiday = (__('Vacances scolaires - Zone', __FILE__));
             if (isset($resultPA['cdayranges'])) {
                 if ($resultPA['cdayranges'] != null) {
+                    // Une ligne par période : zone connue -> « Vacances scolaires - Zone X », sinon valeur brute de la box
+                    $zones = array(':fr_school_holidays_a' => 'A', ':fr_school_holidays_b' => 'B', ':fr_school_holidays_c' => 'C', ':fr_school_holidays_corse' => 'Corse');
+                    $holidays = array();
                     foreach ($resultPA['cdayranges'] as $cdayrange) {
-                        if ($cdayrange === ':fr_school_holidays_a') {
-                            $holiday  = $holiday . ' A';
-                        } elseif ($cdayrange === ':fr_school_holidays_b') {
-                            $holiday  = $holiday . ' B';
-                        } elseif ($cdayrange === ':fr_school_holidays_c') {
-                            $holiday  = $holiday . ' C';
-                        } elseif ($cdayrange === ':fr_school_holidays_corse') {
-                            $holiday  = $holiday . ' Corse';
+                        if ($cdayrange == null) {
+                            continue;
                         }
-                        if ($cdayrange != null) {
-                            $cdayranges = $holiday;
-                        } else {
-                            $cdayranges .= '<br>' . $holiday;
-                        }
+                        $holidays[] = isset($zones[$cdayrange]) ? (__('Vacances scolaires - Zone', __FILE__)) . ' ' . $zones[$cdayrange] : $cdayrange;
                     }
-                } else {
+                    $cdayranges = implode('<br>', $holidays);
+                }
+                if ($cdayranges == null) {
                     $cdayranges =  (__('Aucune période de Vacances associées au profil', __FILE__));
                 }
             }
@@ -298,7 +309,7 @@ class Free_Refresh
                 foreach ($networkCmds as $networkMac => $cmdList) {
                     $networkNames[$networkMac] = $cmdList[0]->getName();
                 }
-                log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Appareils connus dans les équipements réseau', __FILE__)) . ' : ' . count($networkNames));
+                log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareils connus dans les équipements réseau', __FILE__)) . ' ::/fg: ' . count($networkNames));
                 $profileMacs = array();
                 if ($resultPA['macs'] != null) {
                     foreach ($resultPA['macs'] as $MAC) {
@@ -308,7 +319,7 @@ class Free_Refresh
                         $MAC = trim((string) $MAC);
                         $MAC_key = Free_Refresh::macKey($MAC);
                         if ($MAC_key !== '' && isset($networkNames[$MAC_key])) {
-                            log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Appareil trouvé dans l\'équipement réseau', __FILE__)) . ' : ' . $networkNames[$MAC_key] . ' (' . $MAC . ')');
+                            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil trouvé dans l\'équipement réseau', __FILE__)) . ' ::/fg: ' . $networkNames[$MAC_key] . ' (' . $MAC . ')');
                             $MAC = $networkNames[$MAC_key] . ' (' . $MAC . ')';
                             $profileMacs[$MAC_key] = true;
                         }
@@ -1449,25 +1460,33 @@ class Free_Refresh
         $list = 'blacklist,whitelist';
         $para_resultWI = array('nb' => 0, 1 => null, 2 => null, 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultWI, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
-        // Configuration « Liste_blanche » / « Liste_noire » des commandes réseau (lue par la fenêtre outil réseau) : true si l'adresse MAC est dans la liste
+        // Configuration des commandes réseau (lue par la fenêtre outil réseau) :
+        // « Liste_blanche » / « Liste_noire » : true si l'adresse MAC est dans la liste ; « Liste_blanche_comment » / « Liste_noire_comment » : commentaire de l'entrée
         // false = erreur, rien n'est modifié
         if (is_array($result) && isset($result['entries'])) {
             $macFilter = array();
             foreach ($result['entries'] as $entry) {
                 $entryMac = Free_Refresh::macKey($entry['mac']);
                 if ($entryMac !== '') {
-                    $macFilter[$entryMac][$entry['type']] = true;
+                    $macFilter[$entryMac][$entry['type']] = (string) ($entry['comment'] ?? '');
                 }
             }
             foreach (Free_Refresh::networkCmdsByMac() as $networkMac => $cmdList) {
                 $isWhite = isset($macFilter[$networkMac]['whitelist']);
                 $isBlack = isset($macFilter[$networkMac]['blacklist']);
+                $whiteComment = $isWhite ? $macFilter[$networkMac]['whitelist'] : '';
+                $blackComment = $isBlack ? $macFilter[$networkMac]['blacklist'] : '';
                 foreach ($cmdList as $networkCmd) {
-                    if ($networkCmd->getConfiguration('Liste_blanche', false) !== $isWhite || $networkCmd->getConfiguration('Liste_noire', false) !== $isBlack) {
+                    if (
+                        $networkCmd->getConfiguration('Liste_blanche', false) !== $isWhite || $networkCmd->getConfiguration('Liste_noire', false) !== $isBlack
+                        || (string) $networkCmd->getConfiguration('Liste_blanche_comment', '') !== $whiteComment || (string) $networkCmd->getConfiguration('Liste_noire_comment', '') !== $blackComment
+                    ) {
                         $networkCmd->setConfiguration('Liste_blanche', $isWhite);
                         $networkCmd->setConfiguration('Liste_noire', $isBlack);
+                        $networkCmd->setConfiguration('Liste_blanche_comment', $whiteComment);
+                        $networkCmd->setConfiguration('Liste_noire_comment', $blackComment);
                         $networkCmd->save(true);
-                        log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Liste Noire / Blanche', __FILE__)) . ' : ' . $networkCmd->getName() . ' : whitelist = ' . ($isWhite ? 'true' : 'false') . ' - blacklist = ' . ($isBlack ? 'true' : 'false'));
+                        log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Liste Noire / Blanche', __FILE__)) . ' : ' . $networkCmd->getName() . ' : whitelist = ' . ($isWhite ? 'true' : 'false') . ($whiteComment !== '' ? ' (' . $whiteComment . ')' : '') . ' - blacklist = ' . ($isBlack ? 'true' : 'false') . ($blackComment !== '' ? ' (' . $blackComment . ')' : ''));
                     }
                 }
             }

@@ -22,9 +22,6 @@ $readOnly = !isConnect('admin');
         <div class="clearfix"></div>
         <ul class="nav nav-tabs expertModeVisible" role="tablist">
             <li class="active"><a href="#PortForwarding" role="tab" data-toggle="tab"><i class="fas fa-ethernet icon_blue"></i> {{Gestion des ports}}</a></li>
-            <?php if (!$readOnly) { ?>
-                <li><a href="#WakeOnLAN" role="tab" data-toggle="tab"><i class="fas fa-network-wired icon_blue"></i> {{Wake on LAN}}</a></li>
-            <?php } ?>
         </ul>
         <div class="tab-content" id="outilReseau_tabs">
             <div class="tab-pane active" id="PortForwarding">
@@ -50,7 +47,7 @@ $readOnly = !isConnect('admin');
                         </thead>
                         <tbody>
                         </tbody>
-                        <tfoot<?php echo $readOnly ? ' style="display:none;"' : ''; ?>>
+                        <tfoot>
                             <tr class="newRedir">
                                 <td></td>
                                 <td></td>
@@ -72,36 +69,48 @@ $readOnly = !isConnect('admin');
                     </table>
                 </div>
             </div>
-            <div class="tab-pane" id="WakeOnLAN">
-                <br />
-                <div class="EnregistrementDisplaywakeonlan">
-                    <br />
-                </div>
-                <div class="col-lg-7">
-                    <form class="form-horizontal">
-                        <fieldset>
-                            <div class="form-group ">
-                                <label class="col-sm-3 control-label">{{Mot de Passe}}</label>
-                                <div class="col-xs-11 col-sm-7">
-                                    <input type="text" class="eqLogicAttr form-control redirPort" data-l1key="password" placeholder="{{Password}}" />
-                                </div>
-                            </div>
-                            <div class="form-group ">
-                                <label class="col-sm-3 control-label">{{Envoyer la commande}}</label>
-                                <div class="col-xs-11 col-sm-7">
-                                    <a class="btn btn-sm btn-success lanEqLogic" data-action="wakeonlan"><i class="fas fa-check-circle"></i> {{Réveiller}}
-                                    </a>
-                                </div>
-                            </div>
-                        </fieldset>
-                    </form>
-                </div>
-            </div>
         </div>
     </fieldset>
 </form>
 
 <style>
+    /* Lecture seule : boutons grisés et non cliquables */
+    #table_hostInfo a.btn.disabled,
+    #table_redir a.btn.disabled {
+        pointer-events: none;
+    }
+
+    /* Champs modifiables du tableau (type, listes blanche / noire, Wake on LAN) : une seule ligne,
+       le champ prend la place restante et les boutons sont tous alignés à droite de leur case */
+    #table_hostInfo .hostInfo_ctrl {
+        display: flex;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 5px;
+    }
+
+    #table_hostInfo .hostInfo_ctrl .hostInfo_field {
+        flex: 1 1 auto;
+        min-width: 80px;
+        width: auto;
+    }
+
+    #table_hostInfo .hostInfo_ctrl .hostInfo_macFilter {
+        flex: none;
+        width: 75px;
+    }
+
+    #table_hostInfo .hostInfo_ctrl .hostInfo_ip {
+        flex: none;
+        width: 140px;
+    }
+
+    #table_hostInfo .hostInfo_ctrl .hostInfo_button {
+        flex: none;
+        min-width: 105px;
+        margin: 0;
+    }
+
     #outilReseau_tabs .tab-pane::after {
         content: '';
         display: table;
@@ -190,8 +199,17 @@ $readOnly = !isConnect('admin');
 <script>
     // Utilisateur non administrateur : affichage seul (aucune modification possible, refusée aussi côté serveur)
     var outilReseauReadOnly = <?php echo $readOnly ? 'true' : 'false'; ?>;
+    // Même présentation pour tous : sans les droits, champs et boutons grisés
+    function lockReadOnly(_el) {
+        if (outilReseauReadOnly) {
+            _el.find('input, select').addBack('input, select').prop('disabled', true);
+            _el.find('.btn').addBack('.btn').addClass('disabled').attr('title', '{{Réservé aux administrateurs}}');
+        }
+        return _el;
+    }
     if (outilReseauReadOnly) {
         $('#hostInfo').before($('<div class="alert alert-info col-xs-12">').append($('<i class="fas fa-lock">'), ' {{Lecture seule : les modifications sont réservées aux administrateurs}}'));
+        lockReadOnly($('#table_redir tfoot'));
     }
 
     // Titre de la fenêtre (traduit ici : les templates de widget ne passent pas par les traductions du plugin)
@@ -240,10 +258,10 @@ $readOnly = !isConnect('admin');
 
     // Type de périphérique modifiable : liste des types de la box + bouton d'enregistrement (texte seul si la liste est absente)
     function hostTypeSelect(_info, _text) {
-        if (outilReseauReadOnly || !Array.isArray(_info.host_types) || _info.host_types.length == 0) {
+        if (!Array.isArray(_info.host_types) || _info.host_types.length == 0) {
             return _text;
         }
-        var select = $('<select class="form-control input-sm" id="hostInfo_type" style="display:inline-block;width:200px;">');
+        var select = $('<select class="form-control input-sm hostInfo_field" id="hostInfo_type">');
         var found = false;
         _info.host_types.forEach(function(item) {
             select.append($('<option>').val(item.type).text(item.name));
@@ -253,9 +271,9 @@ $readOnly = !isConnect('admin');
             select.prepend($('<option>').val(_info.host_type).text(_info.host_type));
         }
         select.val(_info.host_type || '');
-        var button = $('<a class="btn btn-sm btn-success" style="margin-left:5px;" data-action="UpdateHostType">')
+        var button = $('<a class="btn btn-sm btn-success hostInfo_button" data-action="UpdateHostType">')
             .append($('<i class="fas fa-check-circle">'), ' {{Modifier}}');
-        return $('<span>').append(select, button);
+        return $('<span class="hostInfo_ctrl">').append(select, button);
     }
 
     $('#table_hostInfo').on('click', '[data-action=UpdateHostType]', function() {
@@ -289,18 +307,24 @@ $readOnly = !isConnect('admin');
         });
     });
 
-    // Liste blanche / noire modifiable : Oui / Non + bouton d'enregistrement
-    function macFilterSelect(_list, _enabled) {
-        if (outilReseauReadOnly) {
-            return _enabled ? '{{Oui}}' : '{{Non}}';
-        }
-        var select = $('<select class="form-control input-sm hostInfo_macFilter" style="display:inline-block;width:200px;">').attr('data-list', _list)
+    // Liste blanche / noire modifiable : Oui / Non + commentaire + bouton d'enregistrement
+    function macFilterSelect(_list, _enabled, _comment) {
+        var select = $('<select class="form-control input-sm hostInfo_macFilter">').attr('data-list', _list)
             .append($('<option value="1">').text('{{Oui}}'))
             .append($('<option value="0">').text('{{Non}}'))
             .val(_enabled ? '1' : '0');
-        var button = $('<a class="btn btn-sm btn-success" style="margin-left:5px;" data-action="UpdateMacFilter">').attr('data-list', _list)
+        var comment = $('<input type="text" class="form-control input-sm hostInfo_field hostInfo_macFilterComment">')
+            .attr('data-list', _list)
+            .attr('placeholder', '{{Commentaire}}')
+            .val(_comment || '')
+            .prop('disabled', !_enabled);
+        // Commentaire utile seulement si l'appareil est dans la liste
+        select.on('change', function() {
+            comment.prop('disabled', $(this).val() != '1');
+        });
+        var button = $('<a class="btn btn-sm btn-success hostInfo_button" data-action="UpdateMacFilter">').attr('data-list', _list)
             .append($('<i class="fas fa-check-circle">'), ' {{Modifier}}');
-        return $('<span>').append(select, button);
+        return $('<span class="hostInfo_ctrl">').append(select, comment, button);
     }
 
     $('#table_hostInfo').on('click', '[data-action=UpdateMacFilter]', function() {
@@ -312,7 +336,8 @@ $readOnly = !isConnect('admin');
                 action: 'UpdateMacFilter',
                 id: SelectEquipement,
                 list: list,
-                enabled: $('.hostInfo_macFilter[data-list=' + list + ']').val()
+                enabled: $('.hostInfo_macFilter[data-list=' + list + ']').val(),
+                comment: $('.hostInfo_macFilterComment[data-list=' + list + ']').val()
             },
             dataType: 'json',
             global: false,
@@ -336,6 +361,65 @@ $readOnly = !isConnect('admin');
         });
     });
 
+    // IP fixe (bail DHCP statique) : Oui / Non + adresse IPv4 + commentaire + bouton d'enregistrement
+    function staticLeaseControl(_info) {
+        // Adresse proposée : celle du bail, sinon l'IPv4 actuelle de l'appareil
+        var currentIp = _info.static_lease_ip || ((Array.isArray(_info.ipv4) && _info.ipv4.length > 0) ? _info.ipv4[0] : '');
+        var select = $('<select class="form-control input-sm hostInfo_macFilter" id="hostInfo_leaseEnabled">')
+            .append($('<option value="1">').text('{{Oui}}'))
+            .append($('<option value="0">').text('{{Non}}'))
+            .val(_info.static_lease ? '1' : '0');
+        var ip = $('<input type="text" class="form-control input-sm hostInfo_ip" id="hostInfo_leaseIp">')
+            .attr('placeholder', '{{Adresse IPv4}}')
+            .val(currentIp);
+        var comment = $('<input type="text" class="form-control input-sm hostInfo_field" id="hostInfo_leaseComment">')
+            .attr('placeholder', '{{Commentaire}}')
+            .val(_info.static_lease_comment || '');
+        var toggle = function() {
+            var on = select.val() == '1';
+            ip.prop('disabled', !on);
+            comment.prop('disabled', !on);
+        };
+        select.on('change', toggle);
+        toggle();
+        var button = $('<a class="btn btn-sm btn-success hostInfo_button" data-action="UpdateStaticLease">')
+            .append($('<i class="fas fa-check-circle">'), ' {{Modifier}}');
+        return $('<span class="hostInfo_ctrl">').append(select, ip, comment, button);
+    }
+
+    $('#table_hostInfo').on('click', '[data-action=UpdateStaticLease]', function() {
+        $.ajax({
+            type: 'POST',
+            url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
+            data: {
+                action: 'UpdateStaticLease',
+                id: SelectEquipement,
+                enabled: $('#hostInfo_leaseEnabled').val(),
+                ip: $('#hostInfo_leaseIp').val(),
+                comment: $('#hostInfo_leaseComment').val()
+            },
+            dataType: 'json',
+            global: false,
+            error: function(request, status, error) {
+                handleAjaxError(request, status, error, $('#hostInfo_alert'));
+            },
+            success: function(data) {
+                if (data.state != 'ok') {
+                    $('#hostInfo_alert').showAlert({
+                        message: data.result,
+                        level: 'danger'
+                    });
+                    return;
+                }
+                $('#hostInfo_alert').showAlert({
+                    message: '{{IP fixe}} : {{modification enregistrée}}',
+                    level: 'success'
+                });
+                loadHostInfo();
+            }
+        });
+    });
+
     function fillHostInfo(_info) {
         var type = _info.host_type || '';
         if (_info.host_category) {
@@ -346,17 +430,23 @@ $readOnly = !isConnect('admin');
             ['{{État}}', _info.state],
             ['{{Adresse IPv4}}', _info.ipv4],
             ['{{Adresse IPv6}}', _info.ipv6],
+            // Type de périphérique et Wake on LAN sur la même ligne, sous les listes blanche / noire
+            ['{{Type}}', hostTypeSelect(_info, type)],
+            ['{{Wake on LAN}}', wakeOnLanControl()],
             ['{{Adresse MAC}}', _info.mac],
             ['{{Fabricant}}', _info.vendor],
-            ['{{Type}}', hostTypeSelect(_info, type)],
             ['{{Connexion}}', _info.connection],
             ['{{Contrôle parental}}', _info.parental],
             ['{{Première activité}}', _info.first_activity],
             ['{{Dernière activité}}', _info.last_activity],
-            ['{{Dernière joignabilité}}', _info.last_reachable]
+            ['{{Dernière joignabilité}}', _info.last_reachable],
+            null
         ];
         // Tous les champs restent affichés (même disposition pour tous les équipements) : « - » si vide
         rows.forEach(function(row) {
+            if (!row) {
+                return;
+            }
             if (Array.isArray(row[1]) ? row[1].length == 0 : (row[1] === undefined || row[1] === null || row[1] === '')) {
                 row[1] = '-';
             }
@@ -370,6 +460,10 @@ $readOnly = !isConnect('admin');
                     return;
                 }
                 var value = $('<td>');
+                // 3e élément à true : valeur sur toute la largeur du tableau
+                if (row[2] === true) {
+                    value.attr('colspan', 3);
+                }
                 if (row[1] instanceof jQuery) {
                     tr.append($('<td style="width:20%;font-weight:bold;">').text(row[0]), value.append(row[1]));
                     return;
@@ -384,10 +478,10 @@ $readOnly = !isConnect('admin');
             });
             return tr;
         };
-        // Accès réseau, sous les adresses IP : IP fixe sur une ligne, listes blanche et noire sur la suivante
+        // Accès réseau, sous les adresses IP : IP fixe sur toute la largeur, puis listes blanche et noire
         var access = [
-            [['{{IP fixe}}', _info.static_lease ? '{{Oui}}' : '{{Non}}'], null],
-            [['{{Liste blanche}}', macFilterSelect('whitelist', _info.whitelist)], ['{{Liste noire}}', macFilterSelect('blacklist', _info.blacklist)]]
+            [['{{IP fixe}}', staticLeaseControl(_info), true]],
+            [['{{Liste blanche}}', macFilterSelect('whitelist', _info.whitelist, _info.whitelist_comment)], ['{{Liste noire}}', macFilterSelect('blacklist', _info.blacklist, _info.blacklist_comment)]]
         ];
         var tbody = $('#table_hostInfo tbody').empty();
         // Deux informations par ligne
@@ -399,6 +493,7 @@ $readOnly = !isConnect('admin');
             }
             tbody.append(makeRow([rows[i], rows[i + 1]]));
         }
+        lockReadOnly(tbody);
         // Carte de l'appareil : icône (sinon icône par défaut) et nom dans le carré ; bordure colorée si connecté, icône estompée sinon
         var card = $('<div class="hostInfo_card">')
             .addClass(_info.active ? 'hostInfo_on' : 'hostInfo_off')
@@ -544,43 +639,47 @@ $readOnly = !isConnect('admin');
                 .append(' {{Mise à jour}}')));
         $('#table_redir tbody').append(tr);
         tr.setValues(_cmd, '.redirPort');
-        if (outilReseauReadOnly) {
-            tr.find('.redirPort').prop('disabled', true);
-            tr.find('[data-action=UpdatePortForwarding]').remove();
-        }
+        lockReadOnly(tr);
     }
-    $('.lanEqLogic[data-action=wakeonlan]').on('click', function() {
+    // Wake on LAN (ligne du tableau d'informations) : mot de passe facultatif + bouton Réveiller
+    function wakeOnLanControl() {
+        var input = $('<input type="text" class="form-control input-sm hostInfo_field" id="hostInfo_wolPassword">')
+            .attr('placeholder', '{{Mot de passe (facultatif)}}');
+        var button = $('<a class="btn btn-sm btn-success hostInfo_button" data-action="WakeOnLAN">')
+            .append($('<i class="fas fa-power-off">'), ' {{Réveiller}}');
+        return $('<span class="hostInfo_ctrl">').append(input, button);
+    }
+
+    $('#table_hostInfo').on('click', '[data-action=WakeOnLAN]', function() {
         $.ajax({
             type: 'POST',
-            async: false,
             url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
             data: {
                 action: 'WakeOnLAN',
                 id: SelectEquipement,
-                password: $('.redirPort[data-l1key=password]').val(),
+                password: $('#hostInfo_wolPassword').val(),
             },
             dataType: 'json',
             global: false,
-            error: function(request, status, error) {},
+            error: function(request, status, error) {
+                handleAjaxError(request, status, error, $('#hostInfo_alert'));
+            },
             success: function(data) {
                 if (data.state != 'ok') {
-                    $('.EnregistrementDisplaywakeonlan').showAlert({
+                    $('#hostInfo_alert').showAlert({
                         message: data.result,
                         level: 'danger'
                     });
-                    return;
+                } else if (data.result == true) {
+                    $('#hostInfo_alert').showAlert({
+                        message: '{{Commande envoyée avec succès}}',
+                        level: 'success'
+                    });
                 } else {
-                    if (data.result == true) {
-                        $('.EnregistrementDisplaywakeonlan').showAlert({
-                            message: '{{Commande envoyée avec succès}}',
-                            level: 'success'
-                        });
-                    } else if (data.result != true) {
-                        $('.EnregistrementDisplaywakeonlan').showAlert({
-                            message: '{{Wake on LAN}} : ' + data.result,
-                            level: 'warning'
-                        });
-                    }
+                    $('#hostInfo_alert').showAlert({
+                        message: '{{Wake on LAN}} : ' + data.result,
+                        level: 'warning'
+                    });
                 }
             }
         });
