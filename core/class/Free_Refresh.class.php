@@ -902,9 +902,13 @@ class Free_Refresh
 
         //Config Lang
         log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('langue', __FILE__)));
-        $para_Value = array('lang__fra' => (__('Français', __FILE__)), 'lang_eng' => (__('Anglais', __FILE__)), 'lang_ita' => (__('Italien', __FILE__)));
         $list = 'lang';
         $result = $Free_API->universal_get('universalAPI', null, null, 'lang', true, true, null);
+        // refresh_VALUE cherche la traduction sous la clé « champ__valeur » (ex : lang__ita)
+        $para_Value = array();
+        if (is_array($result) && isset($result['lang'])) {
+            $para_Value['lang__' . $result['lang']] = Free_CreateEq::langLabel($result['lang']);
+        }
         $para_resultSY = array('nb' => 0, 1 => null, 2 => null, 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultSY, $para_LogicalId, $para_Value, $para_Config, $log_Erreur,  $para_Value_calcul, $para_Config_eq = null);
         $para_Value = null;

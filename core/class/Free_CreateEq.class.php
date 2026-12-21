@@ -701,6 +701,16 @@ class Free_CreateEq
 
     // Liste des types de périphériques (lan/browser/types) et téléchargement des icônes
     // $_refresh = true (Free_Refresh::refresh_management) : liste seule, sans icônes ni log détaillé
+    // Libellé d'une langue de la box (code Freebox : fra, eng, ita) ; code brut si la langue est inconnue
+    public static function langLabel($code)
+    {
+        $labels = array(
+            'fra' => __('Français', __FILE__),
+            'eng' => __('Anglais', __FILE__),
+            'ita' => __('Italien', __FILE__)
+        );
+        return $labels[$code] ?? $code;
+    }
     // Nom d'appareil réseau utilisable comme nom de commande Jeedom (caractères interdits remplacés)
     public static function cleanHostName($name)
     {
@@ -1329,19 +1339,13 @@ class Free_CreateEq
             $Free_API = new Free_API();
             $result = $Free_API->universal_get('universalAPI', null, null, 'lang', true, true, null);
             $avalaibleList = null;
-            if (isset($result['avalaible'])) {
+            // « avalaible » : orthographe du champ dans l'API Freebox
+            if (isset($result['avalaible']) && is_array($result['avalaible'])) {
                 foreach ($result['avalaible'] as $lang) {
-                    if ($lang === 'fra') {
-                        $langList = __('Français', __FILE__);
-                    } else if ($lang === 'eng') {
-                        $langList = __('Anglais', __FILE__);
-                    } else if ($lang === 'ita') {
-                        $langList = __('Italien', __FILE__);
-                    }
                     if ($avalaibleList != null) {
                         $avalaibleList  .= ';';
                     }
-                    $avalaibleList  .= $lang . '|' . $langList;
+                    $avalaibleList  .= $lang . '|' . self::langLabel($lang);
                 }
             }
 
