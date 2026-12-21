@@ -1073,6 +1073,7 @@
         "Informations de l'appareil": "Device Information",
         "Informations indisponibles": "Information not available",
         "Le port de début est obligatoire": "The start port is required",
+        "Lecture seule : les modifications sont réservées aux administrateurs": "Read-only: Only administrators can make changes",
         "Liste blanche": "Whitelist",
         "Liste noire": "Blacklist",
         "Mise à jour": "Update",

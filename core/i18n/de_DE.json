@@ -1073,6 +1073,7 @@
         "Informations de l'appareil": "Geräteinformationen",
         "Informations indisponibles": "Keine Informationen verfügbar",
         "Le port de début est obligatoire": "Der Startport ist obligatorisch",
+        "Lecture seule : les modifications sont réservées aux administrateurs": "Nur-Lese-Zugriff: Änderungen sind Administratoren vorbehalten",
         "Liste blanche": "Whitelist",
         "Liste noire": "Schwarze Liste",
         "Mise à jour": "Update",
