@@ -1007,9 +1007,410 @@ class Freebox_OS extends eqLogic
 
 	public function postInsert() {}
 
+	/**
+	 * Widget universel (template "freebox") : description de l'équipement, dessinée par le template.
+	 * En-tête (icône ou image, titre, sous-titre, badge) puis parties, chacune avec des éléments :
+	 * info (une ou plusieurs valeurs, barre facultative), toggle, select, slider, buttons, list (liste dépliable).
+	 * Valeurs : {id, value} de la commande info, suivies en direct par le template.
+	 * Seules les commandes visibles sont reprises (case "Afficher" de la commande).
+	 */
+	private function widgetDescription($_key)
+	{
+		// Commande visible (ou toute commande avec $_any), sinon null
+		$cmd = function ($_type, $_logicalId, $_any = false) {
+			$cmd = $this->getCmd($_type, $_logicalId);
+			return (is_object($cmd) && ($_any || $cmd->getIsVisible() == 1)) ? $cmd : null;
+		};
+		$ref = function ($_cmd) {
+			return is_object($_cmd) ? array('id' => $_cmd->getId(), 'value' => trim((string) $_cmd->execCmd())) : null;
+		};
+		// Liste d'une commande select : "code|libellé;code|libellé"
+		$listValue = function ($_cmd) {
+			$list = array();
+			foreach (explode(';', (string) $_cmd->getConfiguration('listValue', '')) as $entry) {
+				$part = explode('|', $entry, 2);
+				if (trim($part[0]) !== '') {
+					$list[] = array('value' => $part[0], 'label' => $part[1] ?? $part[0]);
+				}
+			}
+			return $list;
+		};
+		// Ligne d'info : une valeur (options : unit, map, round, prefix, alert), hideEmpty / hideZero / bar dans $_item
+		$info = function ($_logicalId, $_label, $_icon = '', $_part = array(), $_item = array()) use ($cmd, $ref) {
+			$info = $cmd('info', $_logicalId);
+			if (!is_object($info)) return null;
+			return array_merge(array('type' => 'info', 'label' => $_label, 'icon' => $_icon, 'parts' => array(array_merge(array('ref' => $ref($info), 'unit' => $info->getUnite()), $_part))), $_item);
+		};
+		// Interrupteur : info d'état + commandes On / Off visibles
+		$toggle = function ($_state, $_on, $_off, $_label, $_icon) use ($cmd, $ref) {
+			$state = $cmd('info', $_state, true);
+			$on = $cmd('action', $_on);
+			$off = $cmd('action', $_off);
+			if (!is_object($state) || !is_object($on) || !is_object($off)) return null;
+			return array('type' => 'toggle', 'label' => $_label, 'icon' => $_icon, 'ref' => $ref($state), 'on' => $on->getId(), 'off' => $off->getId());
+		};
+		// Liste de choix : commande select visible + info d'état (code ou libellé)
+		$select = function ($_action, $_state, $_label, $_icon, $_placeholder = null) use ($cmd, $ref, $listValue) {
+			$action = $cmd('action', $_action);
+			$state = ($_state !== null) ? $cmd('info', $_state, true) : null;
+			if (!is_object($action) || ($_state !== null && !is_object($state))) return null;
+			$list = $listValue($action);
+			if (empty($list)) return null;
+			return array('type' => 'select', 'label' => $_label, 'icon' => $_icon, 'id' => $action->getId(), 'ref' => $ref($state), 'list' => $list, 'placeholder' => $_placeholder);
+		};
+		// Curseur : commande slider visible + info d'état
+		$slider = function ($_action, $_state, $_label, $_icon) use ($cmd, $ref) {
+			$action = $cmd('action', $_action);
+			$state = $cmd('info', $_state, true);
+			if (!is_object($action) || !is_object($state)) return null;
+			return array('type' => 'slider', 'label' => $_label, 'icon' => $_icon, 'id' => $action->getId(), 'ref' => $ref($state), 'min' => (float) $action->getConfiguration('minValue', 0), 'max' => (float) $action->getConfiguration('maxValue', 100), 'unit' => $state->getUnite());
+		};
+		// Bouton : commande action visible ; style start (vert), stop (rouge pâle) ou vide
+		$button = function ($_action, $_icon, $_label, $_style = '', $_confirm = null) use ($cmd) {
+			$action = $cmd('action', $_action);
+			return is_object($action) ? array('id' => $action->getId(), 'icon' => $_icon, 'label' => $_label, 'style' => $_style, 'confirm' => $_confirm) : null;
+		};
+		$buttons = function ($_items, $_vertical = false) {
+			$_items = array_values(array_filter($_items));
+			return empty($_items) ? null : array('type' => 'buttons', 'vertical' => $_vertical, 'items' => $_items);
+		};
+		// Liste dépliable : lignes (séparées par <br>), nombre (commandes ou nombre de lignes), état facultatif
+		$list = function ($_label, $_icon, $_lines, $_counts = null, $_state = null, $_empty = array()) {
+			$_lines = array_values(array_filter($_lines, function ($_line) {
+				return $_line['ref'] !== null;
+			}));
+			$_counts = ($_counts === null) ? null : array_values(array_filter($_counts));
+			if (empty($_lines) && empty($_counts) && $_state === null) return null;
+			return array('type' => 'list', 'label' => $_label, 'icon' => $_icon, 'lines' => $_lines, 'counts' => $_counts, 'state' => $_state, 'empty' => $_empty);
+		};
+		$section = function ($_title, $_items, $_tools = array()) {
+			return array('title' => $_title, 'items' => array_values(array_filter($_items)), 'tools' => array_values(array_filter($_tools)));
+		};
+		$yesNo = array('1' => __('Oui', __FILE__), '0' => __('Non', __FILE__));
+		$head = array('icon' => '', 'img' => '', 'title' => '', 'sub' => array(), 'badge' => null);
+		$sections = array();
+
+		switch ($_key) {
+			case 'system':
+				// En-tête : nom de la Freebox, modèle, version du firmware
+				$name = $ref($cmd('info', 'name'));
+				$model = $cmd('info', 'pretty_name');
+				if (!is_object($model) || trim((string) $model->execCmd()) === '') $model = $cmd('info', 'model_name');
+				$firmware = $ref($cmd('info', 'firmware_version'));
+				$head = array('icon' => 'fas fa-server', 'title' => ($name !== null && $name['value'] !== '') ? $name['value'] : __('Système', __FILE__), 'sub' => array(array('ref' => $ref($model))), 'badge' => ($firmware !== null) ? array('parts' => array(array('ref' => $firmware)), 'color' => 'info', 'title' => __('Version du firmware', __FILE__)) : null);
+				$sections[] = $section('', array(
+					$info('uptime', __('Allumée depuis', __FILE__), '', array(), array('hideEmpty' => true)),
+					$info('ip', __('IP', __FILE__), '', array(), array('hideEmpty' => true)),
+					$info('mode', __('Mode', __FILE__), '', array(), array('hideEmpty' => true)),
+					$info('disk_status', __('Disque', __FILE__), '', array(), array('hideEmpty' => true)),
+					$info('state', __('Mise à jour', __FILE__), '', array(), array('hideEmpty' => true)),
+				));
+				// Capteurs : commandes info en °C (températures) puis en tr/min (ventilateurs)
+				$sensors = array();
+				foreach (array('°C' => 'fas fa-thermometer-half', 'tr/min' => 'fas fa-fan') as $unit => $icon) {
+					foreach ($this->getCmd('info') as $sensor) {
+						if ($sensor->getUnite() == $unit && $sensor->getIsVisible() == 1) {
+							$sensors[] = $info($sensor->getLogicalId(), $sensor->getName(), $icon);
+						}
+					}
+				}
+				$sections[] = $section(__('Capteurs', __FILE__), $sensors);
+				$sections[] = $section('', array(
+					$select('avalaible', 'lang', __('Langue', __FILE__), 'fas fa-language'),
+					$toggle('4GStatut', '4GOn', '4GOff', __('4G', __FILE__), 'fas fa-broadcast-tower'),
+					$buttons(array($button('reboot', 'fas fa-sync', __('Redémarrer', __FILE__), 'stop', __('Redémarrer la Freebox ? La connexion Internet et le réseau seront coupés pendant le redémarrage.', __FILE__)))),
+				));
+				break;
+
+			case 'phone':
+				$head = array('icon' => 'fas fa-phone-alt', 'title' => __('Téléphone', __FILE__), 'sub' => array(array('text' => __('Appels du jour et messagerie vocale', __FILE__))), 'badge' => array(
+					'sum' => array_values(array_filter(array(
+						($r = $ref($cmd('info', 'missed_new'))) ? array('ref' => $r) : null,
+						($r = $ref($cmd('info', 'accepted_new'))) ? array('ref' => $r) : null,
+						($r = $ref($cmd('info', 'voicemail_list_new'))) ? array('ref' => $r, 'lines' => true) : null,
+					))),
+					'color' => 'danger', 'hideZero' => true, 'title' => __('Nouveaux appels et messages non lus', __FILE__),
+				));
+				// Groupes d'appels : nombre (déjà vus + nouveaux), lignes nouvelles en gras
+				$calls = array();
+				foreach (array(
+					'missed' => array(__('Manqués', __FILE__), 'icon techno-phone1 icon_red'),
+					'accepted' => array(__('Reçus', __FILE__), 'icon techno-phone3 icon_blue'),
+					'outgoing' => array(__('Émis', __FILE__), 'icon techno-phone2 icon_green'),
+				) as $type => $group) {
+					$lines = array(array('ref' => $ref($cmd('info', 'list' . $type)), 'bold' => false));
+					$counts = array($ref($cmd('info', $type)));
+					if ($type != 'outgoing') {
+						array_unshift($lines, array('ref' => $ref($cmd('info', 'list' . $type . '_new')), 'bold' => true));
+						$counts[] = $ref($cmd('info', $type . '_new'));
+					}
+					$calls[] = $list($group[0], $group[1], $lines, $counts);
+				}
+				$sections[] = $section(__('Appels du jour', __FILE__), $calls, array(
+					$button('phone_read_call', 'fab fa-readme', __('Tout marquer comme lu', __FILE__)),
+					$button('phone_dell_call', 'fas fa-trash icon_red', __('Vider le journal d\'appels', __FILE__), '', __('Vider le journal d\'appels de la Freebox ?', __FILE__)),
+				));
+				$sections[] = $section(__('Messagerie vocale', __FILE__), array(
+					$list(__('Messages vocaux', __FILE__), 'fas fa-voicemail icon_blue', array(array('ref' => $ref($cmd('info', 'voicemail_list')), 'bold' => $ref($cmd('info', 'voicemail_list_new')))), array($ref($cmd('info', 'voicemail_nb')))),
+				), array(
+					$button('voicemail_call', 'fab fa-readme', __('Marquer tous les messages vocaux comme lus', __FILE__)),
+					$button('voicemail_dell', 'fas fa-trash icon_red', __('Effacer tous les messages vocaux', __FILE__), '', __('Effacer tous les messages vocaux de la Freebox ?', __FILE__)),
+				));
+				break;
+
+			case 'downloads':
+				$downloading = $ref($cmd('info', 'nb_tasks_downloading'));
+				$head = array('icon' => 'fas fa-download', 'title' => __('Téléchargements', __FILE__), 'sub' => array(
+					array('ref' => $ref($cmd('info', 'conn_ready')), 'map' => array('1' => __('Connexion prête', __FILE__), '0' => __('Connexion indisponible', __FILE__))),
+					array('ref' => $ref($cmd('info', 'throttling_is_scheduled')), 'map' => array('1' => __('Planning actif', __FILE__), '0' => '')),
+				), 'badge' => ($downloading !== null) ? array('sum' => array(array('ref' => $downloading)), 'color' => 'info', 'hideZero' => true, 'title' => __('Téléchargements en cours', __FILE__)) : null);
+				$sections[] = $section(__('Vitesses', __FILE__), array(
+					$info('rx_rate', __('Réception', __FILE__), 'fas fa-arrow-down icon_green'),
+					$info('tx_rate', __('Émission', __FILE__), 'fas fa-arrow-up icon_blue'),
+				));
+				// Tâches : le total toujours affiché, les autres lignes seulement si elles ne sont pas à 0
+				$tasks = array($info('nb_tasks', __('Total', __FILE__)));
+				foreach (array(
+					'nb_tasks_active' => __('Actives', __FILE__),
+					'nb_tasks_downloading' => __('En cours', __FILE__),
+					'nb_tasks_queued' => __('En attente', __FILE__),
+					'nb_tasks_checking' => __('En vérification', __FILE__),
+					'nb_tasks_extracting' => __('En extraction', __FILE__),
+					'nb_tasks_repairing' => __('En réparation', __FILE__),
+					'nb_tasks_stopped' => __('Stoppées', __FILE__),
+					'nb_tasks_error' => __('En erreur', __FILE__),
+					'nb_tasks_done' => __('Terminées', __FILE__),
+				) as $task => $label) {
+					$tasks[] = $info($task, $label, '', array(), array('hideZero' => true));
+				}
+				$sections[] = $section(__('Tâches', __FILE__), $tasks);
+				$sections[] = $section(__('Flux RSS', __FILE__), array(
+					$info('nb_rss', __('Flux', __FILE__)),
+					$info('nb_rss_items_unread', __('Non lus', __FILE__), '', array(), array('hideZero' => true)),
+				));
+				$sections[] = $section('', array(
+					$select('mode_download', 'mode', __('Mode', __FILE__), 'fas fa-rocket'),
+					$buttons(array(
+						$button('start_dl', 'fas fa-play', __('Tout reprendre', __FILE__), 'start'),
+						$button('stop_dl', 'fas fa-stop', __('Tout arrêter', __FILE__), 'stop'),
+					)),
+				));
+				break;
+
+			case 'connexion':
+				$head = array('icon' => 'fas fa-tachometer-alt', 'title' => __('Connexion Internet', __FILE__), 'sub' => array(array('ref' => $ref($cmd('info', 'media')), 'upper' => true)), 'badge' => null);
+				$state = $ref($cmd('info', 'state'));
+				if ($state !== null) {
+					$head['badge'] = array('parts' => array(array('ref' => $state)), 'colors' => array(
+						'up' => array(__('Connectée', __FILE__), 'success'),
+						'down' => array(__('Déconnectée', __FILE__), 'danger'),
+						'going_up' => array(__('Connexion en cours', __FILE__), 'default'),
+						'going_down' => array(__('Déconnexion en cours', __FILE__), 'default'),
+					));
+				}
+				// Débits : valeur actuelle, maximum de la ligne et barre de remplissage
+				$rates = array();
+				foreach (array('rate_down' => array('bandwidth_down', __('Descendant', __FILE__), 'fas fa-arrow-down icon_green', false), 'rate_up' => array('bandwidth_up', __('Montant', __FILE__), 'fas fa-arrow-up icon_blue', true)) as $rate => $item) {
+					$current = $cmd('info', $rate);
+					if (!is_object($current)) continue;
+					$max = $cmd('info', $item[0]);
+					$parts = array(array('ref' => $ref($current), 'unit' => $current->getUnite()));
+					if (is_object($max)) {
+						$parts[] = array('ref' => $ref($max), 'unit' => $max->getUnite(), 'prefix' => __('max', __FILE__) . ' ');
+					}
+					$rates[] = array('type' => 'info', 'label' => $item[1], 'icon' => $item[2], 'parts' => $parts, 'bar' => is_object($max) ? array('rate' => true, 'max' => 1, 'up' => $item[3]) : null);
+				}
+				$sections[] = $section(__('Débits', __FILE__), $rates);
+				$sections[] = $section(__('Volumes', __FILE__), array(
+					$info('bytes_down', __('Reçu', __FILE__), 'fas fa-arrow-down icon_green'),
+					$info('bytes_up', __('Émis', __FILE__), 'fas fa-arrow-up icon_blue'),
+				));
+				$sections[] = $section(__('Adresses', __FILE__), array(
+					$info('ipv4', __('IPv4', __FILE__)),
+					$info('ipv6', __('IPv6', __FILE__)),
+				));
+				$sections[] = $section(__('Fibre', __FILE__), array(
+					$info('link_type', __('Type', __FILE__)),
+					$info('sfp_present', __('Module présent', __FILE__), '', array('map' => $yesNo)),
+					$info('sfp_has_signal', __('Signal', __FILE__), '', array('map' => $yesNo)),
+					$info('sfp_alim_ok', __('Alimentation', __FILE__), '', array('map' => $yesNo)),
+					$info('sfp_pwr_rx', __('Puissance reçue', __FILE__)),
+					$info('sfp_pwr_tx', __('Puissance transmise', __FILE__)),
+				));
+				$sections[] = $section(__('4G - xDSL', __FILE__), array(
+					$info('tx_used_rate_xdsl', __('Descendant', __FILE__), 'fas fa-arrow-down icon_green'),
+					$info('rx_used_rate_xdsl', __('Montant', __FILE__), 'fas fa-arrow-up icon_blue'),
+					$info('tx_max_rate_xdsl', __('Descendant (max)', __FILE__)),
+					$info('rx_max_rate_xdsl', __('Montant (max)', __FILE__)),
+				));
+				$sections[] = $section(__('Options', __FILE__), array(
+					$info('ping', __('Réponse au ping', __FILE__), '', array('map' => $yesNo)),
+					$info('wol', __('Proxy Wake on LAN', __FILE__), '', array('map' => $yesNo)),
+				));
+				break;
+
+			case 'wifi':
+				// Cartes Wifi : état de la carte et appareils connectés (commande "list_<carte>")
+				$cardStates = array(
+					'active' => __('Actif', __FILE__),
+					'disabled' => __('Désactivé', __FILE__),
+					'disabled_planning' => __('Désactivé (planification)', __FILE__),
+					'disabled_power_saving' => __('Désactivé (Éco-WiFi)', __FILE__),
+					'no_active_bss' => __('Aucun réseau actif', __FILE__),
+					'starting' => __('Démarrage', __FILE__),
+					'scanning' => __('Recherche', __FILE__),
+					'acs' => __('Choix du canal', __FILE__),
+					'ht_scan' => __('Recherche', __FILE__),
+					'dfs' => __('Recherche radar (DFS)', __FILE__),
+					'no_param' => __('Non configuré', __FILE__),
+					'bad_param' => __('Configuration incorrecte', __FILE__),
+					'failed' => __('Erreur', __FILE__),
+				);
+				$cards = array();
+				$devices = array();
+				foreach ($this->getCmd('info') as $card) {
+					if ($card->getConfiguration('WIFI_CARD') != 'CARD' || $card->getIsVisible() != 1) continue;
+					$stations = $ref($cmd('info', 'list_' . $card->getLogicalId()));
+					if ($stations !== null) $devices[] = array('ref' => $stations, 'lines' => true);
+					$cards[] = $list(trim(str_replace(__('Etat Wifi', __FILE__), '', $card->getName())), 'fas fa-broadcast-tower icon_blue', array(array('ref' => $stations, 'bold' => false)), null, array('ref' => $ref($card), 'map' => $cardStates));
+				}
+				$head = array('icon' => 'fas fa-wifi', 'title' => __('Wifi', __FILE__), 'sub' => array(), 'badge' => empty($devices) ? null : array('sum' => $devices, 'color' => 'info', 'title' => __('Appareils connectés', __FILE__)));
+				$sections[] = $section('', array(
+					$toggle('wifiStatut', 'wifiStatutOn', 'wifiStatutOff', __('Wifi', __FILE__), 'fas fa-wifi'),
+					$toggle('use_planning', 'use_planningOn', 'use_planningOff', __('Planification', __FILE__), 'fas fa-calendar-alt'),
+					$toggle('power_saving', 'power_savingOn', 'power_savingOff', __('Mode Éco-WiFi', __FILE__), 'fas fa-leaf'),
+				));
+				$sections[] = $section(__('Cartes Wifi', __FILE__), $cards);
+				$sections[] = $section('', array(
+					$select('mode_planning', 'planning_mode', __('Veille planifiée', __FILE__), 'fas fa-moon'),
+					$select('mode_steering_level', 'steering_level', __('Steering', __FILE__), 'fas fa-random'),
+				));
+				// WPS : état, une commande de démarrage par réseau (vert), arrêt de toutes les sessions (rouge pâle)
+				$wps = array();
+				$wpsState = $cmd('info', 'wifiWPS', true);
+				if (is_object($wpsState)) {
+					$wpsButtons = array();
+					foreach ($this->getCmd('action') as $action) {
+						if ($action->getLogicalId() != 'wifiSessionWPSOff' && $action->getValue() == $wpsState->getId() && $action->getIsVisible() == 1) {
+							$wpsButtons[] = array('id' => $action->getId(), 'icon' => 'fas fa-link', 'label' => preg_match('/\((.*)\)/', $action->getName(), $match) ? $match[1] : $action->getName(), 'style' => 'start', 'confirm' => null);
+						}
+					}
+					$wpsButtons[] = $button('wifiSessionWPSOff', 'fas fa-unlink', __('Arrêter', __FILE__), 'stop');
+					$wpsButtons = $buttons($wpsButtons, true);
+					if ($wpsButtons !== null) {
+						$wps = array(
+							array('type' => 'info', 'label' => __('Session', __FILE__), 'icon' => 'fas fa-link', 'parts' => array(array('ref' => $ref($wpsState), 'map' => array('1' => __('En cours', __FILE__), '0' => __('Aucune', __FILE__))))),
+							$wpsButtons,
+						);
+					}
+				}
+				$sections[] = $section(__('WPS', __FILE__), $wps);
+				// Filtrage MAC : la Freebox renvoie "Vide" quand aucun filtre n'est défini
+				$empty = array_values(array_unique(array('Vide', __('Vide', __FILE__))));
+				$sections[] = $section(__('Filtrage MAC', __FILE__), array(
+					$list(__('Liste blanche', __FILE__), 'fas fa-list-alt', array(array('ref' => $ref($cmd('info', 'whitelist')), 'bold' => false)), null, null, $empty),
+					$list(__('Liste noire', __FILE__), 'far fa-list-alt', array(array('ref' => $ref($cmd('info', 'blacklist')), 'bold' => false)), null, null, $empty),
+				));
+				break;
+
+			case 'LCD':
+				$head = array('icon' => 'fas fa-tv', 'title' => __('Afficheur LCD', __FILE__), 'sub' => array(), 'badge' => null);
+				$sections[] = $section(__('Écran', __FILE__), array(
+					$slider('brightness_action', 'brightness', __('Luminosité', __FILE__), 'fas fa-adjust'),
+					$select('orientation', 'orientation', __('Orientation', __FILE__), 'fas fa-sync-alt'),
+					$toggle('orientation_forced', 'orientation_forcedOn', 'orientation_forcedOff', __('Forcer l\'orientation', __FILE__), 'fas fa-lock'),
+					$toggle('hide_wifi_key', 'hide_wifi_keyOn', 'hide_wifi_keyOff', __('Cacher la clé Wifi', __FILE__), 'fas fa-key'),
+				));
+				$sections[] = $section(__('Bandeau LED', __FILE__), array(
+					$toggle('led_strip_enabled', 'led_strip_enabledOn', 'led_strip_enabledOff', __('Bandeau LED', __FILE__), 'fas fa-lightbulb'),
+					$select('led_strip_animation_action', 'led_strip_animation', __('Animation', __FILE__), 'fas fa-magic'),
+					$slider('led_strip_brightness_action', 'led_strip_brightness', __('Luminosité', __FILE__), 'fas fa-adjust'),
+					$toggle('hide_status_led', 'hide_status_ledOn', 'hide_status_ledOff', __('Éteindre la LED de façade', __FILE__), 'fas fa-power-off'),
+				));
+				break;
+
+			case 'disk':
+				$head = array('icon' => 'fas fa-hdd', 'title' => __('Disques', __FILE__), 'sub' => array(), 'badge' => null);
+				$disks = array();
+				$partitions = array();
+				$raids = array();
+				$members = array();
+				foreach ($this->getCmd('info') as $item) {
+					if ($item->getIsVisible() != 1) continue;
+					$id = (string) $item->getLogicalId();
+					// Numéro de série entre crochets dans le nom de la commande
+					$serial = preg_match('/\[(.*)\]/', $item->getName(), $match) ? $match[1] : '';
+					if (preg_match('/^(.+)_(temp|spinning)$/', $id, $match)) {
+						$disks[$match[1]]['label'] = __('Disque', __FILE__) . ' ' . (($serial !== '') ? $serial : $match[1]);
+						$disks[$match[1]][$match[2]] = ($match[2] == 'temp') ? array('ref' => $ref($item), 'unit' => $item->getUnite()) : array('ref' => $ref($item), 'map' => array('1' => __('En rotation', __FILE__), '0' => __('À l\'arrêt', __FILE__)));
+					} elseif (preg_match('/^(.+)_(state|sync_action|degraded)$/', $id, $match)) {
+						$raids[$match[1]]['label'] = preg_match('/^Raid (.+) (state|sync_action|degraded)$/', $item->getName(), $name) ? $name[1] : $match[1];
+						$raids[$match[1]][$match[2]] = array('ref' => $ref($item));
+					} elseif (preg_match('/_role$/', $id)) {
+						$members[] = array('type' => 'info', 'label' => trim(str_replace('Etat Role Disque', '', $item->getName())), 'icon' => 'fas fa-hdd', 'parts' => array(array('ref' => $ref($item))));
+					} elseif ($item->getUnite() == '%') {
+						// Partition : occupation en %, barre orange à 75 %, rouge à 90 %
+						$partitions[] = array('type' => 'info', 'label' => $item->getName(), 'icon' => '', 'parts' => array(array('ref' => $ref($item), 'unit' => '%', 'round' => true)), 'bar' => array('rate' => false, 'max' => 100, 'warn' => 75, 'full' => 90));
+					}
+				}
+				$diskItems = array();
+				foreach ($disks as $disk) {
+					$diskItems[] = array('type' => 'info', 'label' => $disk['label'], 'icon' => 'fas fa-hdd icon_blue', 'parts' => array_values(array_filter(array($disk['temp'] ?? null, $disk['spinning'] ?? null))));
+				}
+				$raidItems = array();
+				foreach ($raids as $raid) {
+					$parts = array();
+					if (isset($raid['state'])) $parts[] = $raid['state'];
+					if (isset($raid['sync_action'])) $parts[] = $raid['sync_action'] + array('map' => array('idle' => ''));
+					if (isset($raid['degraded'])) $parts[] = $raid['degraded'] + array('map' => array('1' => __('Dégradé', __FILE__), '0' => __('OK', __FILE__)), 'alert' => '1');
+					$raidItems[] = array('type' => 'info', 'label' => $raid['label'], 'icon' => 'fas fa-layer-group icon_blue', 'parts' => $parts);
+				}
+				$sections[] = $section(__('Disques', __FILE__), $diskItems);
+				$sections[] = $section(__('Partitions', __FILE__), $partitions);
+				$sections[] = $section(__('RAID', __FILE__), array_merge($raidItems, $members));
+				break;
+
+			case 'parental':
+				$icon = (string) $this->getConfiguration('profile_icon', '');
+				$head = array('icon' => ($icon === '') ? 'fas fa-child' : '', 'img' => $icon, 'title' => $this->getName(), 'sub' => array(array('text' => __('Contrôle parental', __FILE__))), 'badge' => null);
+				$state = $ref($cmd('info', 'current_mode'));
+				if ($state !== null) {
+					$head['badge'] = array('parts' => array(array('ref' => $state)), 'colors' => array(
+						'allowed' => array(__('Autorisé', __FILE__), 'success'),
+						'denied' => array(__('Bloqué', __FILE__), 'danger'),
+						'webonly' => array(__('Navigation web uniquement', __FILE__), 'warning'),
+					));
+				}
+				$sections[] = $section('', array(
+					$buttons(array(
+						$button('allowed', 'fas fa-user-check', __('Autoriser', __FILE__), 'start'),
+						$button('denied', 'fas fa-user-lock', __('Bloquer', __FILE__), 'stop'),
+					)),
+					$select('tempDenied', null, __('Autoriser / bloquer pendant', __FILE__), 'fas fa-user-clock', __('-- Choisir --', __FILE__)),
+				));
+				// Texte de la Freebox quand la liste est vide : ligne ignorée
+				$sections[] = $section('', array(
+					$list(__('Appareils', __FILE__), 'fas fa-laptop', array(array('ref' => $ref($cmd('info', 'macs')), 'bold' => false)), null, null, array('Aucun appareil associé au profil', __('Aucun appareil associé au profil', __FILE__))),
+					$list(__('Vacances', __FILE__), 'fas fa-umbrella-beach', array(array('ref' => $ref($cmd('info', 'cdayranges')), 'bold' => false)), null, null, array('Aucune période de Vacances associées au profil', __('Aucune période de Vacances associées au profil', __FILE__))),
+				));
+				break;
+		}
+		return array(
+			'head' => $head,
+			// Parties sans élément masquées
+			'sections' => array_values(array_filter($sections, function ($_section) {
+				return !empty($_section['items']);
+			})),
+			'admin' => isConnect('admin') ? 1 : 0,
+			'txt' => array(
+				'readOnly' => __('Réservé aux administrateurs', __FILE__),
+			),
+		);
+	}
+
 	public function toHtml($_version = 'dashboard')
 	{
-		// Widget dédié : Gestion réseau, Partages réseau et Système, sur le Dashboard et le mobile, s'il est activé sur l'équipement (option "Widget dédié")
+		// Widget dédié sur le Dashboard et le mobile, s'il est activé sur l'équipement (option "Widget dédié")
 		$widgetOption = array('management' => 'widgetManagement', 'netshare' => 'widgetNetshare', 'system' => 'widgetSystem', 'phone' => 'widgetPhone', 'downloads' => 'widgetDownloads', 'connexion' => 'widgetConnexion', 'wifi' => 'widgetWifi', 'LCD' => 'widgetLCD', 'disk' => 'widgetDisk', 'parental' => 'widgetParental');
 		// Profils du contrôle parental : un équipement par profil (logicalId "parental_<id>"), même widget pour tous
 		$logicalId = ($this->getConfiguration('type') == 'parental') ? 'parental' : $this->getLogicalId();
@@ -1032,536 +1433,11 @@ class Freebox_OS extends eqLogic
 			return (is_object($cmd) && $cmd->getIsVisible() == 1) ? $cmd : null;
 		};
 
-		// Système : infos principales, capteurs (températures, ventilateurs), 4G et redémarrage
-		// Contrôle parental : état du profil, autoriser / bloquer, autoriser ou bloquer temporairement, appareils et vacances du profil
-		if ($logicalId == 'parental') {
-			$state = $visibleCmd('info', 'current_mode');
-			$buttons = array();
-			foreach (array('allowed' => array('fas fa-user-check', __('Autoriser', __FILE__), 'fbxR-start'), 'denied' => array('fas fa-user-lock', __('Bloquer', __FILE__), 'fbxR-stop')) as $action => $button) {
-				$cmd = $visibleCmd('action', $action);
-				if (is_object($cmd)) {
-					$buttons[] = array('id' => $cmd->getId(), 'icon' => $button[0], 'label' => $button[1], 'class' => $button[2]);
-				}
-			}
-			$temp = null;
-			$tempCmd = $visibleCmd('action', 'tempDenied');
-			if (is_object($tempCmd)) {
-				$list = array();
-				foreach (explode(';', (string) $tempCmd->getConfiguration('listValue', '')) as $entry) {
-					if ($entry === '') continue;
-					$part = explode('|', $entry, 2);
-					$list[] = array('value' => $part[0], 'label' => $part[1] ?? $part[0]);
-				}
-				if (!empty($list)) {
-					$temp = array('id' => $tempCmd->getId(), 'list' => $list);
-				}
-			}
-			$lists = array();
-			foreach (array(
-				'macs' => array(__('Appareils', __FILE__), 'fas fa-laptop', __('Aucun appareil associé au profil', __FILE__)),
-				'cdayranges' => array(__('Vacances', __FILE__), 'fas fa-umbrella-beach', __('Aucune période de Vacances associées au profil', __FILE__)),
-			) as $info => $item) {
-				$cmd = $visibleCmd('info', $info);
-				if (is_object($cmd)) {
-					// Texte de la Freebox quand la liste est vide : ligne ignorée
-					$lists[] = array('id' => $cmd->getId(), 'value' => (string) $cmd->execCmd(), 'label' => $item[0], 'icon' => $item[1], 'empty' => array_values(array_unique(array($item[2], __($item[2], 'core/class/Free_Refresh.class.php')))));
-				}
-			}
-			$data = array(
-				'state' => is_object($state) ? array('id' => $state->getId(), 'value' => (string) $state->execCmd()) : null,
-				'buttons' => $buttons,
-				'temp' => $temp,
-				'lists' => $lists,
-				'admin' => isConnect('admin') ? 1 : 0,
-				'txt' => array(
-					'states' => array(
-						'allowed' => __('Autorisé', __FILE__),
-						'denied' => __('Bloqué', __FILE__),
-						'webonly' => __('Navigation web uniquement', __FILE__),
-					),
-					'tempAllow' => __('Autoriser pendant', __FILE__),
-					'tempDeny' => __('Bloquer pendant', __FILE__),
-					'choose' => __('-- Choisir --', __FILE__),
-					'readOnly' => __('Réservé aux administrateurs', __FILE__),
-				),
-			);
-			$icon = (string) $this->getConfiguration('profile_icon', '');
-			$replace['#parental_icon#'] = ($icon !== '') ? '<img src="' . $esc($icon) . '" alt="">' : '<i class="fas fa-child"></i>';
-			$replace['#txt_title#'] = $esc($this->getName());
-			$replace['#txt_sub#'] = $esc(__('Contrôle parental', __FILE__));
-			$replace['#parental_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
-			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'parental', 'Freebox_OS')));
-		}
-		// Disques : température et rotation de chaque disque, occupation des partitions, état des RAID
-		if ($logicalId == 'disk') {
-			$disks = array();
-			$partitions = array();
-			$raids = array();
-			$members = array();
-			foreach ($this->getCmd('info') as $cmd) {
-				if ($cmd->getIsVisible() != 1) continue;
-				$id = (string) $cmd->getLogicalId();
-				$item = array('id' => $cmd->getId(), 'value' => (string) $cmd->execCmd());
-				// Numéro de série ou nom entre crochets / après "Raid" dans le nom de la commande
-				$serial = preg_match('/\[(.*)\]/', $cmd->getName(), $match) ? $match[1] : '';
-				if (preg_match('/^(.+)_(temp|spinning)$/', $id, $match)) {
-					$disks[$match[1]]['label'] = ($serial !== '') ? $serial : $match[1];
-					$disks[$match[1]][$match[2]] = $item + array('unit' => $cmd->getUnite());
-				} elseif (preg_match('/^(.+)_(state|sync_action|degraded)$/', $id, $match)) {
-					$raids[$match[1]]['label'] = preg_match('/^Raid (.+) (state|sync_action|degraded)$/', $cmd->getName(), $name) ? $name[1] : $match[1];
-					$raids[$match[1]][$match[2]] = $item;
-				} elseif (preg_match('/^(.+)_role$/', $id)) {
-					$members[] = $item + array('label' => trim(str_replace('Etat Role Disque', '', $cmd->getName())));
-				} elseif ($cmd->getUnite() == '%') {
-					$partitions[] = $item + array('label' => $cmd->getName());
-				}
-			}
-			$data = array(
-				'disks' => array_values($disks),
-				'partitions' => $partitions,
-				'raids' => array_values($raids),
-				'members' => $members,
-				'txt' => array(
-					'disk' => __('Disque', __FILE__),
-					'spinning' => __('En rotation', __FILE__),
-					'stopped' => __('À l\'arrêt', __FILE__),
-					'degraded' => __('Dégradé', __FILE__),
-					'ok' => __('OK', __FILE__),
-				),
-			);
-			$replace['#txt_title#'] = $esc(__('Disques', __FILE__));
-			$replace['#txt_disks#'] = $esc(__('Disques', __FILE__));
-			$replace['#txt_partitions#'] = $esc(__('Partitions', __FILE__));
-			$replace['#txt_raid#'] = $esc(__('RAID', __FILE__));
-			$replace['#disk_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
-			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'disk', 'Freebox_OS')));
-		}
-		// Afficheur LCD : écran (luminosité, clé Wifi, orientation) et bandeau LED (allumage, animation, luminosité, LED de façade)
-		if ($logicalId == 'LCD') {
-			// Interrupteur : info d'état + commandes On / Off visibles
-			$toggle = function ($_info, $_label, $_icon) use ($visibleCmd) {
-				$state = $this->getCmd('info', $_info);
-				$on = $visibleCmd('action', $_info . 'On');
-				$off = $visibleCmd('action', $_info . 'Off');
-				if (!is_object($state) || !is_object($on) || !is_object($off)) return null;
-				return array('type' => 'toggle', 'label' => $_label, 'icon' => $_icon, 'state' => $state->getId(), 'on' => $on->getId(), 'off' => $off->getId(), 'value' => ($state->execCmd() == 1) ? 1 : 0);
-			};
-			// Liste : commande select visible (code|libellé) + info d'état
-			$select = function ($_action, $_info, $_label, $_icon) use ($visibleCmd) {
-				$action = $visibleCmd('action', $_action);
-				$state = $this->getCmd('info', $_info);
-				if (!is_object($action) || !is_object($state)) return null;
-				$list = array();
-				foreach (explode(';', (string) $action->getConfiguration('listValue', '')) as $entry) {
-					if ($entry === '') continue;
-					$part = explode('|', $entry, 2);
-					$list[] = array('value' => $part[0], 'label' => $part[1] ?? $part[0]);
-				}
-				return empty($list) ? null : array('type' => 'select', 'label' => $_label, 'icon' => $_icon, 'id' => $action->getId(), 'state' => $state->getId(), 'value' => trim((string) $state->execCmd()), 'list' => $list);
-			};
-			// Curseur : commande slider visible + info d'état
-			$slider = function ($_action, $_info, $_label, $_icon) use ($visibleCmd) {
-				$action = $visibleCmd('action', $_action);
-				$state = $this->getCmd('info', $_info);
-				if (!is_object($action) || !is_object($state)) return null;
-				return array('type' => 'slider', 'label' => $_label, 'icon' => $_icon, 'id' => $action->getId(), 'state' => $state->getId(), 'value' => (float) $state->execCmd(), 'min' => (float) $action->getConfiguration('minValue', 0), 'max' => (float) $action->getConfiguration('maxValue', 100), 'unit' => $state->getUnite());
-			};
-			$sections = array(
-				array('title' => __('Écran', __FILE__), 'items' => array_values(array_filter(array(
-					$slider('brightness_action', 'brightness', __('Luminosité', __FILE__), 'fas fa-adjust'),
-					$select('orientation', 'orientation', __('Orientation', __FILE__), 'fas fa-sync-alt'),
-					$toggle('orientation_forced', __('Forcer l\'orientation', __FILE__), 'fas fa-lock'),
-					$toggle('hide_wifi_key', __('Cacher la clé Wifi', __FILE__), 'fas fa-key'),
-				)))),
-				array('title' => __('Bandeau LED', __FILE__), 'items' => array_values(array_filter(array(
-					$toggle('led_strip_enabled', __('Bandeau LED', __FILE__), 'fas fa-lightbulb'),
-					$select('led_strip_animation_action', 'led_strip_animation', __('Animation', __FILE__), 'fas fa-magic'),
-					$slider('led_strip_brightness_action', 'led_strip_brightness', __('Luminosité', __FILE__), 'fas fa-adjust'),
-					$toggle('hide_status_led', __('Éteindre la LED de façade', __FILE__), 'fas fa-power-off'),
-				)))),
-			);
-			$data = array(
-				'sections' => array_values(array_filter($sections, function ($_section) {
-					return !empty($_section['items']);
-				})),
-				'admin' => isConnect('admin') ? 1 : 0,
-				'txt' => array('readOnly' => __('Réservé aux administrateurs', __FILE__)),
-			);
-			$replace['#txt_title#'] = $esc(__('Afficheur LCD', __FILE__));
-			$replace['#lcd_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
-			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'lcd', 'Freebox_OS')));
-		}
-		// Wifi : interrupteurs (Wifi, planning, Éco-WiFi), cartes avec leurs appareils connectés, modes (veille, steering), WPS et filtrage MAC
-		if ($logicalId == 'wifi') {
-			// Choix : liste d'une commande select (code|libellé) et valeur de son info
-			$select = function ($_action, $_info, $_label, $_icon) use ($visibleCmd) {
-				$selectCmd = $visibleCmd('action', $_action);
-				$infoCmd = $this->getCmd('info', $_info);
-				if (!is_object($selectCmd) || !is_object($infoCmd)) return null;
-				$list = array();
-				foreach (explode(';', (string) $selectCmd->getConfiguration('listValue', '')) as $entry) {
-					if ($entry === '') continue;
-					$part = explode('|', $entry, 2);
-					$list[] = array('value' => $part[0], 'label' => $part[1] ?? $part[0]);
-				}
-				return empty($list) ? null : array('id' => $selectCmd->getId(), 'state' => $infoCmd->getId(), 'value' => trim((string) $infoCmd->execCmd()), 'list' => $list, 'label' => $_label, 'icon' => $_icon);
-			};
-			$toggles = array();
-			foreach (array(
-				'wifiStatut' => array('wifiStatutOn', 'wifiStatutOff', __('Wifi', __FILE__), 'fas fa-wifi'),
-				'use_planning' => array('use_planningOn', 'use_planningOff', __('Planification', __FILE__), 'fas fa-calendar-alt'),
-				'power_saving' => array('power_savingOn', 'power_savingOff', __('Mode Éco-WiFi', __FILE__), 'fas fa-leaf'),
-			) as $info => $toggle) {
-				$state = $this->getCmd('info', $info);
-				$on = $visibleCmd('action', $toggle[0]);
-				$off = $visibleCmd('action', $toggle[1]);
-				if (is_object($state) && is_object($on) && is_object($off)) {
-					$toggles[] = array('label' => $toggle[2], 'icon' => $toggle[3], 'state' => $state->getId(), 'on' => $on->getId(), 'off' => $off->getId(), 'value' => ($state->execCmd() == 1) ? 1 : 0);
-				}
-			}
-			// Cartes Wifi : état de la carte et liste des appareils connectés (commande "list_<carte>")
-			$cards = array();
-			foreach ($this->getCmd('info') as $cmd) {
-				if ($cmd->getConfiguration('WIFI_CARD') != 'CARD' || $cmd->getIsVisible() != 1) continue;
-				$list = $visibleCmd('info', 'list_' . $cmd->getLogicalId());
-				$cards[] = array(
-					'label' => trim(str_replace(__('Etat Wifi', __FILE__), '', $cmd->getName())),
-					'state' => array('id' => $cmd->getId(), 'value' => (string) $cmd->execCmd()),
-					'list' => is_object($list) ? array('id' => $list->getId(), 'value' => (string) $list->execCmd()) : null,
-				);
-			}
-			// WPS : état, une commande de démarrage par réseau, arrêt de toutes les sessions
-			$wps = null;
-			$wpsState = $this->getCmd('info', 'wifiWPS');
-			if (is_object($wpsState)) {
-				$wpsOn = array();
-				foreach ($this->getCmd('action') as $cmd) {
-					if ($cmd->getLogicalId() != 'wifiSessionWPSOff' && $cmd->getValue() == $wpsState->getId() && $cmd->getIsVisible() == 1) {
-						$wpsOn[] = array('id' => $cmd->getId(), 'label' => preg_match('/\((.*)\)/', $cmd->getName(), $match) ? $match[1] : $cmd->getName());
-					}
-				}
-				$wpsOff = $visibleCmd('action', 'wifiSessionWPSOff');
-				if (!empty($wpsOn) || is_object($wpsOff)) {
-					$wps = array('state' => array('id' => $wpsState->getId(), 'value' => (string) $wpsState->execCmd()), 'on' => $wpsOn, 'off' => is_object($wpsOff) ? $wpsOff->getId() : '');
-				}
-			}
-			$macLists = array();
-			foreach (array('whitelist' => __('Liste blanche', __FILE__), 'blacklist' => __('Liste noire', __FILE__)) as $info => $label) {
-				$cmd = $visibleCmd('info', $info);
-				if (is_object($cmd)) {
-					$macLists[] = array('label' => $label, 'icon' => ($info == 'whitelist') ? 'fas fa-list-alt' : 'far fa-list-alt', 'list' => array('id' => $cmd->getId(), 'value' => (string) $cmd->execCmd()));
-				}
-			}
-			$data = array(
-				'toggles' => $toggles,
-				'cards' => $cards,
-				'selects' => array_values(array_filter(array(
-					$select('mode_planning', 'planning_mode', __('Veille planifiée', __FILE__), 'fas fa-moon'),
-					$select('mode_steering_level', 'steering_level', __('Steering', __FILE__), 'fas fa-random'),
-				))),
-				'wps' => $wps,
-				'macLists' => $macLists,
-				'admin' => isConnect('admin') ? 1 : 0,
-				'txt' => array(
-					'devices' => __('Appareils connectés', __FILE__),
-					// Liste vide : la Freebox renvoie "Vide" (Free_API::mac_filter_list)
-					'empty' => array_values(array_unique(array('Vide', __('Vide', __FILE__)))),
-					'wps' => __('WPS', __FILE__),
-					'wpsOn' => __('Session WPS en cours', __FILE__),
-					'wpsOff' => __('Aucune session WPS', __FILE__),
-					'wpsStop' => __('Arrêter', __FILE__),
-					'readOnly' => __('Réservé aux administrateurs', __FILE__),
-					'states' => array(
-						'active' => __('Actif', __FILE__),
-						'disabled' => __('Désactivé', __FILE__),
-						'disabled_planning' => __('Désactivé (planification)', __FILE__),
-						'disabled_power_saving' => __('Désactivé (Éco-WiFi)', __FILE__),
-						'no_active_bss' => __('Aucun réseau actif', __FILE__),
-						'starting' => __('Démarrage', __FILE__),
-						'scanning' => __('Recherche', __FILE__),
-						'acs' => __('Choix du canal', __FILE__),
-						'ht_scan' => __('Recherche', __FILE__),
-						'dfs' => __('Recherche radar (DFS)', __FILE__),
-						'no_param' => __('Non configuré', __FILE__),
-						'bad_param' => __('Configuration incorrecte', __FILE__),
-						'failed' => __('Erreur', __FILE__),
-					),
-				),
-			);
-			$replace['#txt_title#'] = $esc(__('Wifi', __FILE__));
-			$replace['#txt_cards#'] = $esc(__('Cartes Wifi', __FILE__));
-			$replace['#txt_mac#'] = $esc(__('Filtrage MAC', __FILE__));
-			$replace['#wifi_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
-			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'wifi', 'Freebox_OS')));
-		}
-		// Freebox débits : état, débits (avec le maximum de la ligne), volumes, adresses, fibre et 4G - xDSL
-		if ($logicalId == 'connexion') {
-			$item = function ($_logicalId, $_label, $_kind = 'text', $_icon = '') use ($visibleCmd) {
-				$cmd = $visibleCmd('info', $_logicalId);
-				return is_object($cmd) ? array('id' => $cmd->getId(), 'label' => $_label, 'kind' => $_kind, 'icon' => $_icon, 'value' => (string) $cmd->execCmd(), 'unit' => $cmd->getUnite()) : null;
-			};
-			$list = function ($_items) {
-				return array_values(array_filter($_items));
-			};
-			// Débits : valeur actuelle et maximum de la ligne (barre de remplissage)
-			$rates = array();
-			foreach (array(
-				'rate_down' => array('bandwidth_down', __('Descendant', __FILE__), 'fas fa-arrow-down icon_green'),
-				'rate_up' => array('bandwidth_up', __('Montant', __FILE__), 'fas fa-arrow-up icon_blue'),
-			) as $rate => $info) {
-				$current = $item($rate, $info[1], 'rate', $info[2]);
-				if ($current !== null) {
-					$max = $item($info[0], '');
-					$current['max'] = $max;
-					$rates[] = $current;
-				}
-			}
-			$sections = array(
-				array('title' => __('Volumes', __FILE__), 'items' => $list(array(
-					$item('bytes_down', __('Reçu', __FILE__), 'text', 'fas fa-arrow-down icon_green'),
-					$item('bytes_up', __('Émis', __FILE__), 'text', 'fas fa-arrow-up icon_blue'),
-				))),
-				array('title' => __('Adresses', __FILE__), 'items' => $list(array(
-					$item('ipv4', __('IPv4', __FILE__)),
-					$item('ipv6', __('IPv6', __FILE__)),
-				))),
-				array('title' => __('Fibre', __FILE__), 'items' => $list(array(
-					$item('link_type', __('Type', __FILE__)),
-					$item('sfp_present', __('Module présent', __FILE__), 'bool'),
-					$item('sfp_has_signal', __('Signal', __FILE__), 'bool'),
-					$item('sfp_alim_ok', __('Alimentation', __FILE__), 'bool'),
-					$item('sfp_pwr_rx', __('Puissance reçue', __FILE__)),
-					$item('sfp_pwr_tx', __('Puissance transmise', __FILE__)),
-				))),
-				array('title' => __('4G - xDSL', __FILE__), 'items' => $list(array(
-					$item('tx_used_rate_xdsl', __('Descendant', __FILE__), 'text', 'fas fa-arrow-down icon_green'),
-					$item('rx_used_rate_xdsl', __('Montant', __FILE__), 'text', 'fas fa-arrow-up icon_blue'),
-					$item('tx_max_rate_xdsl', __('Descendant (max)', __FILE__)),
-					$item('rx_max_rate_xdsl', __('Montant (max)', __FILE__)),
-				))),
-				array('title' => __('Options', __FILE__), 'items' => $list(array(
-					$item('ping', __('Réponse au ping', __FILE__), 'bool'),
-					$item('wol', __('Proxy Wake on LAN', __FILE__), 'bool'),
-				))),
-			);
-			$data = array(
-				'rates' => $rates,
-				'sections' => array_values(array_filter($sections, function ($_section) {
-					return !empty($_section['items']);
-				})),
-				'state' => $item('state', ''),
-				'media' => $item('media', ''),
-				'txt' => array(
-					'rates' => __('Débits', __FILE__),
-					'max' => __('max', __FILE__),
-					'yes' => __('Oui', __FILE__),
-					'no' => __('Non', __FILE__),
-					'states' => array(
-						'up' => __('Connectée', __FILE__),
-						'down' => __('Déconnectée', __FILE__),
-						'going_up' => __('Connexion en cours', __FILE__),
-						'going_down' => __('Déconnexion en cours', __FILE__),
-					),
-				),
-			);
-			$replace['#txt_title#'] = $esc(__('Connexion Internet', __FILE__));
-			$replace['#cnx_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
-			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'connexion', 'Freebox_OS')));
-		}
-		// Téléchargements : vitesses, tâches, flux RSS, mode de téléchargement et reprise / arrêt de tous les téléchargements
-		if ($logicalId == 'downloads') {
-			$info = function ($_logicalId, $_label, $_icon = '') use ($visibleCmd) {
-				$cmd = $visibleCmd('info', $_logicalId);
-				return is_object($cmd) ? array('id' => $cmd->getId(), 'label' => $_label, 'icon' => $_icon, 'value' => (string) $cmd->execCmd(), 'unit' => $cmd->getUnite()) : null;
-			};
-			$rates = array_values(array_filter(array(
-				$info('rx_rate', __('Réception', __FILE__), 'fas fa-arrow-down icon_green'),
-				$info('tx_rate', __('Émission', __FILE__), 'fas fa-arrow-up icon_blue'),
-			)));
-			// Tâches : le total toujours affiché, les autres lignes seulement si elles ne sont pas à 0
-			$tasks = array_values(array_filter(array(
-				$info('nb_tasks', __('Total', __FILE__)),
-				$info('nb_tasks_active', __('Actives', __FILE__)),
-				$info('nb_tasks_downloading', __('En cours', __FILE__)),
-				$info('nb_tasks_queued', __('En attente', __FILE__)),
-				$info('nb_tasks_checking', __('En vérification', __FILE__)),
-				$info('nb_tasks_extracting', __('En extraction', __FILE__)),
-				$info('nb_tasks_repairing', __('En réparation', __FILE__)),
-				$info('nb_tasks_stopped', __('Stoppées', __FILE__)),
-				$info('nb_tasks_error', __('En erreur', __FILE__)),
-				$info('nb_tasks_done', __('Terminées', __FILE__)),
-			)));
-			$rss = array_values(array_filter(array(
-				$info('nb_rss', __('Flux RSS', __FILE__)),
-				$info('nb_rss_items_unread', __('Non lus', __FILE__)),
-			)));
-			// Mode : liste de la commande "Choix Mode Téléchargement" (code|libellé), valeur courante = info "mode"
-			$mode = null;
-			$modeInfo = $this->getCmd('info', 'mode');
-			$modeSelect = $visibleCmd('action', 'mode_download');
-			if (is_object($modeInfo) && is_object($modeSelect)) {
-				$modeList = array();
-				foreach (explode(';', (string) $modeSelect->getConfiguration('listValue', '')) as $entry) {
-					if ($entry === '') continue;
-					$part = explode('|', $entry, 2);
-					$modeList[] = array('value' => $part[0], 'label' => $part[1] ?? $part[0]);
-				}
-				if (!empty($modeList)) {
-					$mode = array('id' => $modeSelect->getId(), 'state' => $modeInfo->getId(), 'value' => trim((string) $modeInfo->execCmd()), 'list' => $modeList);
-				}
-			}
-			$buttons = array();
-			foreach (array('start_dl' => array('fas fa-play', __('Tout reprendre', __FILE__)), 'stop_dl' => array('fas fa-stop', __('Tout arrêter', __FILE__))) as $action => $button) {
-				$cmd = $visibleCmd('action', $action);
-				if (is_object($cmd)) {
-					$buttons[] = array('id' => $cmd->getId(), 'icon' => $button[0], 'label' => $button[1], 'class' => ($action == 'start_dl') ? 'fbxD-start' : 'fbxD-stop');
-				}
-			}
-			$downloading = $visibleCmd('info', 'nb_tasks_downloading');
-			$ready = $visibleCmd('info', 'conn_ready');
-			$planning = $visibleCmd('info', 'throttling_is_scheduled');
-			$data = array(
-				'rates' => $rates,
-				'tasks' => $tasks,
-				'rss' => $rss,
-				'mode' => $mode,
-				'buttons' => $buttons,
-				'badge' => is_object($downloading) ? array('id' => $downloading->getId(), 'value' => (string) $downloading->execCmd()) : null,
-				'ready' => is_object($ready) ? array('id' => $ready->getId(), 'value' => (string) $ready->execCmd()) : null,
-				'planning' => is_object($planning) ? array('id' => $planning->getId(), 'value' => (string) $planning->execCmd()) : null,
-				'admin' => isConnect('admin') ? 1 : 0,
-				'txt' => array(
-					'mode' => __('Mode', __FILE__),
-					'badge' => __('Téléchargements en cours', __FILE__),
-					'ready' => __('Connexion prête', __FILE__),
-					'notReady' => __('Connexion indisponible', __FILE__),
-					'planning' => __('Planning actif', __FILE__),
-					'readOnly' => __('Réservé aux administrateurs', __FILE__),
-				),
-			);
-			$replace['#txt_title#'] = $esc(__('Téléchargements', __FILE__));
-			$replace['#txt_rates#'] = $esc(__('Vitesses', __FILE__));
-			$replace['#txt_tasks#'] = $esc(__('Tâches', __FILE__));
-			$replace['#txt_rss#'] = $esc(__('Flux RSS', __FILE__));
-			$replace['#dl_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
-			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'downloads', 'Freebox_OS')));
-		}
-		// Téléphone : appels du jour (manqués, reçus, émis) et messagerie vocale, avec leurs actions
-		if ($logicalId == 'phone') {
-			$cmds = array();
-			foreach (array('missed', 'listmissed', 'missed_new', 'listmissed_new', 'accepted', 'listaccepted', 'accepted_new', 'listaccepted_new', 'outgoing', 'listoutgoing', 'voicemail_nb', 'voicemail_list', 'voicemail_list_new') as $info) {
-				$cmd = $visibleCmd('info', $info);
-				if (is_object($cmd)) {
-					$cmds[$info] = array('id' => $cmd->getId(), 'value' => (string) $cmd->execCmd());
-				}
-			}
-			$actions = array();
-			foreach (array('phone_read_call', 'phone_dell_call', 'voicemail_call', 'voicemail_dell') as $action) {
-				$cmd = $visibleCmd('action', $action);
-				if (is_object($cmd)) {
-					$actions[$action] = $cmd->getId();
-				}
-			}
-			$data = array(
-				'cmds' => $cmds,
-				'actions' => $actions,
-				'admin' => isConnect('admin') ? 1 : 0,
-				'txt' => array(
-					'missed' => __('Manqués', __FILE__),
-					'accepted' => __('Reçus', __FILE__),
-					'outgoing' => __('Émis', __FILE__),
-					'voicemail' => __('Messages vocaux', __FILE__),
-					'read' => __('Tout marquer comme lu', __FILE__),
-					'dellCall' => __('Vider le journal d\'appels', __FILE__),
-					'dellCallConfirm' => __('Vider le journal d\'appels de la Freebox ?', __FILE__),
-					'readVoicemail' => __('Marquer tous les messages vocaux comme lus', __FILE__),
-					'dellVoicemail' => __('Effacer tous les messages vocaux', __FILE__),
-					'dellVoicemailConfirm' => __('Effacer tous les messages vocaux de la Freebox ?', __FILE__),
-					'readOnly' => __('Réservé aux administrateurs', __FILE__),
-					'news' => __('Nouveaux appels et messages non lus', __FILE__),
-				),
-			);
-			$replace['#txt_title#'] = $esc(__('Téléphone', __FILE__));
-			$replace['#txt_sub#'] = $esc(__('Appels du jour et messagerie vocale', __FILE__));
-			$replace['#txt_calls#'] = $esc(__('Appels du jour', __FILE__));
-			$replace['#txt_voicemail#'] = $esc(__('Messagerie vocale', __FILE__));
-			$replace['#phone_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
-			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'phone', 'Freebox_OS')));
-		}
-		if ($logicalId == 'system') {
-			$infoValue = function ($_logicalId) use ($visibleCmd) {
-				$cmd = $visibleCmd('info', $_logicalId);
-				return is_object($cmd) ? trim((string) $cmd->execCmd()) : '';
-			};
-			$infos = array();
-			foreach (array(
-				'uptime' => __('Allumée depuis', __FILE__),
-				'ip' => __('IP', __FILE__),
-				'mode' => __('Mode', __FILE__),
-				'disk_status' => __('Disque', __FILE__),
-				'state' => __('Mise à jour', __FILE__),
-			) as $info => $label) {
-				$cmd = $visibleCmd('info', $info);
-				if (is_object($cmd)) {
-					$infos[] = array('id' => $cmd->getId(), 'label' => $label, 'value' => trim((string) $cmd->execCmd()));
-				}
-			}
-			// Capteurs : commandes info en °C (températures) puis en tr/min (ventilateurs)
-			$sensors = array();
-			foreach (array('°C' => 'fas fa-thermometer-half', 'tr/min' => 'fas fa-fan') as $unit => $icon) {
-				foreach ($this->getCmd('info') as $cmd) {
-					if ($cmd->getUnite() == $unit && $cmd->getIsVisible() == 1) {
-						$sensors[] = array('id' => $cmd->getId(), 'label' => $cmd->getName(), 'value' => $cmd->execCmd(), 'unit' => $unit, 'icon' => $icon);
-					}
-				}
-			}
-			$toggles = array();
-			$state4G = $this->getCmd('info', '4GStatut');
-			$on4G = $visibleCmd('action', '4GOn');
-			$off4G = $visibleCmd('action', '4GOff');
-			if (is_object($state4G) && is_object($on4G) && is_object($off4G)) {
-				$toggles[] = array('label' => __('4G', __FILE__), 'icon' => 'fas fa-broadcast-tower', 'state' => $state4G->getId(), 'on' => $on4G->getId(), 'off' => $off4G->getId(), 'value' => ($state4G->execCmd() == 1) ? 1 : 0);
-			}
-			// Langue de la Freebox : liste de la commande "Choix Langue" (code|libellé), valeur courante = libellé de l'info "lang"
-			$lang = null;
-			$langInfo = $this->getCmd('info', 'lang');
-			$langSelect = $visibleCmd('action', 'avalaible');
-			if (is_object($langInfo) && is_object($langSelect)) {
-				$langList = array();
-				foreach (explode(';', (string) $langSelect->getConfiguration('listValue', '')) as $entry) {
-					if ($entry === '') continue;
-					$part = explode('|', $entry, 2);
-					$langList[] = array('value' => $part[0], 'label' => $part[1] ?? $part[0]);
-				}
-				if (!empty($langList)) {
-					$lang = array('id' => $langSelect->getId(), 'state' => $langInfo->getId(), 'value' => trim((string) $langInfo->execCmd()), 'list' => $langList);
-				}
-			}
-			$reboot = $visibleCmd('action', 'reboot');
-			$data = array(
-				'infos' => $infos,
-				'lang' => $lang,
-				'sensors' => $sensors,
-				'toggles' => $toggles,
-				'reboot' => is_object($reboot) ? $reboot->getId() : '',
-				'admin' => isConnect('admin') ? 1 : 0,
-				'txt' => array(
-					'lang' => __('Langue', __FILE__),
-					'reboot' => __('Redémarrer', __FILE__),
-					'rebootConfirm' => __('Redémarrer la Freebox ? La connexion Internet et le réseau seront coupés pendant le redémarrage.', __FILE__),
-					'readOnly' => __('Réservé aux administrateurs', __FILE__),
-				),
-			);
-			// En-tête : nom de la Freebox, modèle, version du firmware
-			$name = $infoValue('name');
-			$model = ($infoValue('pretty_name') !== '') ? $infoValue('pretty_name') : $infoValue('model_name');
-			$replace['#sys_title#'] = $esc(($name !== '') ? $name : __('Système', __FILE__));
-			$replace['#sys_sub#'] = ($model !== '') ? '<span class="fbxY-muted">' . $esc($model) . '</span>' : '';
-			$firmware = $infoValue('firmware_version');
-			$replace['#sys_badge#'] = ($firmware !== '') ? '<span class="label label-info" title="' . $esc(__('Version du firmware', __FILE__)) . '">' . $esc($firmware) . '</span>' : '';
-			$replace['#txt_sensors#'] = $esc(__('Capteurs', __FILE__));
-			$replace['#sys_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
-			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'system', 'Freebox_OS')));
+		// Widget universel (template "freebox") : Système, Téléphone, Téléchargements, Freebox débits, Wifi, Afficheur LCD, Disques, Contrôle parental
+		if (in_array($logicalId, array('system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental'), true)) {
+			$data = $this->widgetDescription($logicalId);
+			$replace['#fbx_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
+			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'freebox', 'Freebox_OS')));
 		}
 
 		// Partages réseau, regroupés comme dans Freebox OS (Partages Windows, Partages Mac, FTP) : un interrupteur par réglage (commande info + commandes Activer / Désactiver)

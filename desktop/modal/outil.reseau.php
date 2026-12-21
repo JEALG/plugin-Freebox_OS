@@ -73,140 +73,16 @@ $readOnly = !isConnect('admin');
     </fieldset>
 </form>
 
-<style>
-    /* Lecture seule : boutons grisés et non cliquables */
-    #table_hostInfo a.btn.disabled,
-    #table_redir a.btn.disabled {
-        pointer-events: none;
-    }
-
-    /* Champs modifiables du tableau (type, listes blanche / noire, Wake on LAN) : une seule ligne,
-       le champ prend la place restante et les boutons sont tous alignés à droite de leur case */
-    #table_hostInfo .hostInfo_ctrl {
-        display: flex;
-        align-items: center;
-        flex-wrap: nowrap;
-        gap: 5px;
-    }
-
-    #table_hostInfo .hostInfo_ctrl .hostInfo_field {
-        flex: 1 1 auto;
-        min-width: 80px;
-        width: auto;
-    }
-
-    #table_hostInfo .hostInfo_ctrl .hostInfo_macFilter {
-        flex: none;
-        width: 75px;
-    }
-
-    #table_hostInfo .hostInfo_ctrl .hostInfo_ip {
-        flex: none;
-        width: 140px;
-    }
-
-    #table_hostInfo .hostInfo_ctrl .hostInfo_button {
-        flex: none;
-        min-width: 105px;
-        margin: 0;
-    }
-
-    /* Boutons de validation : même couleur que le bouton "Appliquer" du widget Gestion réseau, texte normal */
-    #table_hostInfo .btn-success,
-    #table_redir .btn-success {
-        border: 0;
-        border-radius: 6px;
-        font-size: 13px;
-        background: rgb(150, 201, 39) !important;
-        color: rgb(22, 26, 31) !important;
-    }
-
-    #outilReseau_tabs .tab-pane::after {
-        content: '';
-        display: table;
-        clear: both;
-    }
-
-    #hostInfo_icon {
-        margin: 5px 0 15px;
-    }
-
-    /* Carte de l'appareil : même présentation que le widget du dashboard (core/template/dashboard/cmd.info.binary.Network.html) */
-    #hostInfo_icon {
-        --fbxNet-line: rgba(var(--contrast-color, 128, 128, 128), .18);
-        --fbxNet-soft: rgba(var(--contrast-color, 128, 128, 128), .07);
-        --fbxNet-accent: var(--logo-primary-color, rgb(150, 201, 39));
-    }
-
-    #hostInfo_icon .hostInfo_card {
-        position: relative;
-        display: inline-flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: flex-start;
-        width: 110px;
-        height: 110px;
-        padding: 8px 6px 6px;
-        box-sizing: border-box;
-        border: 1px solid var(--fbxNet-line);
-        border-radius: 12px;
-        background-color: var(--fbxNet-soft);
-    }
-
-    /* Connecté : bordure à la couleur du thème */
-    #hostInfo_icon .hostInfo_card.hostInfo_on {
-        border-color: var(--fbxNet-accent);
-    }
-
-    /* Zone de hauteur fixe : l'icône est toujours à la même hauteur, quel que soit le nom */
-    #hostInfo_icon .hostInfo_iconBox {
-        flex: none;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        height: 64px;
-    }
-
-    #hostInfo_icon .hostInfo_card img {
-        display: block;
-        max-height: 60px;
-        max-width: 84px;
-    }
-
-    #hostInfo_icon .hostInfo_card .hostInfo_fallback {
-        font-size: 44px;
-        opacity: .6;
-    }
-
-    /* Déconnecté : icône estompée */
-    #hostInfo_icon .hostInfo_off img,
-    #hostInfo_icon .hostInfo_off .hostInfo_fallback {
-        opacity: .45;
-    }
-
-    /* Thème sombre : les icônes de la box (gris foncé) sont inversées pour rester visibles */
-    body[data-theme*="Dark"] #hostInfo_icon .hostInfo_card img,
-    body[data-theme*="dark"] #hostInfo_icon .hostInfo_card img {
-        filter: invert(1);
-    }
-
-    #hostInfo_icon .hostInfo_name {
-        margin-top: 5px;
-        width: 100%;
-        font-size: 11px;
-        line-height: 1.15;
-        text-align: center;
-        word-break: break-word;
-        /* 2 lignes maximum (nom complet au survol) */
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-    }
-</style>
 
 <script>
+    // Styles communs des widgets et de cette fenêtre (desktop/css/widget.css), chargés une seule fois par page
+    if (!document.getElementById('fbx-widget-css')) {
+        var fbxCss = document.createElement('link');
+        fbxCss.id = 'fbx-widget-css';
+        fbxCss.rel = 'stylesheet';
+        fbxCss.href = 'plugins/Freebox_OS/desktop/css/widget.css';
+        document.head.appendChild(fbxCss);
+    }
     // Utilisateur non administrateur : affichage seul (aucune modification possible, refusée aussi côté serveur)
     var outilReseauReadOnly = <?php echo $readOnly ? 'true' : 'false'; ?>;
     // Même présentation pour tous : sans les droits, champs et boutons grisés

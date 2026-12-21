@@ -1,0 +1,126 @@
+/* Widgets Freebox_OS (Dashboard et mobile) : styles communs aux widgets dédiés et aux tuiles des appareils réseau.
+ * Chargé une seule fois par page par le script de chaque widget (balise link "fbx-widget-css").
+ * Racine du widget : classe fbx-widget, et fbx-mobile en version mobile. */
+
+/* ---------- Structure ---------- */
+.fbx-widget { min-width: 210px; }
+.fbx-widget .fbx-body { padding: 4px 8px 8px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+.fbx-widget .fbx-head { display: flex; align-items: center; gap: 8px; }
+.fbx-widget .fbx-head > i { font-size: 22px; color: rgb(205, 30, 37); }
+.fbx-widget .fbx-head > img { width: 32px; height: 32px; object-fit: contain; }
+.fbx-widget .fbx-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fbx-widget .fbx-muted { font-size: 11px; opacity: .7; overflow-wrap: anywhere; }
+.fbx-widget .fbx-section { display: flex; flex-direction: column; gap: 4px; }
+.fbx-widget .fbx-sep { border-top: 1px solid rgba(var(--contrast-color, 205, 205, 205), .16); padding-top: 8px; }
+.fbx-widget .fbx-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.fbx-widget .fbx-title > span:last-child { display: flex; gap: 4px; }
+.fbx-widget .fbx-tool { padding: 1px 6px; }
+
+/* ---------- Lignes d'info et barres ---------- */
+.fbx-widget .fbx-info { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+.fbx-widget .fbx-info > span:first-child { opacity: .7; overflow-wrap: anywhere; }
+.fbx-widget .fbx-info > span:last-child { text-align: right; overflow-wrap: anywhere; }
+.fbx-widget .fbx-info i, .fbx-widget .fbx-line > span i, .fbx-widget .fbx-switch > span i { width: 16px; margin-right: 6px; text-align: center; }
+.fbx-widget .fbx-alert { color: rgb(220, 70, 60); }
+.fbx-widget .fbx-bar { height: 4px; border-radius: 2px; background: rgba(var(--contrast-color, 205, 205, 205), .16); overflow: hidden; }
+.fbx-widget .fbx-bar > span { display: block; height: 100%; width: 0; border-radius: 2px; background: rgb(150, 201, 39); transition: width .3s; }
+.fbx-widget .fbx-bar.fbx-up > span { background: rgb(80, 140, 220); }
+.fbx-widget .fbx-bar.fbx-warn > span { background: rgb(240, 160, 60); }
+.fbx-widget .fbx-bar.fbx-full > span { background: rgb(220, 70, 60); }
+
+/* ---------- Interrupteurs, listes de choix, curseurs ---------- */
+.fbx-widget .fbx-switch { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+.fbx-widget .fbx-switch > i { font-size: 18px; }
+.fbx-widget .fbx-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.fbx-widget .fbx-line > span:first-child { white-space: nowrap; }
+.fbx-widget .fbx-line select { width: auto; flex: 0 1 auto; height: 28px; padding: 2px 6px; }
+.fbx-widget .fbx-slider { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: flex-end; }
+.fbx-widget .fbx-slider input { flex: 1; max-width: 140px; margin: 0; accent-color: rgb(150, 201, 39); }
+.fbx-widget .fbx-slider span { min-width: 38px; text-align: right; }
+
+/* ---------- Boutons : vert (appliquer, démarrer), rouge pâle (arrêter, redémarrer) ---------- */
+.fbx-widget .fbx-buttons { display: flex; gap: 6px; }
+.fbx-widget .fbx-buttons.fbx-vertical { flex-direction: column; }
+.fbx-widget .fbx-buttons > .btn { flex: 1; }
+/* .btn.fbx-… : passe avant le style des boutons mobiles */
+.fbx-widget .btn.fbx-start, .fbx-widget .btn.fbx-stop, .fbx-widget .btn.fbx-apply { color: rgb(22, 26, 31) !important; }
+.fbx-widget .btn.fbx-start, .fbx-widget .btn.fbx-apply { background: rgb(150, 201, 39) !important; border-color: rgb(150, 201, 39) !important; }
+.fbx-widget .btn.fbx-stop { background: rgb(240, 160, 155) !important; border-color: rgb(240, 160, 155) !important; }
+
+/* ---------- Listes dépliables ---------- */
+.fbx-widget .fbx-group { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; }
+.fbx-widget .fbx-group.fbx-empty { cursor: default; }
+.fbx-widget .fbx-group > span:first-child i { width: 16px; margin-right: 6px; text-align: center; }
+.fbx-widget .fbx-group > span:first-child i.fbx-arrow { width: 10px; margin: 0 0 0 4px; font-size: 10px; opacity: .6; }
+.fbx-widget .fbx-group > span:last-child { text-align: right; opacity: .8; }
+.fbx-widget .fbx-list { display: none; flex-direction: column; gap: 2px; padding-left: 22px; font-size: 11px; max-height: 120px; overflow-y: auto; }
+.fbx-widget .fbx-list.fbx-open { display: flex; }
+.fbx-widget .fbx-list > span { opacity: .7; overflow-wrap: anywhere; }
+.fbx-widget .fbx-list > span.fbx-new { opacity: 1; font-weight: bold; }
+
+/* ---------- Attente et lecture seule ---------- */
+.fbx-widget .fbx-wait, .fbx-widget button:disabled, .fbx-widget select:disabled, .fbx-widget input:disabled { opacity: .5; }
+
+/* ---------- Mobile : pleine largeur, rien ne dépasse, styles sans ceux du Dashboard ---------- */
+.fbx-widget.fbx-mobile { min-width: 0; width: 100% !important; max-width: 100% !important; height: auto !important; box-sizing: border-box; }
+.fbx-mobile .fbx-body { overflow: hidden; }
+.fbx-mobile .fbx-body * { min-width: 0; max-width: 100%; }
+.fbx-mobile .btn { -webkit-appearance: none; appearance: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; margin: 0 !important; padding: 0 10px; border-radius: 6px; border: 0; font-size: 14px !important; color: inherit !important; background: rgba(var(--contrast-color, 205, 205, 205), .07) !important; text-shadow: none !important; box-shadow: none !important; text-transform: none !important; }
+.fbx-mobile .btn.fbx-tool { min-height: 32px; min-width: 36px; padding: 0 8px; }
+.fbx-mobile .form-control { -webkit-appearance: none; appearance: none; height: 40px !important; margin: 0 !important; padding: 0 8px !important; font-size: 14px !important; border-radius: 6px !important; border: 1px solid rgba(var(--contrast-color, 205, 205, 205), .2) !important; background-color: rgba(var(--contrast-color, 205, 205, 205), .05) !important; color: inherit !important; box-shadow: none !important; box-sizing: border-box; }
+.fbx-mobile select.form-control { padding-right: 24px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='gray' stroke-width='1.5'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 8px center !important; }
+.fbx-mobile .label { padding: 2px 8px; border-radius: 10px; font-size: 11px; color: #fff; white-space: nowrap; background: rgb(140, 140, 140); }
+.fbx-mobile .label-info { background: rgb(80, 140, 220); }
+.fbx-mobile .label-success { background: rgb(150, 201, 39); }
+.fbx-mobile .label-danger { background: rgb(220, 70, 60); }
+.fbx-mobile .label-warning { background: rgb(240, 160, 60); }
+.fbx-mobile .icon_green { color: rgb(150, 201, 39); }
+.fbx-mobile .icon_blue { color: rgb(80, 140, 220); }
+.fbx-mobile .icon_red { color: rgb(220, 70, 60); }
+.fbx-mobile .fbx-slider input { -webkit-appearance: auto; appearance: auto; height: 28px; }
+.fbx-mobile .fbx-group { font-size: 13px; min-height: 28px; }
+
+/* ---------- Tuile d'un appareil réseau (widget de commande cmd.info.binary.Network) ---------- */
+/* Équipement réseau : grille de carrés centrée (dernière ligne alignée à gauche), couleurs du thème Jeedom (clair / sombre) */
+.eqLogic-widget .cmds:has(.fbxNet-tile) { --fbxNet-line: rgba(var(--contrast-color, 128, 128, 128), .18); --fbxNet-soft: rgba(var(--contrast-color, 128, 128, 128), .07); --fbxNet-hover: rgba(var(--contrast-color, 128, 128, 128), .14); --fbxNet-accent: var(--logo-primary-color, rgb(150, 201, 39)); display: grid !important; grid-template-columns: repeat(auto-fill, 80px); justify-content: center !important; gap: 6px; }
+.eqLogic-widget .cmds:has(.fbxNet-tile) > .cmd { margin: 0 !important; }
+/* Bouton "Rechercher les nouveaux appareils" et retours à la ligne : toute la largeur, centrés */
+.eqLogic-widget .cmds:has(.fbxNet-tile) > .cmd[data-type=action], .eqLogic-widget .cmds:has(.fbxNet-tile) > :not(.cmd) { grid-column: 1 / -1; justify-self: center; }
+.fbxNet-tile { display: flex; flex-direction: column; align-items: center; padding: 0; }
+.fbxNet-card { display: flex; flex-direction: column; align-items: center; width: 80px; height: 92px; padding: 5px 4px 6px; box-sizing: border-box; border: 1px solid var(--fbxNet-line); border-radius: 12px; background-color: var(--fbxNet-soft); transition: background-color .15s, border-color .15s; }
+.fbxNet-on .fbxNet-card { border-color: var(--fbxNet-accent); } /* connecté : bordure à la couleur du thème */
+.fbxNet-iconBox { flex: none; display: flex; align-items: center; justify-content: center; width: 100%; height: 52px; } /* hauteur fixe : icône toujours au même endroit */
+.fbxNet-card img { display: block; max-height: 48px; max-width: 66px; }
+body[data-theme*="Dark"] .fbxNet-card img, body[data-theme*="dark"] .fbxNet-card img { filter: invert(1); } /* icônes de la box (gris foncé) lisibles en thème sombre */
+.fbxNet-fallback { font-size: 34px; opacity: .6; }
+.fbxNet-off .fbxNet-card img, .fbxNet-off .fbxNet-fallback { opacity: .45; } /* déconnecté : icône estompée */
+.fbxNet-name { margin: 3px 0 0 0 !important; padding: 0 !important; width: 100%; text-align: center; }
+.fbxNet-name .cmdName { font-size: 9px; line-height: 1.15; white-space: normal; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } /* 2 lignes maximum */
+.fbxNet-ip { margin-top: 1px; max-width: 80px; font-size: 10px; font-style: italic; opacity: .7; text-align: center; word-break: break-all; line-height: 1.2; }
+/* Dashboard, clic : fenêtre outil réseau (curseur main sur toute la carte) */
+.fbxNet-click { cursor: pointer !important; }
+.fbxNet-click * { pointer-events: none; }
+.fbxNet-click:hover .fbxNet-card { background-color: var(--fbxNet-hover); }
+
+/* ---------- Fenêtre outil réseau (desktop/modal/outil.reseau.php) ---------- */
+/* Lecture seule : boutons grisés et non cliquables */
+#table_hostInfo a.btn.disabled, #table_redir a.btn.disabled { pointer-events: none; }
+/* Champs modifiables (type, listes blanche / noire, bail statique, Wake on LAN) : une seule ligne, le champ prend la place restante, boutons alignés à droite */
+#table_hostInfo .hostInfo_ctrl { display: flex; align-items: center; flex-wrap: nowrap; gap: 5px; }
+#table_hostInfo .hostInfo_ctrl .hostInfo_field { flex: 1 1 auto; min-width: 80px; width: auto; }
+#table_hostInfo .hostInfo_ctrl .hostInfo_macFilter { flex: none; width: 75px; }
+#table_hostInfo .hostInfo_ctrl .hostInfo_ip { flex: none; width: 140px; }
+#table_hostInfo .hostInfo_ctrl .hostInfo_button { flex: none; min-width: 105px; margin: 0; }
+/* Boutons de validation : même couleur que le bouton "Appliquer" du widget Gestion réseau, texte normal */
+#table_hostInfo .btn-success, #table_redir .btn-success { border: 0; border-radius: 6px; font-size: 13px; background: rgb(150, 201, 39) !important; color: rgb(22, 26, 31) !important; }
+#outilReseau_tabs .tab-pane::after { content: ''; display: table; clear: both; }
+/* Carte de l'appareil : même présentation que la tuile réseau du dashboard, en plus grand */
+#hostInfo_icon { margin: 5px 0 15px; --fbxNet-line: rgba(var(--contrast-color, 128, 128, 128), .18); --fbxNet-soft: rgba(var(--contrast-color, 128, 128, 128), .07); --fbxNet-accent: var(--logo-primary-color, rgb(150, 201, 39)); }
+#hostInfo_icon .hostInfo_card { position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-start; width: 110px; height: 110px; padding: 8px 6px 6px; box-sizing: border-box; border: 1px solid var(--fbxNet-line); border-radius: 12px; background-color: var(--fbxNet-soft); }
+#hostInfo_icon .hostInfo_card.hostInfo_on { border-color: var(--fbxNet-accent); } /* connecté : bordure à la couleur du thème */
+#hostInfo_icon .hostInfo_iconBox { flex: none; display: flex; align-items: center; justify-content: center; width: 100%; height: 64px; } /* hauteur fixe : icône toujours au même endroit */
+#hostInfo_icon .hostInfo_card img { display: block; max-height: 60px; max-width: 84px; }
+#hostInfo_icon .hostInfo_card .hostInfo_fallback { font-size: 44px; opacity: .6; }
+#hostInfo_icon .hostInfo_off img, #hostInfo_icon .hostInfo_off .hostInfo_fallback { opacity: .45; } /* déconnecté : icône estompée */
+body[data-theme*="Dark"] #hostInfo_icon .hostInfo_card img, body[data-theme*="dark"] #hostInfo_icon .hostInfo_card img { filter: invert(1); } /* thème sombre : icônes inversées */
+#hostInfo_icon .hostInfo_name { margin-top: 5px; width: 100%; font-size: 11px; line-height: 1.15; text-align: center; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } /* 2 lignes maximum */

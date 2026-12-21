@@ -22,7 +22,7 @@ class Free_Update
 {
     public static function UpdateAction($logicalId, $logicalId_type, $logicalId_name, $logicalId_value, $logicalId_conf, $logicalId_eq, $_options, $_cmd)
     {
-        if ($logicalId != 'refresh' && $logicalId != 'WakeonLAN') {
+        if ($logicalId != 'refresh') {
             //log::add('Freebox_OS', 'debug', '┌───────── Update commande ');
             //log::add('Freebox_OS', 'debug', '│ Connexion sur la freebox pour mise à jour de : ' . $logicalId_name);
         }
@@ -109,10 +109,7 @@ class Free_Update
                 if ($logicalId != 'refresh') {
                     Free_Update::update_network($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $update);
                 }
-                // A supprimer lors de la prochaine mise a jour
-                if ($logicalId != 'WakeonLAN') {
-                    Free_Refresh::RefreshInformation($logicalId_eq->getId());
-                }
+                Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'system':
                 Free_Update::update_system($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options);
@@ -621,63 +618,9 @@ class Free_Update
     }
     private static function update_network($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $network)
     {
-        $option = null;
         switch ($logicalId) {
             case "search":
                 Free_CreateEq::createEq($network, true);
-                break;
-            case "WakeonLAN":
-                // Commande a supprimer
-                log::add('Freebox_OS', 'ERROR', '│ ' . (__('METHODE OBSOLETE => MERCI DE REGARDER LA DOCUMENTATION', __FILE__)));
-                if ($_options['mac_address'] == null) {
-                    log::add('Freebox_OS', 'error', (__('Adresse mac vide', __FILE__)));
-                    break;
-                }
-                $option = array(
-                    "mac" => $_options['mac_address'],
-                    "password" => $_options['password']
-                );
-                $Free_API->universal_put(null, 'universal_put', $_options['mac_address'], null, 'lan/wol/pub/', null, $option);
-                break;
-            case "add_del_mac":
-                // Commande a supprimer
-                log::add('Freebox_OS', 'ERROR', '│ ' . (__('METHODE OBSOLETE => MERCI DE REGARDER LA DOCUMENTATION', __FILE__)));
-                if ($_options['ip'] == null || $_options['mac_address'] == null) {
-
-                    log::add('Freebox_OS', 'error', (__('IP ou adresse mac vide', __FILE__)));
-                    break;
-                }
-                $option = array(
-                    "mac" => $_options['mac_address'],
-                    "ip" => $_options['ip'],
-                    "comment" => $_options['comment']
-                );
-                if ($_options['function'] != 'device') {
-                    $Free_API->universal_put(null, 'universal_put', $_options['mac_address'], null, 'dhcp/static_lease/', $_options['function'], $option);
-                }
-                $option = array(
-                    "id" => 'ether-' . $_options['mac_address'],
-                    "primary_name" => $_options['name'],
-                    'host_type'  => $_options['type']
-                );
-                $Free_API->universal_put(null, 'universal_put', 'ether-' . $_options['mac_address'], null, 'lan/browser/pub/', 'PUT', $option);
-                break;
-            case "redir":
-                if ($_options['lan_ip'] == null) {
-                    log::add('Freebox_OS', 'error', (__('Adresse IP vide', __FILE__)));
-                    break;
-                }
-                $option = array(
-                    'enabled' =>  $_options['enable_lan'],
-                    'comment' =>  $_options['comment'],
-                    'lan_port' =>  $_options['lan_port'],
-                    'wan_port_end' =>  $_options['wan_port_end'],
-                    'wan_port_start' =>  $_options['wan_port_start'],
-                    'lan_ip' =>  $_options['lan_ip'],
-                    'ip_proto' => $_options['ip_proto'],
-                    'src_ip' =>  $_options['src_ip']
-                );
-                $Free_API->universal_put(null, 'universal_put', null, null, 'fw/redir', 'POST', $option);
                 break;
         }
     }

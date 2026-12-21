@@ -1,29 +1,14 @@
-<div class="eqLogic eqLogic-widget fbxS-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-share="#share_data#" style="#style#">
+<div class="eqLogic eqLogic-widget fbx-widget fbx-mobile fbxS-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-share="#share_data#" style="#style#">
 	<style>
-		.fbxS-widget { min-width: 0; width: 100% !important; max-width: 100% !important; height: auto !important; box-sizing: border-box; }
-		/* Rien ne dépasse de l'écran */
-		.fbxS-widget .fbxS-body { overflow: hidden; }
-		.fbxS-widget .fbxS-body * { min-width: 0; max-width: 100%; }
-		/* Mobile : boutons et couleurs sans les styles du Dashboard */
-		.fbxS-widget .form-control { -webkit-appearance: none; appearance: none; width: 100% !important; height: 40px !important; margin: 0 !important; padding: 0 24px 0 8px !important; font-size: 14px !important; border-radius: 6px !important; border: 1px solid rgba(var(--contrast-color, 205, 205, 205), .2) !important; background: rgba(var(--contrast-color, 205, 205, 205), .05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='gray' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 8px center !important; color: inherit !important; box-shadow: none !important; }
-		.fbxS-widget .btn { -webkit-appearance: none; appearance: none; display: flex; align-items: center; gap: 6px; min-height: 40px; margin: 0 !important; padding: 0 10px; border-radius: 6px; border: 0; font-size: 14px !important; color: inherit !important; background: rgba(var(--contrast-color, 205, 205, 205), .07) !important; text-shadow: none !important; box-shadow: none !important; text-transform: none !important; }
-		.fbxS-widget .label { padding: 2px 8px; border-radius: 10px; font-size: 11px; background: rgb(80, 140, 220); color: #fff; white-space: nowrap; }
-		.fbxS-widget .icon_green { color: rgb(150, 201, 39); }
-		.fbxS-widget .fbxS-body { padding: 4px 8px 8px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
-		.fbxS-widget .fbxS-head { display: flex; align-items: center; gap: 8px; }
-		.fbxS-widget .fbxS-head > i { font-size: 22px; color: rgb(205, 30, 37); }
-		.fbxS-widget .fbxS-head > b { flex: 1; min-width: 0; }
-		.fbxS-widget .fbxS-section { display: flex; flex-direction: column; gap: 4px; }
-		.fbxS-widget .fbxS-sep { border-top: 1px solid rgba(var(--contrast-color, 205, 205, 205), .16); padding-top: 8px; }
-		.fbxS-widget .fbxS-title { font-weight: 600; }
-		.fbxS-widget .fbxS-muted { font-size: 11px; opacity: .7; overflow-wrap: anywhere; } /* long chemin : coupé au lieu d'élargir le widget */
-		.fbxS-widget .fbxS-field { display: flex; flex-direction: column; gap: 3px; margin: 0; font-weight: normal; }
-		.fbxS-widget .fbxS-inline { flex-direction: row; align-items: center; gap: 8px; } /* libellé et liste sur la même ligne */
-		.fbxS-widget .fbxS-inline .form-control { flex: 1; width: auto !important; }
-		.fbxS-widget .fbxS-switch { display: flex; justify-content: space-between; align-items: center; width: 100%; }
-		.fbxS-widget .fbxS-switch > span i { width: 18px; margin-right: 6px; text-align: center; opacity: .8; }
-		.fbxS-widget .fbxS-switch > i { font-size: 18px; }
-		.fbxS-widget .fbxS-wait, .fbxS-widget .fbxS-switch:disabled { opacity: .5; }
+		/* Partages réseau : styles propres (styles communs : desktop/css/widget.css) */
+		.fbx-widget.fbxS-widget .fbx-head > b { flex: 1; min-width: 0; }
+		.fbx-widget.fbxS-widget .fbxS-title { font-weight: 600; }
+		.fbx-widget.fbxS-widget .fbxS-field { display: flex; flex-direction: column; gap: 3px; margin: 0; font-weight: normal; }
+		.fbx-widget.fbxS-widget .fbxS-inline { flex-direction: row; align-items: center; gap: 8px; } /* libellé et liste sur la même ligne */
+		.fbx-widget.fbxS-widget .fbxS-inline .form-control { flex: 1; width: auto !important; }
+		.fbx-widget.fbxS-widget.fbx-mobile .form-control { width: 100% !important; }
+		.fbx-widget.fbxS-widget.fbx-mobile .btn { justify-content: flex-start; }
+		.fbx-widget.fbxS-widget.fbx-mobile .fbx-switch { justify-content: space-between; }
 		/* Fenêtre accès authentifié (ajoutée à la page, hors du widget) */
 		.fbxS-modal { position: fixed; inset: 0; z-index: 1060; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .45); }
 		.fbxS-modal .fbxS-modalBox { display: flex; flex-direction: column; gap: 8px; width: 300px; max-width: 92vw; margin: 0; padding: 14px; border-radius: 8px; text-align: left; color: rgb(var(--contrast-color, 205, 205, 205)); background: var(--bg-modal-color, rgb(35, 35, 36)); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
@@ -39,31 +24,39 @@
 		<span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
 		<span>#name_display# <span class="object_name">#object_name#</span></span>
 	</center>
-	<div class="fbxS-body">
-		<div class="fbxS-head">
+	<div class="fbx-body">
+		<div class="fbx-head">
 			<i class="fas fa-share-alt"></i>
 			<b>#txt_title#</b>
 			<span class="label label-info fbxS-badge" title="#txt_badge#">#share_badge#</span>
 		</div>
 		<!-- Regroupement de Freebox OS : Partages Windows (groupe de travail, utilisateur), Partages Mac (icône finder, utilisateur), FTP, TFTP (chemin vers la racine) -->
-		<div class="fbxS-section fbxS-sep" data-group="windows">
+		<div class="fbx-section fbx-sep" data-group="windows">
 			<div class="fbxS-title">#txt_windows#</div>
 			#share_windows#
 		</div>
-		<div class="fbxS-section fbxS-sep" data-group="mac">
+		<div class="fbx-section fbx-sep" data-group="mac">
 			<div class="fbxS-title">#txt_mac#</div>
 			#share_mac#
-			<label class="fbxS-field fbxS-inline"><span class="fbxS-muted">#txt_finder#</span><select class="form-control input-sm fbxS-finder" data-role="none"></select></label>
+			<label class="fbxS-field fbxS-inline"><span class="fbx-muted">#txt_finder#</span><select class="form-control input-sm fbxS-finder" data-role="none"></select></label>
 		</div>
-		<div class="fbxS-section fbxS-sep" data-group="ftp">
+		<div class="fbx-section fbx-sep" data-group="ftp">
 			<div class="fbxS-title">#txt_ftp#</div>
 		</div>
-		<div class="fbxS-section fbxS-sep" data-group="tftp">
+		<div class="fbx-section fbx-sep" data-group="tftp">
 			<div class="fbxS-title">#txt_tftp#</div>
 		</div>
 	</div>
 	<script>
 		(function() {
+			// Styles communs des widgets (desktop/css/widget.css), chargés une seule fois par page
+			if (!document.getElementById('fbx-widget-css')) {
+				var fbxCss = document.createElement('link');
+				fbxCss.id = 'fbx-widget-css';
+				fbxCss.rel = 'stylesheet';
+				fbxCss.href = 'plugins/Freebox_OS/desktop/css/widget.css';
+				document.head.appendChild(fbxCss);
+			}
 			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
 			if (!root) return;
 			// Rafraîchir : exécute la commande "refresh" de l'équipement (un seul envoi par clic) ; icône retirée si l'équipement n'a pas de commande "refresh"
@@ -114,15 +107,15 @@
 					event.preventDefault();
 					if (user.value.trim() === '') { error.textContent = T.noUser; user.focus(); return; }
 					apply.disabled = true;
-					button.classList.add('fbxS-wait');
+					button.classList.add('fbx-wait');
 					fetch('plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php', {method: 'POST', credentials: 'same-origin', body: new URLSearchParams({action: 'NetshareLogon', id: root.getAttribute('data-eqLogic_id'), type: type, user: user.value.trim(), password: password.value})})
 						.then(function(r) { return r.json(); })
 						.then(function(res) {
-							if (!res || res.state != 'ok') { error.textContent = (res && res.result) || ''; apply.disabled = false; button.classList.remove('fbxS-wait'); return; }
+							if (!res || res.state != 'ok') { error.textContent = (res && res.result) || ''; apply.disabled = false; button.classList.remove('fbx-wait'); return; }
 							users[type] = user.value.trim();
 							close();
 						})
-						.catch(function(err) { error.textContent = String(err); apply.disabled = false; button.classList.remove('fbxS-wait'); });
+						.catch(function(err) { error.textContent = String(err); apply.disabled = false; button.classList.remove('fbx-wait'); });
 				});
 				document.body.appendChild(modal);
 				user.focus();
@@ -142,19 +135,19 @@
 				print.button.title = locked ? T.noPrint : (admin ? '' : T.readOnly);
 			};
 			var run = function(id, button) {
-				button.classList.add('fbxS-wait');
+				button.classList.add('fbx-wait');
 				jeedom.cmd.execute({id: id, error: function(error) {
-					button.classList.remove('fbxS-wait');
+					button.classList.remove('fbx-wait');
 					if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
 				}});
 			};
 			// Un interrupteur par réglage : clic = commande Activer ou Désactiver selon l'état actuel, état suivi en direct par la commande info
 			list.forEach(function(item) {
-				var box = root.querySelector('.fbxS-section[data-group="' + item.group + '"]');
+				var box = root.querySelector('.fbx-section[data-group="' + item.group + '"]');
 				if (!box) return;
 				var button = document.createElement('button');
 				button.type = 'button';
-				button.className = 'btn btn-default btn-sm fbxS-switch';
+				button.className = 'btn btn-default btn-sm fbx-switch';
 				button.setAttribute('data-role', 'none');
 				button.setAttribute('role', 'switch');
 				var text = document.createElement('span');
@@ -172,7 +165,7 @@
 					item.value = (value == 1) ? 1 : 0;
 					button.setAttribute('aria-checked', item.value ? 'true' : 'false');
 					icon.className = item.value ? 'fas fa-toggle-on icon_green' : 'fas fa-toggle-off';
-					button.classList.remove('fbxS-wait');
+					button.classList.remove('fbx-wait');
 					count();
 					printRule();
 				};
@@ -207,11 +200,11 @@
 				paint(item.value);
 			});
 			// Partages Mac : bouton Authentification (pas d'interrupteur sur la Freebox), fenêtre nom d'utilisateur + mot de passe
-			var macBox = root.querySelector('.fbxS-section[data-group="mac"]');
-			if (macBox && macBox.querySelector('.fbxS-switch')) {
+			var macBox = root.querySelector('.fbx-section[data-group="mac"]');
+			if (macBox && macBox.querySelector('.fbx-switch')) {
 				var macAuth = document.createElement('button');
 				macAuth.type = 'button';
-				macAuth.className = 'btn btn-default btn-sm fbxS-switch';
+				macAuth.className = 'btn btn-default btn-sm fbx-switch';
 				macAuth.setAttribute('data-role', 'none');
 				macAuth.innerHTML = '<span><i class="fas fa-key"></i></span><i class="fas fa-pen"></i>';
 				macAuth.querySelector('span').appendChild(document.createTextNode(T.logon));
@@ -239,9 +232,9 @@
 					finderSelect.title = T.readOnly;
 				}
 				finderSelect.addEventListener('change', function() {
-					finderSelect.classList.add('fbxS-wait');
+					finderSelect.classList.add('fbx-wait');
 					jeedom.cmd.execute({id: finder.id, value: {select: finderSelect.value}, error: function(error) {
-						finderSelect.classList.remove('fbxS-wait');
+						finderSelect.classList.remove('fbx-wait');
 						if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
 					}});
 				});
@@ -249,15 +242,15 @@
 					jeedom.cmd.addUpdateFunction(finder.state, function(_options) {
 						if (!document.body.contains(finderSelect)) return;
 						finderSelect.value = String((_options.value !== undefined) ? _options.value : _options.display_value).toLowerCase();
-						finderSelect.classList.remove('fbxS-wait');
+						finderSelect.classList.remove('fbx-wait');
 					});
 				}
 			} else {
 				finderSelect.closest('.fbxS-field').style.display = 'none';
 			}
 			printRule();
-			root.querySelectorAll('.fbxS-section').forEach(function(box) {
-				if (!box.querySelector('.fbxS-switch')) box.style.display = 'none'; // aucune commande dans ce groupe
+			root.querySelectorAll('.fbx-section').forEach(function(box) {
+				if (!box.querySelector('.fbx-switch')) box.style.display = 'none'; // aucune commande dans ce groupe
 			});
 		})();
 	</script>

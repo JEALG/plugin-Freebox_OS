@@ -1,23 +1,23 @@
-<div class="eqLogic eqLogic-widget allowResize fbxM-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-mgt="#mgt_data#" style="width:#width#;height:#height#;#style#">
+<div class="eqLogic eqLogic-widget allowResize fbx-widget fbxM-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-mgt="#mgt_data#" style="width:#width#;height:#height#;#style#">
 	<style>
-		.fbxM-widget { min-width: 330px; }
-		.fbxM-widget .fbxM-body { padding: 4px 10px 10px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
-		.fbxM-widget .fbxM-head { display: flex; align-items: center; gap: 10px; }
-		.fbxM-widget .fbxM-head > i { font-size: 28px; color: rgb(205, 30, 37); }
-		.fbxM-widget .fbxM-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-		.fbxM-widget .fbxM-section, .fbxM-widget .fbxM-fields, .fbxM-widget .fbxM-field { display: flex; flex-direction: column; gap: 4px; margin: 0; font-weight: normal; }
-		.fbxM-widget .fbxM-sep { border-top: 1px solid rgba(var(--contrast-color, 205, 205, 205), .16); padding-top: 8px; }
-		.fbxM-widget .fbxM-muted, .fbxM-widget .fbxM-field > span, .fbxM-widget .fbxM-hint { font-size: 11px; opacity: .7; }
-		.fbxM-widget .fbxM-value { white-space: nowrap; }
-		.fbxM-widget .fbxM-hostInfo { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; }
-		.fbxM-widget .fbxM-hostInfo i { margin-right: 3px; }
-		.fbxM-widget .fbxM-loading, .fbxM-widget .fbxM-wait { opacity: .5; }
-		.fbxM-widget .fbxM-error { border-color: rgb(220, 70, 60) !important; }
-		.fbxM-widget .fbxM-hint.fbxM-bad { color: rgb(220, 70, 60); opacity: 1; }
-		.fbxM-widget .fbxM-apply { height: 34px; border: 0; border-radius: 6px; font-size: 13px !important; font-weight: 600; background: rgb(150, 201, 39) !important; color: rgb(22, 26, 31) !important; }
-		.fbxM-widget .fbxM-apply:disabled { opacity: .6; }
-		.fbxM-widget .fbxM-switch { display: flex; justify-content: space-between; align-items: center; width: 100%; }
-		.fbxM-widget .fbxM-switch i { font-size: 18px; }
+		/* Gestion réseau : styles propres (styles communs : desktop/css/widget.css) */
+		.fbx-widget.fbxM-widget:not(.fbx-mobile) { min-width: 330px; }
+		.fbx-widget.fbxM-widget .fbx-body { padding: 4px 10px 10px; }
+		.fbx-widget.fbxM-widget .fbx-head { gap: 10px; }
+		.fbx-widget.fbxM-widget .fbx-head > i { font-size: 28px; }
+		.fbx-widget.fbxM-widget .fbxM-fields, .fbx-widget.fbxM-widget .fbxM-field { display: flex; flex-direction: column; gap: 4px; margin: 0; font-weight: normal; }
+		.fbx-widget.fbxM-widget .fbxM-field > span, .fbx-widget.fbxM-widget .fbxM-hint { font-size: 11px; opacity: .7; }
+		.fbx-widget.fbxM-widget .fbx-muted { overflow-wrap: normal; }
+		.fbx-widget.fbxM-widget .fbxM-value { white-space: nowrap; }
+		.fbx-widget.fbxM-widget .fbxM-hostInfo { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; }
+		.fbx-widget.fbxM-widget .fbxM-hostInfo i { margin-right: 3px; }
+		.fbx-widget.fbxM-widget .fbxM-loading { opacity: .5; }
+		.fbx-widget.fbxM-widget .fbxM-error { border-color: rgb(220, 70, 60) !important; }
+		.fbx-widget.fbxM-widget .fbxM-hint.fbxM-bad { color: rgb(220, 70, 60); opacity: 1; }
+		.fbx-widget.fbxM-widget .fbxM-apply { height: 34px; border: 0; border-radius: 6px; font-size: 13px !important; font-weight: 600; }
+		.fbx-widget.fbxM-widget .fbxM-apply:disabled { opacity: .6; }
+		.fbx-widget.fbxM-widget.fbx-mobile .form-control { width: 100% !important; height: 36px !important; }
+		.fbx-widget.fbxM-widget.fbx-mobile .btn { min-height: 36px; }
 	</style>
 	<center class="widget-name">
 		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
@@ -25,8 +25,8 @@
 		<span class="reportModeVisible">#name_display# <span class="object_name">#object_name#</span></span>
 		<a href="#eqLink#" class="reportModeHidden">#name_display# <span class="object_name">#object_name#</span></a>
 	</center>
-	<div class="fbxM-body">
-		<div class="fbxM-head">
+	<div class="fbx-body">
+		<div class="fbx-head">
 			<i class="fas fa-sitemap"></i>
 			<div>
 				<b>#txt_title#</b>
@@ -34,25 +34,33 @@
 			</div>
 			#mgt_badge#
 		</div>
-		<div class="fbxM-section">
+		<div class="fbx-section">
 			<div class="fbxM-field"><span>#txt_device#</span>
 				<input type="search" class="form-control input-sm fbxM-search" data-role="none" autocomplete="off" placeholder="#txt_search#" aria-label="#txt_search#"/>
 				<select class="form-control input-sm fbxM-host" data-role="none" aria-label="#txt_device#"></select>
 			</div>
 			<div class="fbxM-hostInfo"></div>
 		</div>
-		<div class="fbxM-section fbxM-sep">
+		<div class="fbx-section fbx-sep">
 			<label class="fbxM-field"><span>#txt_action#</span><select class="form-control input-sm fbxM-method" data-role="none"></select></label>
 			<div class="fbxM-fields"></div>
 			<div class="fbxM-hint" aria-live="polite"></div>
-			<button type="button" class="btn btn-success btn-sm fbxM-apply" data-role="none"><i class="fas fa-check"></i> <span class="fbxM-applyLabel">#txt_apply#</span></button>
+			<button type="button" class="btn btn-success btn-sm fbx-apply fbxM-apply" data-role="none"><i class="fas fa-check"></i> <span class="fbxM-applyLabel">#txt_apply#</span></button>
 		</div>
-		<div class="fbxM-section fbxM-sep fbxM-dhcp">
-			<div class="fbxM-muted">#txt_dhcp#</div>
+		<div class="fbx-section fbx-sep fbxM-dhcp">
+			<div class="fbx-muted">#txt_dhcp#</div>
 		</div>
 	</div>
 	<script>
 		(function() {
+			// Styles communs des widgets (desktop/css/widget.css), chargés une seule fois par page
+			if (!document.getElementById('fbx-widget-css')) {
+				var fbxCss = document.createElement('link');
+				fbxCss.id = 'fbx-widget-css';
+				fbxCss.rel = 'stylesheet';
+				fbxCss.href = 'plugins/Freebox_OS/desktop/css/widget.css';
+				document.head.appendChild(fbxCss);
+			}
 			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
 			if (!root) return;
 			// Rafraîchir : exécute la commande "refresh" de l'équipement (un seul envoi par clic) ; icône retirée si l'équipement n'a pas de commande "refresh"
@@ -355,7 +363,7 @@
 			(d.dhcp || []).forEach(function(option) {
 				var button = document.createElement('button');
 				button.type = 'button';
-				button.className = 'btn btn-default btn-sm fbxM-switch';
+				button.className = 'btn btn-default btn-sm fbx-switch';
 				button.setAttribute('data-role', 'none');
 				button.setAttribute('role', 'switch');
 				var text = document.createElement('span');
@@ -366,13 +374,13 @@
 				var paint = function(value) {
 					button.setAttribute('aria-checked', (value == 1) ? 'true' : 'false');
 					icon.className = (value == 1) ? 'fas fa-toggle-on icon_green' : 'fas fa-toggle-off';
-					button.classList.remove('fbxM-wait');
+					button.classList.remove('fbx-wait');
 				};
 				paint(option.value);
 				button.addEventListener('click', function() {
-					button.classList.add('fbxM-wait');
+					button.classList.add('fbx-wait');
 					jeedom.cmd.execute({id: option.toggle, error: function(error) {
-						button.classList.remove('fbxM-wait');
+						button.classList.remove('fbx-wait');
 						if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
 					}});
 				});
