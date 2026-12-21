@@ -47,13 +47,16 @@
 		(function() {
 			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
 			if (!root) return;
-			// Rafraîchir (commande "refresh" de l'équipement, si elle est visible)
+			// Rafraîchir : exécute la commande "refresh" de l'équipement (un seul envoi par clic) ; icône retirée si l'équipement n'a pas de commande "refresh"
 			var refresh = root.querySelector('.widget-name .refresh');
 			if (refresh) {
-				if ('#refresh_id#' !== '') {
-					refresh.addEventListener('click', function() { jeedom.cmd.execute({id: '#refresh_id#'}); });
-				} else {
+				if ('#refresh_id#' === '') {
 					refresh.remove();
+				} else {
+					refresh.onclick = function(event) {
+						event.stopPropagation();
+						jeedom.cmd.execute({id: '#refresh_id#'});
+					};
 				}
 			}
 			var d = {};

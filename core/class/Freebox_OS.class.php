@@ -1020,6 +1020,9 @@ class Freebox_OS extends eqLogic
 		if (!is_array($replace)) {
 			return $replace;
 		}
+		// Bouton Rafraîchir toujours affiché, que la commande "refresh" soit visible ou non
+		$refreshCmd = $this->getCmd('action', 'refresh');
+		$replace['#refresh_id#'] = is_object($refreshCmd) ? $refreshCmd->getId() : '';
 		$esc = function ($_text) {
 			return htmlspecialchars((string) $_text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 		};
