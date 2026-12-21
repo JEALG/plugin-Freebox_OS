@@ -701,6 +701,23 @@ class Free_CreateEq
 
     // Liste des types de périphériques (lan/browser/types) et téléchargement des icônes
     // $_refresh = true (Free_Refresh::refresh_management) : liste seule, sans icônes ni log détaillé
+    // Nom d'appareil réseau utilisable comme nom de commande Jeedom (caractères interdits remplacés)
+    public static function cleanHostName($name)
+    {
+        $replace_device_type = array(
+            ' ' => ' ',
+            '/' => ' ',
+            '/\'+/' => ' ',
+            '\\' => ' ',
+            'É' => 'E',
+            '\"' => ' ',
+            "\'" => ' ',
+            "[" => '',
+            "]" => '',
+            "'" => ' '
+        );
+        return str_replace(array_keys($replace_device_type), $replace_device_type, (string) $name);
+    }
     public static function createEq_management_types($destDir = null, $_refresh = false)
     {
         log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . ($_refresh ? __('Recherche des types de périphériques', __FILE__) : __('Recherche des types de périphériques et icônes des équipements', __FILE__)) . ' ::/fg: ');
@@ -899,7 +916,8 @@ class Free_CreateEq
         // Pour test Visibilité
         $_IsVisible = 0;
         log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $_networkname . ': ──');
-        $EqLogic = Freebox_OS::AddEqLogic($_networkname, $_networkID, 'default', false, null, null, null, '*/5 * * * *');
+        // Cron par défaut : 2 fois par heure si le WebSocket met déjà à jour en temps réel, sinon toutes les 5 min
+        $EqLogic = Freebox_OS::AddEqLogic($_networkname, $_networkID, 'default', false, null, null, null, Freebox_OS::networkDefaultCron());
         $EqLogic->AddCommand(__('Rechercher les nouveaux appareils', __FILE__), 'search', 'action', 'other',  $templatecore_V4 . 'line', null, null, true, 'default', 'default', 0, $icon_search, true, 'default', 'default',  $order++, '0', $updateWidget, false, null, true, null, null, null, null, null, null, null, true);
         log::add('Freebox_OS', 'debug', '└────────────────────');
     }
@@ -1017,19 +1035,7 @@ class Free_CreateEq
 
             foreach ($result_network as $result) {
                 if ($result['primary_name'] != '') {
-                    $replace_device_type = array(
-                        ' ' => ' ',
-                        '/' => ' ',
-                        '/\'+/' => ' ',
-                        '\\' => ' ',
-                        'É' => 'E',
-                        '\"' => ' ',
-                        "\'" => ' ',
-                        "[" => '',
-                        "]" => '',
-                        "'" => ' '
-                    );
-                    $result['primary_name'] = str_replace(array_keys($replace_device_type), $replace_device_type, $result['primary_name']);
+                    $result['primary_name'] = self::cleanHostName($result['primary_name']);
                     if ($updatename_disable == 0) {
                         $updatename = true; // mise à jour automatique des noms des commandes
                     } else {

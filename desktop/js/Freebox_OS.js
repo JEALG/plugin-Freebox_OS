@@ -406,6 +406,7 @@ function setupCron($icon, $icon_type) {
 				$icon = $icon_type;
 			}
 			// Affichage par défaut
+			$('.WS_STATUS').hide();
 			$('.IPV').hide();
 			$('.ADD_EQLOGIC').hide();
 			$('#CRON_TILES').show();
@@ -415,6 +416,7 @@ function setupCron($icon, $icon_type) {
 				case 'networkwifiguest':
 					$('.IPV').show();
 					$('.ADD_EQLOGIC').show();
+					showWebSocketStatus('LAN');
 					break;
 				case 'disk':
 				case 'homeadapters':
@@ -432,8 +434,10 @@ function setupCron($icon, $icon_type) {
 				case 'player':
 				case 'netshare':
 				case 'management':
-				case 'VM':
 					// Équipements standards : affichage par défaut
+					break;
+				case 'VM':
+					showWebSocketStatus('VM');
 					break;
 				default:
 					// Tiles : cron propre masqué si le cron global des tiles est actif
@@ -443,6 +447,56 @@ function setupCron($icon, $icon_type) {
 					}
 					break;
 			}
+		}
+	});
+}
+
+// État du WebSocket (LAN : appareils réseau, VM : machines virtuelles) sur la page de l'équipement
+function showWebSocketStatus(type) {
+	$('.WS_STATUS').show();
+	$('#span_wsStatus').attr('class', 'label label-default').text('{{Chargement...}}');
+	$('#span_wsStatusInfo').text('');
+	$.ajax({
+		type: "POST",
+		url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
+		data: {
+			action: "GetWebSocketStatus",
+			type: type
+		},
+		dataType: 'json',
+		global: false,
+		error: function () {
+			$('#span_wsStatus').attr('class', 'label label-default').text('{{Inconnu}}');
+		},
+		success: function (data) {
+			if (data.state != 'ok') {
+				$('#span_wsStatus').attr('class', 'label label-default').text('{{Inconnu}}');
+				return;
+			}
+			var ws = data.result;
+			var label = {
+				connected: ['label-success', '{{Actif}}'],
+				disconnected: ['label-warning', '{{Déconnecté}}'],
+				stopped: ['label-danger', '{{Arrêté}}'],
+				incompatible: ['label-default', '{{Non disponible}}']
+			}[ws.status] || ['label-default', '{{Inconnu}}'];
+			var info = '';
+			switch (ws.status) {
+				case 'connected':
+					info = '{{Connecté depuis le}} ' + ws.since;
+					break;
+				case 'disconnected':
+					info = '{{Reconnexion en cours}}' + (ws.reason ? ' (' + ws.reason + ')' : '');
+					break;
+				case 'stopped':
+					info = '{{Le démon est arrêté}}';
+					break;
+				case 'incompatible':
+					info = (type == 'LAN') ? '{{Box non compatible ou en mode bridge : relancer le scan des équipements standards}}' : '{{Box non compatible avec les VM}}';
+					break;
+			}
+			$('#span_wsStatus').attr('class', 'label ' + label[0]).text(label[1]);
+			$('#span_wsStatusInfo').text(info);
 		}
 	});
 }

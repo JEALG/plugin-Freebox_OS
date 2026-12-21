@@ -192,7 +192,7 @@ class Free_Update
 
     private static function update_download($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options)
     {
-        $result = $Free_API->universal_get('download', null, null, 'stats/');
+        $result = $Free_API->universal_get('universalAPI', null, null, 'downloads/stats');
         if ($result != false) {
             switch ($logicalId) {
                 case "stop_dl":
@@ -785,7 +785,8 @@ class Free_Update
                 $Free_API->universal_put(null, 'universal_put', null, null, 'player/' . $ID_Player .  $playerURL, 'POST', $option);
                 break;
             default:
-                $Free_API->universal_put($logicalId, 'player_ID_ctrl', $logicalId_eq->getConfiguration('action'), null, $_options);
+                // Aucune requête Freebox pour cette commande (l'ancien type « player_ID_ctrl » n'existait pas dans universal_put)
+                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Commande Player non gérée', __FILE__)) . ' : ' . $logicalId);
                 break;
         }
     }
@@ -808,6 +809,7 @@ class Free_Update
                         }
                     }
                 }
+                break;
             case 'voicemail_call':
                 $result = $Free_API->universal_get('universalAPI', null, null, 'call/voicemail', true, true, true);
                 if (isset($result['success'])) {

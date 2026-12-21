@@ -298,6 +298,15 @@ $eqLogics = eqLogic::byType($plugin->getId());
 									</div>
 								</div>
 							</div>
+							<div class="form-group WS_STATUS" style="display:none;">
+								<label class="col-sm-4 control-label">{{WebSocket}}
+									<sup><i class="fas fa-question-circle" title="{{Mise à jour en temps réel par la Freebox (connexion / déconnexion des appareils, état des VM). Le rafraîchissement périodique reste actif en complément.}}"></i></sup>
+								</label>
+								<div class="col-sm-6">
+									<span id="span_wsStatus" class="label label-default" style="font-size:1em;">{{Chargement...}}</span>
+									<small id="span_wsStatusInfo" class="text-muted" style="margin-left:5px;"></small>
+								</div>
+							</div>
 							<div class="form-group IPV">
 								<label class="col-sm-4 control-label">{{Affichage IP sur le widget}}
 									<sup><i class="fas fa-question-circle" title="{{Si la case est cochée cela affiche l'IPv4 our l'IPv6 sur le widget}}"></i></sup>
@@ -309,10 +318,10 @@ $eqLogics = eqLogic::byType($plugin->getId());
 							</div>
 							<div class="form-group IPV">
 								<label class="col-sm-4 control-label">{{Mise à jour des noms}}
-									<sup><i class="fas fa-question-circle" title="{{Il est déconseillé de le faire, cela peut poser des problèmes en cas de commande en double)}}"></i></sup>
+									<sup><i class="fas fa-question-circle" title="{{Cochez pour conserver les noms donnés dans Jeedom. Sinon, les commandes prennent le nom de l'appareil défini dans la Freebox (lors du scan et des changements d'état). En cas de nom en double, le type de connexion ou l'adresse MAC est ajouté.}}"></i></sup>
 								</label>
 								<div class="col-sm-6">
-									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" title="Désactiver la mise à jour des noms" data-l1key="configuration" data-l2key="UpdateName" />{{Désactiver}}</label>
+									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" title="{{Conserver les noms donnés dans Jeedom (pas de mise à jour depuis la Freebox)}}" data-l1key="configuration" data-l2key="UpdateName" />{{Conserver les noms Jeedom}}</label>
 								</div>
 							</div>
 							<div class="form-group IPV">

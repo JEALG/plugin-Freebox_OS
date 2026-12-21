@@ -35,6 +35,10 @@ class Free_WS
     const PING_INTERVAL = 30;
     /** Délai sans aucune donnée reçue avant de considérer la connexion perdue (secondes) */
     const DEAD_TIMEOUT = 90;
+    /** Clé de cache de l'état de la connexion (lu par Freebox_OS::getWebSocketStatus) */
+    const STATUS_KEY = 'Freebox_OS::ws_status';
+    /** Intervalle minimal d'écriture de l'état en cache (secondes) */
+    const STATUS_INTERVAL = 30;
 
     private $socket = null;
     private $buffer = '';
@@ -59,6 +63,13 @@ class Free_WS
             $ws->connect(self::getSessionToken());
             $ws->send(json_encode(array('action' => 'register', 'events' => $events)));
             log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Connecté, abonnement aux événements', __FILE__) . ' : ' . implode(', ', $events));
+            $connectedAt = time();
+            self::saveStatus(true, $connectedAt, $events);
+            // (Re)connexion : rafraîchissement complet des équipements réseau pour rattraper les événements manqués pendant la coupure
+            if (in_array('LAN', Freebox_OS::getWebSocketTypes())) {
+                self::resyncNetwork();
+            }
+            $lastStatus = time();
 
             $lastPing = time();
             while (true) {
@@ -91,13 +102,53 @@ class Free_WS
                     $ws->sendFrame(0x9, 'ping');
                     $lastPing = time();
                 }
+                // État « connecté » rafraîchi régulièrement (preuve que la connexion est vivante)
+                if (time() - $lastStatus >= self::STATUS_INTERVAL) {
+                    self::saveStatus(true, $connectedAt, $events);
+                    $lastStatus = time();
+                }
             }
         } catch (Throwable $e) {
             log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Déconnecté', __FILE__) . ' : ' . $e->getMessage());
+            self::saveStatus(false, null, array(), $e->getMessage());
         }
         $ws->close();
         // Sortie de la boucle sur demande d'arrêt : fin du processus (sinon le démon Jeedom rappellerait run())
         Freebox_OS::cronExitIfStopRequested('Freebox_WebSocket');
+    }
+
+    /**
+     * Rafraîchissement des équipements réseau actifs (appelé à chaque connexion du WebSocket).
+     */
+    private static function resyncNetwork()
+    {
+        $logicalinfo = Freebox_OS::getlogicalinfo();
+        foreach (array($logicalinfo['networkID'], $logicalinfo['networkwifiguestID']) as $logicalId) {
+            $eqLogic = eqLogic::byLogicalId($logicalId, 'Freebox_OS');
+            if (!is_object($eqLogic) || !$eqLogic->getIsEnable()) {
+                continue;
+            }
+            try {
+                log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Resynchronisation après connexion', __FILE__) . ' : ' . $eqLogic->getName());
+                Free_Refresh::RefreshInformation($eqLogic->getId());
+            } catch (Throwable $e) {
+                log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Resynchronisation impossible', __FILE__) . ' : ' . $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * État de la connexion en cache : connecté ou non, depuis quand, dernier signe de vie, événements suivis.
+     */
+    public static function saveStatus($connected, $connectedAt = null, $events = array(), $reason = '')
+    {
+        cache::set(self::STATUS_KEY, array(
+            'connected' => $connected,
+            'since' => $connected ? $connectedAt : time(),
+            'last' => time(),
+            'events' => $events,
+            'reason' => $reason
+        ), 0);
     }
 
     /**
@@ -181,6 +232,56 @@ class Free_WS
     /**
      * Présence d'un appareil (LanHost) dans les équipements « Appareils connectés » et « Wifi Invité ».
      */
+    // Meilleure adresse d'une famille (ipv4 / ipv6) : active, puis joignable, puis la plus récente
+    private static function bestAddress($host, $af)
+    {
+        $address = null;
+        $bestScore = -1;
+        $bestActivity = -1;
+        foreach (($host['l3connectivities'] ?? array()) as $l3) {
+            if (($l3['af'] ?? '') !== $af || empty($l3['addr'])) {
+                continue;
+            }
+            $score = !empty($l3['active']) ? 2 : (!empty($l3['reachable']) ? 1 : 0);
+            $activity = (int) ($l3['last_activity'] ?? 0);
+            if ($score > $bestScore || ($score === $bestScore && $activity > $bestActivity)) {
+                $address = $l3['addr'];
+                $bestScore = $score;
+                $bestActivity = $activity;
+            }
+        }
+        return $address;
+    }
+
+    // Nouveau nom de commande d'après le nom Freebox (mêmes règles que le scan), ou null si inchangé
+    private static function networkCmdName($eqLogic, $cmd, $host, $mac)
+    {
+        $name = trim(Free_CreateEq::cleanHostName($host['primary_name'] ?? ''));
+        if ($name === '') {
+            return null;
+        }
+        $current = $cmd->getName();
+        // Nom déjà correct (éventuellement avec le suffixe de connexion ajouté lors d'un doublon)
+        if ($current === $name || strpos($current, $name . ' (') === 0 || $current === $name . '(Wifi)' || $current === $name . '(Ethernet)') {
+            return null;
+        }
+        $isTaken = function ($candidate) use ($eqLogic, $cmd) {
+            $other = cmd::byEqLogicIdCmdName($eqLogic->getId(), $candidate);
+            return is_object($other) && $other->getId() != $cmd->getId();
+        };
+        $newName = $name;
+        if ($isTaken($newName)) {
+            // Doublon : ajout du type de connexion, sinon de l'adresse MAC, puis de l'identifiant
+            $connectivity = $host['access_point']['connectivity_type'] ?? null;
+            $suffix = ($connectivity != null) ? ucwords($connectivity) : (($mac != null) ? $mac : $host['id']);
+            $newName = $name . ' (' . $suffix . ')';
+            if ($isTaken($newName)) {
+                $newName .= ' - (' . $host['id'] . ')';
+            }
+        }
+        return ($newName !== $current) ? $newName : null;
+    }
+
     private static function updateLanHost($host, $reachableEvent, $data = array())
     {
         if (empty($host['id'])) {
@@ -193,21 +294,16 @@ class Free_WS
         }
         // « active » reflète l'état global de l'appareil (une adresse peut disparaître sans qu'il soit déconnecté)
         $active = isset($host['active']) ? (bool) $host['active'] : $reachableEvent;
-        // IPv4 de l'appareil : priorité à l'adresse active, puis joignable, puis la plus récente
-        $ipv4 = null;
-        $bestScore = -1;
-        $bestActivity = -1;
-        foreach (($host['l3connectivities'] ?? array()) as $l3) {
-            if (($l3['af'] ?? '') !== 'ipv4' || empty($l3['addr'])) {
-                continue;
-            }
-            $score = !empty($l3['active']) ? 2 : (!empty($l3['reachable']) ? 1 : 0);
-            $activity = (int) ($l3['last_activity'] ?? 0);
-            if ($score > $bestScore || ($score === $bestScore && $activity > $bestActivity)) {
-                $ipv4 = $l3['addr'];
-                $bestScore = $score;
-                $bestActivity = $activity;
-            }
+        // Adresses de l'appareil : priorité à l'adresse active, puis joignable, puis la plus récente
+        $ipv4 = self::bestAddress($host, 'ipv4');
+        $ipv6 = self::bestAddress($host, 'ipv6');
+        // Autres infos de la fiche envoyée par la Freebox (mêmes champs que le rafraîchissement périodique)
+        $mac = (($host['l2ident']['type'] ?? '') === 'mac_address') ? ($host['l2ident']['id'] ?? null) : null;
+        $wifiband = $host['access_point']['wifi_information']['band'] ?? null;
+        $category = null;
+        if (!empty($host['host_type'])) {
+            $typesInfo = Free_Refresh::networkTypesInfo();
+            $category = (string) ($typesInfo['category'][$host['host_type']] ?? '');
         }
         $logicalinfo = Freebox_OS::getlogicalinfo();
         $found = false;
@@ -227,19 +323,52 @@ class Free_WS
                 $cmd->setConfiguration('IPV4', $ipv4);
                 $save = true;
             }
+            // Nom de la commande : suit le nom de la Freebox, sauf si « Mise à jour des noms » est désactivée sur l'équipement
+            if ($eqLogic->getConfiguration('UpdateName') != 1) {
+                $newName = self::networkCmdName($eqLogic, $cmd, $host, $mac);
+                if ($newName !== null) {
+                    log::add('Freebox_OS', 'debug', ':fg-info:[WebSocket]:/fg: ' . __('Nom différent sur la Freebox', __FILE__) . ' : ' . $cmd->getName() . ' ───▶︎ ' . $newName);
+                    $cmd->setName($newName);
+                    $save = true;
+                }
+            }
+            if ($ipv6 !== null && $cmd->getConfiguration('IPV6') != $ipv6) {
+                $cmd->setConfiguration('IPV6', $ipv6);
+                $save = true;
+            }
             if (!empty($host['host_type']) && $cmd->getConfiguration('host_type') != $host['host_type']) {
                 $cmd->setConfiguration('host_type', $host['host_type']);
                 $save = true;
             }
+            if ($category !== null && (string) $cmd->getConfiguration('host_category', '') !== $category) {
+                $cmd->setConfiguration('host_category', $category);
+                $save = true;
+            }
+            if ($mac !== null && $cmd->getConfiguration('mac_address') != $mac) {
+                $cmd->setConfiguration('mac_address', $mac);
+                $save = true;
+            }
+            if ($wifiband !== null && $cmd->getConfiguration('wifiband') != $wifiband) {
+                $cmd->setConfiguration('wifiband', $wifiband);
+                $save = true;
+            }
             // Option "Afficher uniquement les connectés"
+            $visibilityChanged = false;
             if ($eqLogic->getConfiguration('UpdateVisible') == true && $cmd->getIsVisible() != ($active ? 1 : 0)) {
                 $cmd->setIsVisible($active ? 1 : 0);
                 $save = true;
+                $visibilityChanged = true;
             }
             if ($save) {
                 $cmd->save();
             }
+            $wasActive = ((int) $cmd->execCmd() === 1);
             $eqLogic->checkAndUpdateCmd($cmd, $active ? 1 : 0);
+            // Changement d'état (ou de catégorie) : reclassement « connectés d'abord » sans attendre le cron
+            if ($wasActive !== $active || $save) {
+                // Commande masquée / affichée : widget rafraîchi même si l'ordre ne change pas
+                Free_Refresh::sortNetworkCmds($eqLogic, array($host['id'] => $active), false, $visibilityChanged);
+            }
             log::add('Freebox_OS', 'debug', ':fg-info:[WebSocket]:/fg::fg-success: ' . ($host['primary_name'] ?? $host['id']) . ' ::/fg:  ' . ($active ? __('connecté', __FILE__) : __('déconnecté', __FILE__)) . ($ipv4 !== null ? ' (' . $ipv4 . ')' : '') . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         }
         if (!$found) {

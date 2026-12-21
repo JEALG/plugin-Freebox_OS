@@ -88,11 +88,10 @@ try {
 				}
 			}
 			$redir = array('enabled' => true) + $buildRedir($lan_ip);
-			$result = (new Free_API())->PortForwardingAdd($redir);
-			if ($result === false) {
+			if (!(new Free_API())->PortForwardingAdd($redir)) {
 				throw new Exception(__('La Freebox a refusé la redirection (voir le log du plugin)', __FILE__));
 			}
-			ajax::success($result);
+			ajax::success(true);
 			break;
 		case 'HostInfo':
 			// Informations de l'appareil : lecture en direct sur la box, sinon valeurs enregistrées dans la commande.
@@ -358,6 +357,9 @@ try {
 				Freebox_OS::deamon_start();
 			}
 			ajax::success((new Free_API())->getFreeboxOpenSessionData());
+			break;
+		case 'GetWebSocketStatus':
+			ajax::success(Freebox_OS::getWebSocketStatus(init('type') == 'VM' ? 'VM' : 'LAN'));
 			break;
 		case 'GetRemoteAccess':
 			ajax::success(Freebox_OS::getRemoteAccessUrl());

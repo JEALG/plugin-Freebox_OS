@@ -588,7 +588,6 @@ class Free_Refresh
         $active_list = null;
         $active_listIP = null;
         $noactive_list = null;
-        $updatename = false;
         $_IsVisible = 'default';
         $_UpdateVisible = false;
         $IsVisible_option = true;
@@ -605,6 +604,10 @@ class Free_Refresh
         $result_network = null;
         $order_count_noactive = 400;
         $activeById = array(); // état connecté par logicalId, pour le tri
+        $visibilityChanged = false; // « Afficher uniquement les connectés » : widget à rafraîchir si une commande apparaît / disparaît
+        // Case « Conserver les noms Jeedom » (UpdateName) : sinon les noms suivent ceux de la Freebox, comme au scan et via le WebSocket
+        $updatename = ($EqLogics->getConfiguration('UpdateName') != 1);
+        log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Mise à jour des noms', __FILE__)) . ' ::/fg: ' . ($updatename ? __('actif', __FILE__) : __('non actif', __FILE__)));
         if ($EqLogics->getConfiguration('UpdateVisible') == true) {
             $_UpdateVisible = true;
             log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('ETAT Option "Afficher uniquement les connectés"', __FILE__)) . ' = :/fg:' . $_UpdateVisible . ' :fg-info:───▶︎ ' . (__('Les équipements avec statut 0 ne seront pas affichés', __FILE__) . ':/fg:'));
@@ -717,11 +720,15 @@ class Free_Refresh
                             "wifiband" =>  $wifiband,
                             "IsVisible_option" => $IsVisible_option
                         );
-                        $EqLogics->AddCommand($result['primary_name'], $result['id'], 'info', 'binary', 'Freebox_OS::Network', null, null, $_IsVisible, 'default', 'default', 0, null, 0, 'default', 'default', null, '0', $updateWidget, true, null, null, null, null, null, null, null, null, null, null, null, $Parameter, $name_connectivity_type);
+                        $wasVisible = (int) $Cmd->getIsVisible();
+                        $EqLogics->AddCommand(Free_CreateEq::cleanHostName($result['primary_name']), $result['id'], 'info', 'binary', 'Freebox_OS::Network', null, null, $_IsVisible, 'default', 'default', 0, null, 0, 'default', 'default', null, '0', $updateWidget, true, null, null, null, null, null, null, null, null, null, null, null, $Parameter, $name_connectivity_type);
                         $EqLogics->checkAndUpdateCmd($Cmd, $value);
                         if ($_UpdateVisible == true) {
                             $Cmd->setIsVisible($IsVisible_option);
                             $Cmd->save();
+                            if ($wasVisible !== (int) $IsVisible_option) {
+                                $visibilityChanged = true;
+                            }
                         }
                         break;
                     }
@@ -748,11 +755,11 @@ class Free_Refresh
             // Étape 3: Convertir le tableau trié en une chaîne séparée par |
             $noactive_list = implode('|', $tableau);
             log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Appareil(s) non connecté(s)', __FILE__)) . ' ::/fg: ' . $noactive_list);
-            Free_Refresh::sortNetworkCmds($EqLogics, $activeById);
+            Free_Refresh::sortNetworkCmds($EqLogics, $activeById, true, $visibilityChanged);
         }
     }
     // Correspondances type de périphérique => catégorie / nom (lan/browser/types), gardées 24 h en cache
-    private static function networkTypesInfo()
+    public static function networkTypesInfo()
     {
         $info = cache::byKey('Freebox_OS::types_info')->getValue(null);
         if (!is_array($info) || empty($info['name'])) {
@@ -765,7 +772,9 @@ class Free_Refresh
         );
     }
     // Tri des commandes des appareils de l'équipement réseau : par catégorie, puis connectés d'abord, puis par nom (ordre à partir de 100)
-    private static function sortNetworkCmds($EqLogics, $activeById = array())
+    // $_logList = false : pas de liste détaillée dans les logs (appel depuis le WebSocket à chaque événement)
+    // $_forceRefresh = true : widget rafraîchi même sans changement d'ordre (ex : visibilité modifiée par « Afficher uniquement les connectés »)
+    public static function sortNetworkCmds($EqLogics, $activeById = array(), $_logList = true, $_forceRefresh = false)
     {
         $typesInfo = Free_Refresh::networkTypesInfo();
         $categoryByType = $typesInfo['category'];
@@ -813,11 +822,14 @@ class Free_Refresh
             }
             $order++;
         }
-        if ($changed > 0) {
+        if ($changed > 0 || $_forceRefresh) {
             // save(true) ne vide pas le cache du widget : on force le rafraîchissement de l'affichage
             $EqLogics->refreshWidget();
         }
         log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Tri des appareils par catégorie', __FILE__)) . ' ::/fg: ' . count($hosts) . ' - ' . (__('ordre modifié', __FILE__)) . ' : ' . $changed);
+        if (!$_logList) {
+            return;
+        }
         // Liste des appareils regroupés par catégorie puis par type (ordre du tri conservé dans chaque type)
         $categoryLabels = array(
             'home' => __('Maison', __FILE__),

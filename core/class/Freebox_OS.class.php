@@ -23,6 +23,8 @@ require_once dirname(__FILE__) . '/../../core/php/Freebox_OS.inc.php';
 class Freebox_OS extends eqLogic
 {
 	/*     * *************************Attributs****************************** */
+	// Valeur de « Afficher uniquement les connectés » avant l'enregistrement depuis la page (préfixe _ : non enregistré en base)
+	private $_oldUpdateVisible = null;
 
 	/*     * ***********************Methode static*************************** */
 	public static function deadCmd()
@@ -423,6 +425,84 @@ class Freebox_OS extends eqLogic
 		}
 		return array_map('trim', explode('+', $websocket_type));
 	}
+	/**
+	 * État du WebSocket pour un type (LAN ou VM), affiché sur la page des équipements concernés.
+	 * status : incompatible (box non compatible pour ce type), stopped (démon / tâche arrêtés), disconnected, connected.
+	 */
+	public static function getWebSocketStatus($_type = 'LAN')
+	{
+		$result = array('status' => 'incompatible', 'since' => null, 'last' => null, 'reason' => '');
+		if (!in_array($_type, self::getWebSocketTypes())) {
+			return $result;
+		}
+		$cron = cron::byClassAndFunction('Freebox_OS', 'Freebox_WebSocket');
+		if (!is_object($cron) || !$cron->running()) {
+			$result['status'] = 'stopped';
+			return $result;
+		}
+		$status = cache::byKey(Free_WS::STATUS_KEY)->getValue(null);
+		// Connecté seulement si un signe de vie récent a été enregistré (sinon la connexion est perdue ou en cours)
+		if (is_array($status) && !empty($status['connected']) && (time() - (int) $status['last']) <= Free_WS::DEAD_TIMEOUT + Free_WS::STATUS_INTERVAL) {
+			$result['status'] = 'connected';
+		} else {
+			$result['status'] = 'disconnected';
+			$result['reason'] = is_array($status) ? (string) ($status['reason'] ?? '') : '';
+		}
+		if (is_array($status)) {
+			$result['since'] = !empty($status['since']) ? date('d/m/Y H:i:s', $status['since']) : null;
+			$result['last'] = !empty($status['last']) ? date('d/m/Y H:i:s', $status['last']) : null;
+		}
+		return $result;
+	}
+	/** Rafraîchissement des équipements réseau quand le WebSocket LAN est disponible (2 fois par heure) */
+	const NETWORK_CRON_WEBSOCKET = '*/30 * * * *';
+
+	/**
+	 * Cron de rafraîchissement par défaut des équipements réseau : espacé si le WebSocket LAN met déjà à jour en temps réel.
+	 */
+	public static function networkDefaultCron()
+	{
+		return in_array('LAN', self::getWebSocketTypes()) ? self::NETWORK_CRON_WEBSOCKET : '*/5 * * * *';
+	}
+
+	/**
+	 * Mise à jour du plugin : cron des équipements réseau ramené à 2 fois par heure maximum si le WebSocket LAN est disponible
+	 * (un cron déjà moins fréquent, choisi par l'utilisateur, est conservé).
+	 */
+	public static function updateNetworkCron()
+	{
+		if (!in_array('LAN', self::getWebSocketTypes())) {
+			return;
+		}
+		$logicalinfo = self::getlogicalinfo();
+		foreach (array($logicalinfo['networkID'], $logicalinfo['networkwifiguestID']) as $logicalId) {
+			$eqLogic = eqLogic::byLogicalId($logicalId, 'Freebox_OS');
+			if (!is_object($eqLogic)) {
+				continue;
+			}
+			$autorefresh = $eqLogic->getConfiguration('autorefresh', '*/5 * * * *');
+			// Nombre d'exécutions sur une heure
+			$runs = 0;
+			try {
+				$cron = new Cron\CronExpression($autorefresh, new Cron\FieldFactory);
+				$date = new DateTime('today 00:00');
+				for ($i = 0; $i < 60; $i++) {
+					if ($cron->isDue($date)) {
+						$runs++;
+					}
+					$date->modify('+1 minute');
+				}
+			} catch (Exception $e) {
+				$runs = 60; // expression invalide : remplacée
+			}
+			if ($runs > 2) {
+				$eqLogic->setConfiguration('autorefresh', self::NETWORK_CRON_WEBSOCKET);
+				$eqLogic->save(true);
+				log::add('Freebox_OS', 'debug', '│ ' . __('WebSocket actif : rafraîchissement espacé pour', __FILE__) . ' ' . $eqLogic->getName() . ' : ' . $autorefresh . ' ───▶︎ ' . self::NETWORK_CRON_WEBSOCKET);
+			}
+		}
+	}
+
 	/**
 	 * La box peut-elle utiliser le WebSocket (au moins un type LAN ou VM).
 	 * Utilisé par install.php (mise à jour) et deamon_start pour créer ou supprimer le cron Freebox_WebSocket.
@@ -1022,6 +1102,39 @@ class Freebox_OS extends eqLogic
 	}
 
 	public function postUpdate() {}
+
+	// Appelé par le core avant l'application des valeurs de la page : mémorise l'ancienne valeur de l'option
+	public function preAjax()
+	{
+		$this->_oldUpdateVisible = (bool) $this->getConfiguration('UpdateVisible');
+	}
+
+	// Appelé par le core après l'enregistrement de l'équipement et de ses commandes
+	public function postAjax()
+	{
+		if ($this->getLogicalId() != 'network' && $this->getLogicalId() != 'networkwifiguest') {
+			return;
+		}
+		$updateVisible = (bool) $this->getConfiguration('UpdateVisible');
+		if ($this->_oldUpdateVisible === null || $this->_oldUpdateVisible === $updateVisible) {
+			return;
+		}
+		// Option cochée : seuls les appareils connectés restent visibles ; décochée : tous les appareils redeviennent visibles
+		$changed = 0;
+		foreach ($this->getCmd('info') as $cmd) {
+			if ((string) $cmd->getConfiguration('host_type', '') === '' && (string) $cmd->getConfiguration('mac_address', '') === '') {
+				continue; // pas une commande d'appareil
+			}
+			$visible = $updateVisible ? (((int) $cmd->execCmd() === 1) ? 1 : 0) : 1;
+			if ((int) $cmd->getIsVisible() !== $visible) {
+				$cmd->setIsVisible($visible);
+				$cmd->save(true);
+				$changed++;
+			}
+		}
+		log::add('Freebox_OS', 'debug', '───▶︎ ' . __('Afficher uniquement les connectés', __FILE__) . ' : ' . ($updateVisible ? __('actif', __FILE__) : __('non actif', __FILE__)) . ' - ' . __('commandes modifiées', __FILE__) . ' : ' . $changed);
+		$this->refreshWidget();
+	}
 
 	public function preRemove() {}
 

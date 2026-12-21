@@ -582,24 +582,17 @@ class Free_API
 
     public function PortForwarding($id, $fonction = "GET", $active = null, $Mac = null, $fields = null, $lan_ip = null)
     {
-        $API_version = $this->API_version;
-        $PortForwardingUrl = '/api/' . $API_version . '/fw/redir/';
-        $Type_log = array(
-            "log_request" => true,
-            "log_result" => true
-        );
-        $PortForwarding = $this->fetch($PortForwardingUrl, null, "GET", $Type_log);
-        $id = str_replace("ether-", "", $id);
-        $id = strtoupper($id);
+        $id = strtoupper(str_replace("ether-", "", $id));
         log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Lecture des ports', __FILE__)) . ' : ' . (__('Adresse Mac', __FILE__)) . ' : ' . $Mac . ' - ' . (__('FONCTION', __FILE__)) . ' ' . $fonction . ' - ' . (__('action', __FILE__)) . ' ' . $active);
 
-        // Erreur ou retour inattendu (false, chaîne d'erreur, 'service_down'...)
-        if (!is_array($PortForwarding)) {
-            log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Aucune donnée', __FILE__)));
-            return false;
-        }
-
         if ($fonction == "GET") {
+            // Liste des redirections (requête commune universal_get)
+            $PortForwarding = $this->universal_get('universalAPI', null, null, 'fw/redir/', true, true, true);
+            // Erreur ou retour inattendu (false, chaîne d'erreur, 'service_down'...)
+            if (!is_array($PortForwarding)) {
+                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Aucune donnée', __FILE__)));
+                return false;
+            }
             $result = array();
             $ports = (isset($PortForwarding['result']) && is_array($PortForwarding['result'])) ? $PortForwarding['result'] : array();
             $hostIp = null; // IPv4 de l'hôte connue de la Freebox (host.l3connectivities)
@@ -640,11 +633,10 @@ class Free_API
                 if (is_array($fields)) {
                     $params = $params + $fields;
                 }
-                $result = $this->fetch($PortForwardingUrl . $id, $params, $fonction, $Type_log);
-                return is_array($result) && ($result['success'] ?? false) === true;
+                // universal_put renvoie le champ « success » de la réponse
+                return $this->universal_put(null, 'universal_put', $id, null, 'fw/redir/', 'PUT', $params) === true;
             } elseif ($active == 3) {
-                $result = $this->fetch($PortForwardingUrl . $id, null, "DELETE", $Type_log);
-                return is_array($result) && ($result['success'] ?? false) === true;
+                return $this->universal_put(null, 'universal_put', $id, null, 'fw/redir/', 'DELETE', null) === true;
             }
         }
         return false;
@@ -653,20 +645,11 @@ class Free_API
      * Crée une redirection de port (POST fw/redir/).
      *
      * @param array $redir enabled, comment, lan_port, wan_port_start, wan_port_end, lan_ip, ip_proto, src_ip
-     * @return array|false Redirection créée, ou false en cas d'erreur
+     * @return bool true si la Freebox a accepté la redirection
      */
     public function PortForwardingAdd($redir)
     {
-        $PortForwardingUrl = '/api/' . $this->API_version . '/fw/redir/';
-        $Type_log = array(
-            "log_request" => true,
-            "log_result" => true
-        );
-        $result = $this->fetch($PortForwardingUrl, $redir, "POST", $Type_log);
-        if (!is_array($result) || !isset($result['success']) || $result['success'] !== true) {
-            return false;
-        }
-        return $result['result'] ?? array();
+        return $this->universal_put(null, 'universal_put', null, null, 'fw/redir/', 'POST', $redir) === true;
     }
     public function universal_get($update = 'wifi', $id = null, $boucle = 4, $update_type = 'config', $log_request = true, $log_result = true, $_onlyresult = false)
     {
@@ -674,120 +657,74 @@ class Free_API
         if ($API_version == null) {
             $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
             log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
-        };
-        $config_log = null;
-        $fonction = "GET";
-        $Parameter = null;
+        }
         if ($id != null) {
             $id = '/' . $id;
-        } else if ($id == null && $update == 'tiles') {
+        } else if ($update == 'tiles') {
             $id = '/all';
         }
-        $config = null;
+        $config_log = null;
         switch ($update) {
             case 'network':
                 $config = 'api/' . $API_version . '/' . $update_type;
                 break;
             case 'universalAPI':
-                if ($update_type == 'api_version') {
-                    $config =   $update_type;
-                } else {
-                    $config = 'api/' . $API_version . '/' . $update_type . $id;
-                }
+                // api_version est servi à la racine, sans préfixe api/vX
+                $config = ($update_type == 'api_version') ? $update_type : 'api/' . $API_version . '/' . $update_type . $id;
                 break;
             case 'network_ID':
-                $config = 'api/' . $API_version . '/lan/browser/' . $update_type  . $id;
+                $config = 'api/' . $API_version . '/lan/browser/' . $update_type . $id;
                 break;
             case 'tiles':
                 $config = 'api/' . $API_version . '/home/tileset' . $id;
                 $config_log = 'Traitement de la Mise à jour de l\'id ';
                 break;
-            case 'PortForwarding':
-                $config = 'api/' . $API_version . '/fw/redir';
-                $config_log = (__('Redirection de port', __FILE__));
-                break;
+            default:
+                log::add('Freebox_OS', 'debug', ' KO  [universal_get] ' . __('Type de requête inconnu', __FILE__) . ' : ' . $update);
+                return false;
         }
-        if ($config === null) {
-            log::add('Freebox_OS', 'debug', ' KO  [universal_get] ' . __('Type de requête inconnu', __FILE__) . ' : ' . $update);
-            return false;
-        }
-        $Type_log = array(
-            "log_request" =>  $log_request,
-            "log_result" => $log_result
-        );
-        $result = $this->fetch('/' . $config, $Parameter, $fonction, $Type_log);
+        $Type_log = array("log_request" => $log_request, "log_result" => $log_result);
+        $result = $this->fetch('/' . $config, null, "GET", $Type_log);
         if ($result === 'auth_required') {
-            $result = $this->fetch('/' . $config, $Parameter, $fonction, $Type_log);
+            // Session renouvelée par fetch : on relance une fois
+            $result = $this->fetch('/' . $config, null, "GET", $Type_log);
         }
-        if ($result === 'service_down' || $result === 'no_such_vm' || $result === 'invalid_api_version') {
+        if ($result === false || $result === 'service_down' || $result === 'no_such_vm' || $result === 'invalid_api_version') {
             return $result;
         }
-
-        if ($result === false) {
-            return false;
-        }
         if (isset($result['success'])) {
-            $value = 0;
-            if ($update_type == 'freeplug') {
-                $update = 'freeplug';
+            if ($config_log != null && $id != null && $id != '/all' && $log_request == true) {
+                log::add('Freebox_OS', 'debug', '───▶︎:fg-info: ' . $config_log . ' ::/fg: ' . $id);
             }
-            switch ($update) {
-                default:
-                    if ($config_log != null && $id != null && $id != '/all') {
-                        if ($log_request == true) {
-                            log::add('Freebox_OS', 'debug', '───▶︎:fg-info: ' . $config_log . ' ::/fg: ' . $id);
-                        }
-                    }
-                    if (isset($result['result'])) {
-                        if ($_onlyresult == false) {
-                            return $result['result'];
-                        } else {
-                            return $result;
-                        }
-                    } else {
-                        $result = null;
-                        return $result;
-                    }
-                    break;
+            if (!isset($result['result'])) {
+                return null;
             }
-
-            return $value;
-        } else {
-            if ($update == "network_ping" || $update == "network_ID" || $update_type == "api_version") {
-                return $result;
-            } else if ($update_type == 'lte/config' || $update == 'parental') {
-                return is_array($result) ? ($result['msg'] ?? false) : false;
-            } else {
-                return false;
-            }
+            return ($_onlyresult == false) ? $result['result'] : $result;
         }
+        // Réponse sans « success » : renvoyée telle quelle pour network_ID et api_version, sinon échec
+        return ($update == "network_ID" || $update_type == "api_version") ? $result : false;
     }
     public function downloads_put($Etat)
     {
-        $API_version = $this->API_version;
-        $DownloadUrl = '/api/' . $API_version . '/downloads/';
-        $result = $this->fetch($DownloadUrl);
-
-        if ($result === 'auth_required') {
-            $result = $this->fetch($DownloadUrl);
-        }
-        if (!is_array($result) || !isset($result['result']) || !is_array($result['result'])) {
+        // $Etat : 0 = arrêter, 1 = reprendre tous les téléchargements
+        $status = array(0 => 'stopped', 1 => 'downloading');
+        if (!isset($status[$Etat])) {
             return false;
         }
-        $downloads = false;
-        $nbDL = count($result['result']);
-        for ($i = 0; $i < $nbDL; ++$i) {
-            if ($Etat == 0)
-                $downloads = $this->fetch($DownloadUrl  . $result['result'][$i]['id'], array("status" => "stopped"), "PUT");
-            if ($Etat == 1)
-                $downloads = $this->fetch($DownloadUrl . $result['result'][$i]['id'], array("status" => "downloading"), "PUT");
+        // Liste des téléchargements (requête commune ; null = aucun téléchargement)
+        $list = $this->universal_get('universalAPI', null, null, 'downloads/');
+        if (!is_array($list)) {
+            return false;
         }
-        if (!is_array($downloads))
-            return false;
-        if (!empty($downloads['success']))
-            return $downloads['success'];
-        else
-            return false;
+        $success = false;
+        foreach ($list as $download) {
+            if (!isset($download['id'])) {
+                continue;
+            }
+            $success = $this->universal_put(null, 'universal_put', $download['id'], null, 'downloads/', 'PUT', array('status' => $status[$Etat]));
+        }
+        // Résultat de la dernière mise à jour (comme avant)
+        return ($success === true);
     }
     public function universal_put($parametre, $update = 'wifi', $id = null, $nodeId = null, $_options = null, $_status_cmd = null, $_options_2 = null)
     {
@@ -799,46 +736,28 @@ class Free_API
         if ($id != null) {
             $id = $id . '/';
         }
-        $Type_log = array(
-            "log_request" =>  true,
-            "log_result" => true
-        );
+        $Type_log = array("log_request" => true, "log_result" => true);
         switch ($update) {
-            case 'notification_ID':
-                $config = 'api/' . $API_version . '/notif/targets/' . $id;
-                if ($_options == 'DELETE') {
-                    $fonction = $_options;
-                }
-                break;
             case 'parental':
-                $config_log = (__('Mise à jour du : Contrôle Parental', __FILE__));
-                $cmd_config = 'parental';
-                $config = "/api/" . $API_version . "/network_control/" . $id;
-                $jsontestprofile = $this->fetch($config);
-                if (!is_array($jsontestprofile) || !isset($jsontestprofile['result']) || !is_array($jsontestprofile['result'])) {
+                // Lecture du profil, modification du mode, puis renvoi du profil complet
+                $config = 'api/' . $API_version . '/network_control/' . $id;
+                $profile = $this->fetch('/' . $config);
+                if (!is_array($profile) || !isset($profile['result']) || !is_array($profile['result'])) {
                     return false;
                 }
-                $jsontestprofile = $jsontestprofile['result'];
+                $profile = $profile['result'];
                 if ($parametre == "denied") {
-                    $jsontestprofile['override_until'] = 0;
-                    $jsontestprofile['override'] = true;
-                    $jsontestprofile['override_mode'] = "denied";
+                    $profile['override_until'] = 0;
+                    $profile['override'] = true;
+                    $profile['override_mode'] = "denied";
                 } else if ($parametre == "tempDenied") {
-                    $date = new DateTime();
-                    $timestamp = $date->getTimestamp();
-                    $jsontestprofile['override_until'] = $timestamp + $_options['select'];
-                    $jsontestprofile['override'] = true;
-                    if ($_status_cmd == 'denied') {
-                        $jsontestprofile['override_mode'] = "allowed";
-                    } else {
-                        $jsontestprofile['override_mode'] = "denied";
-                    }
+                    $profile['override_until'] = time() + $_options['select'];
+                    $profile['override'] = true;
+                    $profile['override_mode'] = ($_status_cmd == 'denied') ? "allowed" : "denied";
                 } else {
-                    $jsontestprofile['override'] = false;
+                    $profile['override'] = false;
                 }
-                $parametre = $jsontestprofile;
-                $config = "api/" . $API_version . "/network_control/" . $id;
-                break;
+                return $this->fetch('/' . $config, $profile, $fonction, $Type_log);
             case 'reboot':
                 $config = 'api/' . $API_version . '/system/reboot';
                 $fonction = "POST";
@@ -848,41 +767,40 @@ class Free_API
                 $cmd_config = $_options;
                 break;
             case 'universal_put':
+                // $_status_cmd : méthode HTTP (DELETE / PUT / device : avec l'id), sinon POST ; $_options_2 : données envoyées
                 if ($_status_cmd == "DELETE" || $_status_cmd == "PUT" || $_status_cmd == "device") {
-                    $config = 'api/' . $API_version . '/' . $_options  . $id;
+                    $config = 'api/' . $API_version . '/' . $_options . $id;
                     $fonction = $_status_cmd;
                 } else {
                     $config = 'api/' . $API_version . '/' . $_options;
                     $fonction = "POST";
                 }
                 log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Type de requête', __FILE__)) . ' ::/fg: ' . $fonction);
-                break;
+                $return = $this->fetch('/' . $config, $_options_2, $fonction, $Type_log);
+                return (is_array($return) && isset($return['success'])) ? $return['success'] : $return;
             case 'VM':
-                $config = 'api/' . $API_version . '/vm/' . $id  . $_options_2;
-                $fonction = "POST";
-                break;
+                return $this->fetch('/api/' . $API_version . '/vm/' . $id . $_options_2, $parametre, "POST", $Type_log);
             case 'wifi':
                 $config = 'api/' . $API_version . '/wifi/' . $_options;
+                if ($_options == 'mac_filter') {
+                    // Ajout (POST) ou modification / suppression d'une entrée du filtrage MAC
+                    $fonction = $_options_2['function'];
+                    log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Fonction', __FILE__)) . ' : ' . $fonction);
+                    if ($fonction != 'POST') {
+                        $id = $_options_2['mac_address'] . '-' . $_options_2['filter'];
+                        $data = null;
+                    } else {
+                        $id = null;
+                        $data = array("mac" => $_options_2['mac_address'], "type" => $_options_2['filter'], "comment" => $_options_2['comment']);
+                    }
+                    return $this->fetch('/' . $config . '/' . $id, $data, $fonction, $Type_log);
+                }
                 if ($_options == 'wps/start') {
                     $fonction = "POST";
                     $cmd_config = 'bssid';
                 } else if ($_options == 'wps/stop') {
                     $fonction = "POST";
                     $cmd_config = 'session_id';
-                } else if ($_options == 'mac_filter') {
-                    log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Fonction', __FILE__)) . ' : ' . $_options_2['function']);
-                    $fonction = $_options_2['function'];
-                    if ($fonction != 'POST') {
-                        $id = $_options_2['mac_address'] . '-' . $_options_2['filter'];
-                        $parametre = null;
-                    } else {
-                        $_filter = $_options_2['filter'];
-                        $mac_adress = $_options_2['mac_address'];
-                        $comment = $_options_2['comment'];
-                        $id = null;
-                        $parametre = array("mac" => $mac_adress, "type" => $_filter, "comment" => $comment);
-                    }
-                    log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Fonction 2', __FILE__)) . ' : ' . $fonction);
                 } else if ($_options == 'config' && $_options_2 == 'mac_filter_state') {
                     $cmd_config = 'mac_filter_state';
                 } else {
@@ -890,8 +808,6 @@ class Free_API
                 }
                 if ($_options == 'wifi') {
                     $config_log = (__('Mise à jour de : Etat du Wifi', __FILE__)) . ' ' . $_options;
-                } else {
-                    $config_log = null;
                 }
                 break;
             case 'set_tiles':
@@ -900,6 +816,11 @@ class Free_API
                 $config_log = (__('Mise à jour de', __FILE__)) . ' : ';
                 break;
         }
+        if ($config === null) {
+            log::add('Freebox_OS', 'debug', ' KO  [universal_put] ' . __('Type de requête inconnu', __FILE__) . ' : ' . $update);
+            return false;
+        }
+        // Conversion des valeurs 0 / 1 en booléens attendus par la Freebox
         if (isset($parametre['value_type'])) {
             if ($parametre['value_type'] === 'bool' && $parametre['value'] === 1) {
                 $parametre['value'] = 'true';
@@ -913,48 +834,21 @@ class Free_API
                 $parametre = true;
             }
         }
-        if ($update == 'parental' || $update == 'VM') {
-            $return = $this->fetch('/' . $config, $parametre, $fonction, $Type_log);
-        } else if ($update == 'universal_put') {
-            $return = $this->fetch('/' . $config, $_options_2, $fonction, $Type_log);
-            if (is_array($return) && isset($return['success'])) {
-                $return_ID = $return['success'];
-            } else {
-                $return_ID = $return;
-            }
-            return $return_ID;
-        } else if ($update == 'set_tiles') {
+        if ($update == 'set_tiles') {
             $return = $this->fetch('/' . $config . $nodeId . '/' . $id, $parametre, "PUT", $Type_log);
-        } else if ($_options == 'mac_filter') {
-            $return = $this->fetch('/' . $config . '/' . $id, $parametre, $fonction, $Type_log);
-        } else if ($update == 'phone') {
-            $return = $this->fetch('/' . $config . '/', null, $fonction, $Type_log);
         } else {
             if ($config_log != null) {
                 log::add('Freebox_OS', 'debug', '───▶︎ ' . $config_log . ' ' . (__('avec la valeur', __FILE__)) . ' : ' . $parametre);
             }
-            if ($cmd_config != null) {
-                $requet = array($cmd_config => $parametre);
-            } else {
-                $requet = null;
-            }
+            $requet = ($cmd_config != null) ? array($cmd_config => $parametre) : null;
             $return = $this->fetch('/' . $config . '/', $requet, $fonction, $Type_log);
-
             if ($return === false) {
                 return false;
             }
-            switch ($update) {
-                case 'wifi':
-                case '4G':
-                    if (is_array($return) && isset($return['result']['enabled'])) {
-                        return $return['result']['enabled'];
-                    }
-                    return false;
-                case 'settile':
-                    return is_array($return) ? ($return['result'] ?? false) : false;
-                default:
-                    return $return;
+            if ($update == 'wifi') {
+                return (is_array($return) && isset($return['result']['enabled'])) ? $return['result']['enabled'] : false;
             }
+            return $return;
         }
     }
 
@@ -1126,15 +1020,14 @@ class Free_API
 
     public function mac_filter_list()
     {
-        $API_version = $this->API_version;
         $whitelist = '';
         $blacklist = '';
         $entries = array(); // Liste brute : array('mac' => ..., 'type' => whitelist|blacklist)
-        $Type_log = array(
-            "log_request" => true,
-            "log_result" => true
-        );
-        $result = $this->fetch('/api/' . $API_version . '/wifi/mac_filter/', null, 'GET', $Type_log);
+        // Requête commune ; null = succès sans « result » (aucun filtre MAC défini)
+        $result = $this->universal_get('universalAPI', null, null, 'wifi/mac_filter/', true, true, true);
+        if ($result === null) {
+            $result = array('success' => true);
+        }
 
         // Erreur ou retour inattendu (false, chaîne d'erreur, 'service_down'...)
         if (!is_array($result) || empty($result['success'])) {

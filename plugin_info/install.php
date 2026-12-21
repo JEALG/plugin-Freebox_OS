@@ -39,6 +39,12 @@ function Freebox_OS_update()
 	if (Freebox_OS::isWebSocketCompatible()) {
 		Freebox_OS::cronCreate('Freebox_WebSocket');
 	}
+	// Équipements réseau : rafraîchissement espacé (2 fois par heure) si le WebSocket LAN est disponible
+	try {
+		Freebox_OS::updateNetworkCron();
+	} catch (Exception $e) {
+		log::add('Freebox_OS', 'error', '[Update] ' . __('Mise à jour du cron des équipements réseau impossible', __FILE__) . ' : ' . $e->getMessage());
+	}
 	Freebox_OS::cronRemove('FreeboxAPI');
 
 	try {
