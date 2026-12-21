@@ -342,84 +342,12 @@ $eqLogics = eqLogic::byType($plugin->getId());
 									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" title="Afficher uniquement les équipements connectés" data-l1key="configuration" data-l2key="UpdateVisible" />{{Activer}}</label>
 								</div>
 							</div>
-							<div class="form-group MANAGEMENT_WIDGET">
+							<div class="form-group DEDICATED_WIDGET">
 								<label class="col-sm-4 control-label">{{Widget dédié}}
-									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget Gestion réseau (choix de l'appareil, action, options DHCP) sur le Dashboard. Décochez pour revenir au widget standard de Jeedom.}}"></i></sup>
+									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget dédié de l'équipement sur le Dashboard et le mobile.}}"></i></sup>
 								</label>
 								<div class="col-sm-6">
-									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="widgetManagement" />{{Activer}}</label>
-								</div>
-							</div>
-							<div class="form-group NETSHARE_WIDGET">
-								<label class="col-sm-4 control-label">{{Widget dédié}}
-									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget Partages réseau (un interrupteur par partage et par option) sur le Dashboard et le mobile. Décochez pour revenir au widget standard de Jeedom.}}"></i></sup>
-								</label>
-								<div class="col-sm-6">
-									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="widgetNetshare" />{{Activer}}</label>
-								</div>
-							</div>
-							<div class="form-group SYSTEM_WIDGET">
-								<label class="col-sm-4 control-label">{{Widget dédié}}
-									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget Système (infos principales, capteurs, 4G, redémarrage) sur le Dashboard et le mobile. Décochez pour revenir au widget standard de Jeedom.}}"></i></sup>
-								</label>
-								<div class="col-sm-6">
-									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="widgetSystem" />{{Activer}}</label>
-								</div>
-							</div>
-							<div class="form-group PHONE_WIDGET">
-								<label class="col-sm-4 control-label">{{Widget dédié}}
-									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget Téléphone (appels du jour, messagerie vocale) sur le Dashboard et le mobile. Décochez pour revenir au widget standard de Jeedom.}}"></i></sup>
-								</label>
-								<div class="col-sm-6">
-									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="widgetPhone" />{{Activer}}</label>
-								</div>
-							</div>
-							<div class="form-group DOWNLOADS_WIDGET">
-								<label class="col-sm-4 control-label">{{Widget dédié}}
-									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget Téléchargements (vitesses, tâches, flux RSS, mode, reprise et arrêt) sur le Dashboard et le mobile. Décochez pour revenir au widget standard de Jeedom.}}"></i></sup>
-								</label>
-								<div class="col-sm-6">
-									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="widgetDownloads" />{{Activer}}</label>
-								</div>
-							</div>
-							<div class="form-group CONNEXION_WIDGET">
-								<label class="col-sm-4 control-label">{{Widget dédié}}
-									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget Freebox débits (état, débits, volumes, adresses, fibre) sur le Dashboard et le mobile. Décochez pour revenir au widget standard de Jeedom.}}"></i></sup>
-								</label>
-								<div class="col-sm-6">
-									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="widgetConnexion" />{{Activer}}</label>
-								</div>
-							</div>
-							<div class="form-group WIFI_WIDGET">
-								<label class="col-sm-4 control-label">{{Widget dédié}}
-									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget Wifi (Wifi, planification, Éco-WiFi, cartes, appareils connectés, WPS, filtrage MAC) sur le Dashboard et le mobile. Décochez pour revenir au widget standard de Jeedom.}}"></i></sup>
-								</label>
-								<div class="col-sm-6">
-									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="widgetWifi" />{{Activer}}</label>
-								</div>
-							</div>
-							<div class="form-group LCD_WIDGET">
-								<label class="col-sm-4 control-label">{{Widget dédié}}
-									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget Afficheur LCD (luminosité, orientation, clé Wifi, bandeau LED) sur le Dashboard et le mobile. Décochez pour revenir au widget standard de Jeedom.}}"></i></sup>
-								</label>
-								<div class="col-sm-6">
-									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="widgetLCD" />{{Activer}}</label>
-								</div>
-							</div>
-							<div class="form-group DISK_WIDGET">
-								<label class="col-sm-4 control-label">{{Widget dédié}}
-									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget Disques (température, rotation, occupation des partitions, RAID) sur le Dashboard et le mobile. Décochez pour revenir au widget standard de Jeedom.}}"></i></sup>
-								</label>
-								<div class="col-sm-6">
-									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="widgetDisk" />{{Activer}}</label>
-								</div>
-							</div>
-							<div class="form-group PARENTAL_WIDGET">
-								<label class="col-sm-4 control-label">{{Widget dédié}}
-									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget Contrôle parental (état du profil, autoriser, bloquer, appareils, vacances) sur le Dashboard et le mobile. Décochez pour revenir au widget standard de Jeedom.}}"></i></sup>
-								</label>
-								<div class="col-sm-6">
-									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="widgetParental" />{{Activer}}</label>
+									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="dedicatedWidget" />{{Activer}}</label>
 								</div>
 							</div>
 							<div class="form-group ADD_EQLOGIC">

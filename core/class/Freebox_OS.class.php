@@ -563,7 +563,7 @@ class Freebox_OS extends eqLogic
 			}
 		}
 	}
-	public static function AddEqLogic($Name, $_logicalId, $category = null, $tiles = false, $eq_type = null, $eq_action = null, $logicalID_equip = null, $_autorefresh = null, $_Room = null, $Player = null, $eq_group = 'system', $type_save = false, $Player_CONFIG = null)
+	public static function AddEqLogic($Name, $_logicalId, $category = null, $tiles = false, $eq_type = null, $eq_action = null, $logicalID_equip = null, $_autorefresh = null, $_Room = null, $Player = null, $eq_group = 'system', $type_save = false, $Player_CONFIG = null, $dedicatedWidget = false)
 	{
 		$EqLogic = self::byLogicalId($_logicalId, 'Freebox_OS');
 		log::add('Freebox_OS', 'debug', ':fg-info:| ' . (__('Création Équipement', __FILE__)) . ' : :/fg:' . $Name . ' ── LogicalID : ' . $_logicalId . ' ── ' . (__('Catégorie', __FILE__)) . ' : ' . $category . ' ── ' . (__('Équipement Type', __FILE__)) . ' : ' . $eq_type . ' ── Logical ID Equip : ' . $logicalID_equip . ' ── Cron : ' . $_autorefresh . ' ── ' . (__('Objet', __FILE__)) . ' : ' . $_Room . ' ── ' . (__('Regroupement', __FILE__)) . ' : ' . $eq_group);
@@ -659,6 +659,10 @@ class Freebox_OS extends eqLogic
 				}
 				log::add('Freebox_OS', 'debug', ':fg-info:| ───▶︎ ' . (__('Configuration spécifique pour les players', __FILE__)) .  ' : :/fg:' . $Player_CONFIG['player_ID_MAC'] . ' / ' . $Player_CONFIG['player_API_VERSION']);
 			}
+		}
+		// Équipement avec un widget dédié : option "Widget dédié" activée par défaut
+		if ($dedicatedWidget && $EqLogic->getConfiguration('dedicatedWidget', '') === '') {
+			$EqLogic->setConfiguration('dedicatedWidget', 1);
 		}
 		if ($type_save == false) {
 			$EqLogic->save();
@@ -1394,6 +1398,39 @@ class Freebox_OS extends eqLogic
 					$list(__('Vacances', __FILE__), 'fas fa-umbrella-beach', array(array('ref' => $ref($cmd('info', 'cdayranges')), 'bold' => false)), null, null, array('Aucune période de Vacances associées au profil', __('Aucune période de Vacances associées au profil', __FILE__))),
 				));
 				break;
+
+			case 'VM':
+				// En-tête : nom de la VM, système d'exploitation, état (badge)
+				$head = array('icon' => 'fas fa-cube', 'title' => $this->getName(), 'sub' => array(array('ref' => $ref($cmd('info', 'os')))), 'badge' => null);
+				$state = $ref($cmd('info', 'status', true));
+				if ($state !== null) {
+					$head['badge'] = array('parts' => array(array('ref' => $state)), 'colors' => array(
+						'running' => array(__('En marche', __FILE__), 'success'),
+						'stopped' => array(__('Arrêtée', __FILE__), 'danger'),
+						'starting' => array(__('Démarrage', __FILE__), 'warning'),
+						'stopping' => array(__('Arrêt en cours', __FILE__), 'warning'),
+					));
+				}
+				$sections[] = $section('', array(
+					$info('vcpus', __('CPU(s)', __FILE__), 'fas fa-microchip'),
+					$info('memory', __('Mémoire', __FILE__), 'fas fa-memory'),
+					$info('disk_type', __('Type de disque', __FILE__), 'fas fa-hdd', array(), array('hideEmpty' => true)),
+					$info('enable_screen', __('Écran virtuel', __FILE__), 'fas fa-desktop', array('map' => $yesNo)),
+					$info('mac', __('Mac', __FILE__), 'fas fa-ethernet', array('upper' => true), array('hideEmpty' => true)),
+					$info('cloudinit_hostname', __('Nom d\'hôte', __FILE__), 'fas fa-tag', array(), array('hideEmpty' => true)),
+				));
+				// Ports USB : texte de la box quand aucun port n'est connecté ignoré
+				$sections[] = $section('', array(
+					$list(__('Ports USB', __FILE__), 'fab fa-usb', array(array('ref' => $ref($cmd('info', 'bind_usb_ports')), 'bold' => false)), null, null, array('Aucun port USB de connecté', __('Aucun port USB de connecté', __FILE__))),
+				));
+				$sections[] = $section('', array(
+					$buttons(array(
+						$button('start', 'fas fa-play', __('Démarrer', __FILE__), 'start'),
+						$button('stop', 'fas fa-stop', __('Arrêter', __FILE__), 'stop', __('Arrêter la VM ?', __FILE__)),
+						$button('restart', 'fas fa-sync', __('Redémarrer', __FILE__), 'stop', __('Redémarrer la VM ?', __FILE__)),
+					)),
+				));
+				break;
 		}
 		return array(
 			'head' => $head,
@@ -1411,10 +1448,9 @@ class Freebox_OS extends eqLogic
 	public function toHtml($_version = 'dashboard')
 	{
 		// Widget dédié sur le Dashboard et le mobile, s'il est activé sur l'équipement (option "Widget dédié")
-		$widgetOption = array('management' => 'widgetManagement', 'netshare' => 'widgetNetshare', 'system' => 'widgetSystem', 'phone' => 'widgetPhone', 'downloads' => 'widgetDownloads', 'connexion' => 'widgetConnexion', 'wifi' => 'widgetWifi', 'LCD' => 'widgetLCD', 'disk' => 'widgetDisk', 'parental' => 'widgetParental');
-		// Profils du contrôle parental : un équipement par profil (logicalId "parental_<id>"), même widget pour tous
-		$logicalId = ($this->getConfiguration('type') == 'parental') ? 'parental' : $this->getLogicalId();
-		if (!isset($widgetOption[$logicalId]) || $this->getConfiguration($widgetOption[$logicalId], 1) != 1 || !in_array(jeedom::versionAlias($_version), array('dashboard', 'mobile'), true)) {
+		// Profils du contrôle parental et VM : un équipement par profil / VM (logicalId "parental_<id>" / "VM_<id>"), même widget pour tous
+		$logicalId = in_array($this->getConfiguration('type'), array('parental', 'VM'), true) ? $this->getConfiguration('type') : $this->getLogicalId();
+		if (!in_array($logicalId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM'), true) || $this->getConfiguration('dedicatedWidget', 1) != 1 || !in_array(jeedom::versionAlias($_version), array('dashboard', 'mobile'), true)) {
 			return parent::toHtml($_version);
 		}
 		$replace = $this->preToHtml($_version);
@@ -1433,8 +1469,8 @@ class Freebox_OS extends eqLogic
 			return (is_object($cmd) && $cmd->getIsVisible() == 1) ? $cmd : null;
 		};
 
-		// Widget universel (template "freebox") : Système, Téléphone, Téléchargements, Freebox débits, Wifi, Afficheur LCD, Disques, Contrôle parental
-		if (in_array($logicalId, array('system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental'), true)) {
+		// Widget universel (template "freebox") : Système, Téléphone, Téléchargements, Freebox débits, Wifi, Afficheur LCD, Disques, Contrôle parental, VM
+		if (in_array($logicalId, array('system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM'), true)) {
 			$data = $this->widgetDescription($logicalId);
 			$replace['#fbx_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
 			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'freebox', 'Freebox_OS')));

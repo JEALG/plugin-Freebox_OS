@@ -344,12 +344,7 @@ class Free_CreateEq
             $_bandwidth_value_up = '#value#  / 1000000';
             $_bandwidth_up_unit = 'Mb/s';
         }
-        $Connexion = Freebox_OS::AddEqLogic($logicalinfo['connexionName'], $logicalinfo['connexionID'], 'default', false, null, null, '*/15 * * * *', null, null, null, 'system', true);
-        // Widget dédié activé par défaut (option "Widget dédié" de l'équipement)
-        if ($Connexion->getConfiguration('widgetConnexion', '') === '') {
-            $Connexion->setConfiguration('widgetConnexion', 1);
-            $Connexion->save(true);
-        }
+        $Connexion = Freebox_OS::AddEqLogic($logicalinfo['connexionName'], $logicalinfo['connexionID'], 'default', false, null, null, null, '*/15 * * * *', null, null, 'system', true, null, true);
         $Connexion->AddCommand(__('Débit descendant', __FILE__), 'rate_down', 'info', 'numeric', $templatecore_V4 . 'badge', 'Ko/s', null, 1, 'default', 'default', 0, $iconspeed, 0, 'default', 'default',  $order++, '0', $updateicon, true, null, true, null, '#value# / 1024', '2');
         $Connexion->AddCommand(__('Débit montant', __FILE__), 'rate_up', 'info', 'numeric', $templatecore_V4 . 'badge', 'Ko/s', null, 1, 'default', 'default', 0, $iconspeed, 0, 'default', 'default',  $order++, '0', $updateicon, true, null, true, null, '#value# / 1024', '2', null, null, null, null, true);
         $Connexion->AddCommand(__('Débit descendant (max)', __FILE__), 'bandwidth_down', 'info', 'numeric', $templatecore_V4 . 'badge', $_bandwidth_down_unit, null, 1, 'default', 'default', 0, $iconspeed, 0, 'default', 'default',  $order++, '0', $updateicon, true, null, true, null, $_bandwidth_value_down, '2');
@@ -399,7 +394,7 @@ class Free_CreateEq
         if ($result != false && $result != 'Aucun module 4G détecté') {
             $_modul = (__('Module 4G : Présent', __FILE__));
             log::add('Freebox_OS', 'debug', '| ───▶︎ ' . $_modul);
-            $Connexion = Freebox_OS::AddEqLogic($logicalinfo['connexionName'], $logicalinfo['connexionID'], 'default', false, null, null, '*/15 * * * *', null, null, 'system', true);
+            $Connexion = Freebox_OS::AddEqLogic($logicalinfo['connexionName'], $logicalinfo['connexionID'], 'default', false, null, null, null, '*/15 * * * *', null, null, 'system', true, null, true);
             log::add('Freebox_OS', 'debug', '[WARNING] - ' . (__('DEBUT CREATION DES COMMANDES POUR LA 4G', __FILE__)) . ' : ' . $logicalinfo['connexionName']);
             $Connexion->AddCommand(__('Débit xDSL Descendant', __FILE__), 'tx_used_rate_xdsl', 'info', 'numeric', $templatecore_V4 . 'badge', 'ko/s', null, 1, 'default', 'default', 0, null, 0, 'default', 'default',  $order++, '0', null, true, null, null, null, '#value# / 1000', '2', null, null, null, null, true);
             $Connexion->AddCommand(__('Débit xDSL Montant', __FILE__), 'rx_used_rate_xdsl', 'info', 'numeric', $templatecore_V4 . 'badge', 'ko/s', null, 1, 'default', 'default', 0, null, 0, 'default', 'default',  $order++, '0', null, true, null, null, null, '#value# / 1000', '2', null, null, null, null, true);
@@ -428,12 +423,7 @@ class Free_CreateEq
     private static function createEq_disk($logicalinfo, $templatecore_V4)
     {
         log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['diskName'] . ' ──');
-        $disk = Freebox_OS::AddEqLogic($logicalinfo['diskName'], $logicalinfo['diskID'], 'default', false, null, null, null, '5 */12 * * *', null, null, 'system', true);
-        // Widget dédié activé par défaut (option "Widget dédié" de l'équipement)
-        if ($disk->getConfiguration('widgetDisk', '') === '') {
-            $disk->setConfiguration('widgetDisk', 1);
-            $disk->save(true);
-        }
+        $disk = Freebox_OS::AddEqLogic($logicalinfo['diskName'], $logicalinfo['diskID'], 'default', false, null, null, null, '5 */12 * * *', null, null, 'system', true, null, true);
         log::add('Freebox_OS', 'debug', '└────────────────────');
     }
 
@@ -525,12 +515,7 @@ class Free_CreateEq
         $iconDownloadsnormal = 'fas fa-rocket icon_green';
         $updateicon = true;
 
-        $downloads = Freebox_OS::AddEqLogic($logicalinfo['downloadsName'], $logicalinfo['downloadsID'], 'multimedia', false, null, null, null, '5 */12 * * *', null, null, 'system', true);
-        // Widget dédié activé par défaut (option "Widget dédié" de l'équipement)
-        if ($downloads->getConfiguration('widgetDownloads', '') === '') {
-            $downloads->setConfiguration('widgetDownloads', 1);
-            $downloads->save(true);
-        }
+        $downloads = Freebox_OS::AddEqLogic($logicalinfo['downloadsName'], $logicalinfo['downloadsID'], 'multimedia', false, null, null, null, '5 */12 * * *', null, null, 'system', true, null, true);
         $downloads->AddCommand(__('Nb de tâche(s)', __FILE__), 'nb_tasks', 'info', 'numeric', $templatecore_V4 . 'line', null, null, 1, 'default', 'default', 0, $icontask, 0, 'default', 'default',  $order++, '0', $updateicon, true, null, true, null, null, null, null, null, null, null, true, null, null, null, null, null, null, null, null, null, null);
         $downloads->AddCommand(__('Nb de tâche(s) active', __FILE__), 'nb_tasks_active', 'info', 'numeric', $templatecore_V4 . 'line', null, null, 1, 'default', 'default', 0, $icontask,  0, 'default', 'default',  $order++, '0', $updateicon, true, null, true, null, null, null, null, null, null, null, true, null, null, null, null, null, null, null, null, null, null);
         $downloads->AddCommand(__('Nb de tâche(s) en extraction', __FILE__), 'nb_tasks_extracting', 'info', 'numeric', $templatecore_V4 . 'line', null, null, 1, 'default', 'default', 0, $icontask, 0, 'default', 'default',  $order++, '0', $updateicon, true, null, true, null, null, null, null, null, null, null, true, null, null, null, null, null, null, null, null, null, null);
@@ -582,12 +567,7 @@ class Free_CreateEq
     private static function createEq_LCD($logicalinfo, $templatecore_V4, $order = 0, $Setting = null)
     {
         log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['LCDName'] . ' ──');
-        $LCD = Freebox_OS::AddEqLogic($logicalinfo['LCDName'], $logicalinfo['LCDID'], 'default', false, null, null, null, '5 */12 * * *', null, null, 'system', true);
-        // Widget dédié activé par défaut (option "Widget dédié" de l'équipement)
-        if ($LCD->getConfiguration('widgetLCD', '') === '') {
-            $LCD->setConfiguration('widgetLCD', 1);
-            $LCD->save(true);
-        }
+        $LCD = Freebox_OS::AddEqLogic($logicalinfo['LCDName'], $logicalinfo['LCDID'], 'default', false, null, null, null, '5 */12 * * *', null, null, 'system', true, null, true);
         $iconbrightness = 'fas fa-adjust icon_green';
         $iconorientation = 'fas fa-map-signs icon_green';
         $iconorientationF = 'fas fa-map-signs icon_orange';
@@ -694,12 +674,7 @@ class Free_CreateEq
                 $category = 'default';
                 $Equipement['name'] = preg_replace('/\'+/', ' ', $Equipement['profile_name']); // Suppression '
                 log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Nom du controle parental', __FILE__)) . ' : ' . $Equipement['profile_name']);
-                $parental = Freebox_OS::AddEqLogic($Equipement['profile_name'], 'parental_' . $Equipement['profile_id'], $category, true, 'parental', null, $Equipement['profile_id'], '*/5 * * * *', null, null, 'parental_controls');
-                // Widget dédié activé par défaut (option "Widget dédié" de l'équipement)
-                if ($parental->getConfiguration('widgetParental', '') === '') {
-                    $parental->setConfiguration('widgetParental', 1);
-                    $parental->save(true);
-                }
+                $parental = Freebox_OS::AddEqLogic($Equipement['profile_name'], 'parental_' . $Equipement['profile_id'], $category, true, 'parental', null, $Equipement['profile_id'], '*/5 * * * *', null, null, 'parental_controls', false, null, true);
                 // Image du profil (profile_icon fourni par network_control, comme les icônes des appareils réseau) : téléchargée depuis la box au format des icônes du plugin, sinon image par défaut
                 $profileIcon = self::downloadBoxImage($Equipement['profile_icon'] ?? '', 'parental_', true);
                 if ($parental->getConfiguration('profile_icon', '') !== $profileIcon) {
@@ -773,12 +748,7 @@ class Free_CreateEq
         $iconvoicemaillist = 'fas fa-voicemail icon_green';
         $updateicon = false;
 
-        $phone = Freebox_OS::AddEqLogic($logicalinfo['phoneName'], $logicalinfo['phoneID'], 'default', false, null, null, null, '*/30 * * * *', null, null, 'system', true);
-        // Widget dédié activé par défaut (option "Widget dédié" de l'équipement)
-        if ($phone->getConfiguration('widgetPhone', '') === '') {
-            $phone->setConfiguration('widgetPhone', 1);
-            $phone->save(true);
-        }
+        $phone = Freebox_OS::AddEqLogic($logicalinfo['phoneName'], $logicalinfo['phoneID'], 'default', false, null, null, null, '*/30 * * * *', null, null, 'system', true, null, true);
         $phone->AddCommand(__('Nb Manqués', __FILE__), 'missed', 'info', 'numeric', $templatecore_V4 . 'badge', null, null, 1, 'default', 'default', 0, $iconmissed, 1, 'default', 'default',  $order++, '0', $updateicon, true, false, true, null, null, null, null);
         $phone->AddCommand(__('Liste Manqués', __FILE__), 'listmissed', 'info', 'string', null, null, null, 1, 'default', 'default', 0, $iconmissed, 1, 'default', 'default',  $order++, '0', $updateicon, true, false, null, null, null, null, 'NONAME');
         $phone->AddCommand(__('Nb Reçus', __FILE__), 'accepted', 'info', 'numeric', $templatecore_V4 . 'badge', null, null, 1, 'default', 'default', 0, $iconaccepted, 1, 'default', 'default',  $order++, '0', $updateicon, true, false, true, null, null, null, null);
@@ -1090,12 +1060,7 @@ class Free_CreateEq
         $_IsVisible = 0;
 
         // Création de l'équipement
-        $EqLogic = Freebox_OS::AddEqLogic($logicalinfo['managementName'], $logicalinfo['managementID'], 'default', false, null, null, null, '0 0 1 1 *', null, null, 'system', true, null);
-        // Widget dédié activé par défaut (option « Widget dédié » de l'équipement)
-        if ($EqLogic->getConfiguration('widgetManagement', '') === '') {
-            $EqLogic->setConfiguration('widgetManagement', 1);
-            $EqLogic->save(true);
-        }
+        $EqLogic = Freebox_OS::AddEqLogic($logicalinfo['managementName'], $logicalinfo['managementID'], 'default', false, null, null, null, '0 0 1 1 *', null, null, 'system', true, null, true);
         // Conversion : options DHCP pilotées par une seule commande « Basculer » (toggle)
         // La commande On devient la commande Toggle (même id : scénarios et widgets conservés), la commande Off est supprimée
         $dhcpToggles = array(
@@ -1238,12 +1203,7 @@ class Free_CreateEq
         $color_off = ' icon_red';
         $updateicon = false;
 
-        $netshare = Freebox_OS::AddEqLogic($logicalinfo['netshareName'], $logicalinfo['netshareID'], 'multimedia', false, null, null, null, '5 */12 * * *', null, null, 'system', true);
-        // Widget dédié activé par défaut (option "Widget dédié" de l'équipement)
-        if ($netshare->getConfiguration('widgetNetshare', '') === '') {
-            $netshare->setConfiguration('widgetNetshare', 1);
-            $netshare->save(true);
-        }
+        $netshare = Freebox_OS::AddEqLogic($logicalinfo['netshareName'], $logicalinfo['netshareID'], 'multimedia', false, null, null, null, '5 */12 * * *', null, null, 'system', true, null, true);
         $boucle_num = 1; // 1 = Partage Imprimante - 2 = Partage de fichiers Windows - 3 = Partage Fichier Mac - 4 = Partage Fichier FTP - 5 = SMB2 - 6 = Mot de passe - 7 = Accès invité
 
         while ($boucle_num <= 7) {
@@ -1458,12 +1418,7 @@ class Free_CreateEq
     private static function createEq_system_full($logicalinfo, $templatecore_V4, $order = 0)
     {
         log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '    .  $logicalinfo['systemName'] . ' ──');
-        $system = Freebox_OS::AddEqLogic($logicalinfo['systemName'], $logicalinfo['systemID'], 'default', false, null, null, null, '*/30 * * * *', null, null, 'system', true);
-        // Widget dédié activé par défaut (option "Widget dédié" de l'équipement)
-        if ($system->getConfiguration('widgetSystem', '') === '') {
-            $system->setConfiguration('widgetSystem', 1);
-            $system->save(true);
-        }
+        $system = Freebox_OS::AddEqLogic($logicalinfo['systemName'], $logicalinfo['systemID'], 'default', false, null, null, null, '*/30 * * * *', null, null, 'system', true, null, true);
         $order = 10;
         Free_CreateEq::createEq_system($logicalinfo, $templatecore_V4, $order, $system);
         $order = 1;
@@ -1701,17 +1656,17 @@ class Free_CreateEq
                     $VM_name = 'VM_' . $Equipement['id'];
                 }
                 $id_vm = strval($Equipement['id']);
-                $_VM = Freebox_OS::AddEqLogic($VM_name, 'VM_' . $Equipement['id'], 'multimedia', true, 'VM', null, $id_vm, '*/5 * * * *', null, null, 'system', true);
+                $_VM = Freebox_OS::AddEqLogic($VM_name, 'VM_' . $Equipement['id'], 'multimedia', true, 'VM', null, $id_vm, '*/5 * * * *', null, null, 'system', true, null, true);
                 $_VM->AddCommand(__('Status', __FILE__), 'status', 'info', 'string', $TemplateVM, null, 'default', 1, 'default', 'default', 0, $VMstatus, 0, 'default', 'default', $order++, '0', $updateicon, false, false, true, null, null, null, null, null, null, null, true);
                 $_VM->AddCommand(__('Start', __FILE__), 'start', 'action', 'other', 'default', null, 'default', 1, 'default', 'default', 0, $VMOn, 0, 'default', 'default', $order++, '0', $updateicon, false);
                 $_VM->AddCommand(__('Stop', __FILE__), 'stop', 'action', 'other', 'default', null, 'default', 1, 'default', 'default', 0, $VMOff, 0, 'default', 'default', $order++, '0', $updateicon, false);
                 $_VM->AddCommand(__('Redémarrer', __FILE__), 'restart', 'action', 'other', 'default', null, 'default', 1, 'default', 'default', 0, $VMRestart, 0, 'default', 'default', $order++, '0', $updateicon, false, null, null, null, null, null, null, null, null, null, true);
                 $order = 10;
-                $_VM->AddCommand(__('CPU(s)', __FILE__), 'vcpus', 'info', 'numeric',  $templatecore_V4 . 'line', null, 'default', 0, 'default', 'default', 0, $VMCPU, 0, 'default', 'default', $order++, '0', $updateicon, false, false, true);
+                $_VM->AddCommand(__('CPU(s)', __FILE__), 'vcpus', 'info', 'numeric',  $templatecore_V4 . 'line', null, 'default', 1, 'default', 'default', 0, $VMCPU, 0, 'default', 'default', $order++, '0', $updateicon, false, false, true);
                 $_VM->AddCommand(__('Mac', __FILE__), 'mac', 'info', 'string',  $templatecore_V4 . 'line', null, 'default', 0, 'default', 'default', 0, 'default', 0, 'default', 'default', $order++, '0', $updateicon, false, false, true);
-                $_VM->AddCommand(__('Mémoire', __FILE__), 'memory', 'info', 'numeric',  $templatecore_V4 . 'line', 'Mo', 'default', 0, 'default', 'default', 0, $VMmemory, 0, 'default', 'default', $order++, '0', $updateicon, false, false, true);
+                $_VM->AddCommand(__('Mémoire', __FILE__), 'memory', 'info', 'numeric',  $templatecore_V4 . 'line', 'Mo', 'default', 1, 'default', 'default', 0, $VMmemory, 0, 'default', 'default', $order++, '0', $updateicon, false, false, true);
                 $_VM->AddCommand(__('USB', __FILE__), 'bind_usb_ports', 'info', 'string',  null, null, 'default', 1, 'default', 'default', 0, $VMUSB, 1, 'default', 'default', $order++, '0', $updateicon, false, false, true);
-                $_VM->AddCommand(__('Ecran virtuel', __FILE__), 'enable_screen', 'info', 'binary',  $templatecore_V4 . 'line', null, 'default', 0, 'default', 'default', 0, $VMscreen, '0', 'default', 'default', $order++, '0', $updateicon, false, false, true);
+                $_VM->AddCommand(__('Ecran virtuel', __FILE__), 'enable_screen', 'info', 'binary',  $templatecore_V4 . 'line', null, 'default', 1, 'default', 'default', 0, $VMscreen, '0', 'default', 'default', $order++, '0', $updateicon, false, false, true);
                 $_VM->AddCommand(__('Nom', __FILE__), 'name', 'info', 'string',  null, null, 'default', 0, 'default', 'default', 0, 'default', 1, 'default', 'default', $order++, '0', $updateicon, false, false, true);
                 $_VM->AddCommand(__('Type de disque', __FILE__), 'disk_type', 'info', 'string',  null, null, 'default', 0, 'default', 'default', 0, $VMdisk, 1, 'default', 'default', $order++, '0', $updateicon, false, false, true);
                 $_VM->AddCommand('OS', 'os', 'info', 'string',  null, null, 'default', 0, 'default', 'default', 0, 'default', 1, 'default', 'default', $order++, '0', $updateicon, false, false, true);
@@ -1737,12 +1692,7 @@ class Free_CreateEq
         $iconWifiWPSOn = 'fas fa-ethernet icon_green';
         $iconWifiWPSOff = 'fas fa-ethernet icon_red';
 
-        $Wifi = Freebox_OS::AddEqLogic($logicalinfo['wifiName'], $logicalinfo['wifiID'], 'default', false, null, null, null, '*/5 * * * *', null, null, 'system', true, null);
-        // Widget dédié activé par défaut (option "Widget dédié" de l'équipement)
-        if ($Wifi->getConfiguration('widgetWifi', '') === '') {
-            $Wifi->setConfiguration('widgetWifi', 1);
-            $Wifi->save(true);
-        }
+        $Wifi = Freebox_OS::AddEqLogic($logicalinfo['wifiName'], $logicalinfo['wifiID'], 'default', false, null, null, null, '*/5 * * * *', null, null, 'system', true, null, true);
         $StatusWifi = $Wifi->AddCommand(__('Etat Wifi', __FILE__), 'wifiStatut', "info", 'binary', null, null, 'SWITCH_STATE', 0, '', '', '', '', 0, 'default', 'default', 1, 1, $updateicon, true);
         $Wifi->AddCommand(__('Wifi On', __FILE__), 'wifiStatutOn', 'action', 'other', $TemplateWifiOnOFF, null, 'SWITCH_ON', 1, $StatusWifi, 'wifiStatut', 0, $iconWifiOn, 0, 'default', 'default', 10, '0', $updateicon, false);
         $Wifi->AddCommand(__('Wifi Off', __FILE__), 'wifiStatutOff', 'action', 'other', $TemplateWifiOnOFF, null, 'SWITCH_OFF', 1, $StatusWifi, 'wifiStatut', 0, $iconWifiOff, 0, 'default', 'default', 11, '0', $updateicon, false);

@@ -409,16 +409,8 @@ function setupCron($icon, $icon_type) {
 			$('.WS_STATUS').hide();
 			$('.IPV').hide();
 			$('.ADD_EQLOGIC').hide();
-			$('.MANAGEMENT_WIDGET').hide();
-			$('.NETSHARE_WIDGET').hide();
-			$('.SYSTEM_WIDGET').hide();
-			$('.PHONE_WIDGET').hide();
-			$('.DOWNLOADS_WIDGET').hide();
-			$('.CONNEXION_WIDGET').hide();
-			$('.WIFI_WIDGET').hide();
-			$('.LCD_WIDGET').hide();
-			$('.DISK_WIDGET').hide();
-			$('.PARENTAL_WIDGET').hide();
+			// Option "Widget dédié" : équipements avec un widget dédié
+			$('.DEDICATED_WIDGET').toggle(['management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM'].includes($icon));
 			$('#CRON_TILES').show();
 			$('#CRON_TILES_INFO').hide();
 			switch ($icon) {
@@ -430,7 +422,6 @@ function setupCron($icon, $icon_type) {
 					break;
 				case 'disk':
 					$('.ADD_EQLOGIC').show();
-					$('.DISK_WIDGET').show();
 					break;
 				case 'homeadapters':
 					$('.ADD_EQLOGIC').show();
@@ -438,34 +429,16 @@ function setupCron($icon, $icon_type) {
 				case 'airmedia':
 				case 'freeplug':
 				case 'player':
-					// Équipements standards : affichage par défaut
-					break;
 				case 'parental':
-					$('.PARENTAL_WIDGET').show();
-					break;
 				case 'netshare':
-					$('.NETSHARE_WIDGET').show();
-					break;
 				case 'system':
-					$('.SYSTEM_WIDGET').show();
-					break;
 				case 'phone':
-					$('.PHONE_WIDGET').show();
-					break;
 				case 'downloads':
-					$('.DOWNLOADS_WIDGET').show();
-					break;
 				case 'connexion':
-					$('.CONNEXION_WIDGET').show();
-					break;
 				case 'wifi':
-					$('.WIFI_WIDGET').show();
-					break;
 				case 'LCD':
-					$('.LCD_WIDGET').show();
-					break;
 				case 'management':
-					$('.MANAGEMENT_WIDGET').show();
+					// Équipements standards : affichage par défaut
 					break;
 				case 'VM':
 					showWebSocketStatus('VM');

@@ -121,6 +121,7 @@ class Free_Update
                 if ($logicalId != 'refresh') {
                     Free_Update::update_VM($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $update);
                 }
+                Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'wifi':
                 if ($logicalId != 'refresh') {
