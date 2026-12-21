@@ -1,7 +1,9 @@
 <?php
-if (!isConnect('admin')) {
+// Fenêtre ouverte depuis le widget : lecture seule pour les utilisateurs non administrateurs
+if (!isConnect()) {
     throw new Exception('{{401 - Accès non autorisé}}');
 }
+$readOnly = !isConnect('admin');
 ?>
 <form class="form-horizontal">
     <fieldset>
@@ -20,7 +22,9 @@ if (!isConnect('admin')) {
         <div class="clearfix"></div>
         <ul class="nav nav-tabs expertModeVisible" role="tablist">
             <li class="active"><a href="#PortForwarding" role="tab" data-toggle="tab"><i class="fas fa-ethernet icon_blue"></i> {{Gestion des ports}}</a></li>
-            <li><a href="#WakeOnLAN" role="tab" data-toggle="tab"><i class="fas fa-network-wired icon_blue"></i> {{Wake on LAN}}</a></li>
+            <?php if (!$readOnly) { ?>
+                <li><a href="#WakeOnLAN" role="tab" data-toggle="tab"><i class="fas fa-network-wired icon_blue"></i> {{Wake on LAN}}</a></li>
+            <?php } ?>
         </ul>
         <div class="tab-content" id="outilReseau_tabs">
             <div class="tab-pane active" id="PortForwarding">
@@ -46,7 +50,7 @@ if (!isConnect('admin')) {
                         </thead>
                         <tbody>
                         </tbody>
-                        <tfoot>
+                        <tfoot<?php echo $readOnly ? ' style="display:none;"' : ''; ?>>
                             <tr class="newRedir">
                                 <td></td>
                                 <td></td>
@@ -184,6 +188,12 @@ if (!isConnect('admin')) {
 </style>
 
 <script>
+    // Utilisateur non administrateur : affichage seul (aucune modification possible, refusée aussi côté serveur)
+    var outilReseauReadOnly = <?php echo $readOnly ? 'true' : 'false'; ?>;
+    if (outilReseauReadOnly) {
+        $('#hostInfo').before($('<div class="alert alert-info col-xs-12">').append($('<i class="fas fa-lock">'), ' {{Lecture seule : les modifications sont réservées aux administrateurs}}'));
+    }
+
     // Titre de la fenêtre (traduit ici : les templates de widget ne passent pas par les traductions du plugin)
     // On ne remplace que le texte du titre : innerHTML sur la barre de titre effaçait aussi l'icône > du core
     try {
@@ -230,7 +240,7 @@ if (!isConnect('admin')) {
 
     // Type de périphérique modifiable : liste des types de la box + bouton d'enregistrement (texte seul si la liste est absente)
     function hostTypeSelect(_info, _text) {
-        if (!Array.isArray(_info.host_types) || _info.host_types.length == 0) {
+        if (outilReseauReadOnly || !Array.isArray(_info.host_types) || _info.host_types.length == 0) {
             return _text;
         }
         var select = $('<select class="form-control input-sm" id="hostInfo_type" style="display:inline-block;width:200px;">');
@@ -281,6 +291,9 @@ if (!isConnect('admin')) {
 
     // Liste blanche / noire modifiable : Oui / Non + bouton d'enregistrement
     function macFilterSelect(_list, _enabled) {
+        if (outilReseauReadOnly) {
+            return _enabled ? '{{Oui}}' : '{{Non}}';
+        }
         var select = $('<select class="form-control input-sm hostInfo_macFilter" style="display:inline-block;width:200px;">').attr('data-list', _list)
             .append($('<option value="1">').text('{{Oui}}'))
             .append($('<option value="0">').text('{{Non}}'))
@@ -531,6 +544,10 @@ if (!isConnect('admin')) {
                 .append(' {{Mise à jour}}')));
         $('#table_redir tbody').append(tr);
         tr.setValues(_cmd, '.redirPort');
+        if (outilReseauReadOnly) {
+            tr.find('.redirPort').prop('disabled', true);
+            tr.find('[data-action=UpdatePortForwarding]').remove();
+        }
     }
     $('.lanEqLogic[data-action=wakeonlan]').on('click', function() {
         $.ajax({

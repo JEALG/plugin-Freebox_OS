@@ -3,14 +3,25 @@ try {
 	require_once dirname(__FILE__) . '/../../../../core/php/core.inc.php';
 	require_once dirname(__FILE__) . '/../../core/php/Freebox_OS.inc.php';
 	include_file('core', 'authentification', 'php');
-	if (!isConnect('admin')) {
+	// Actions de lecture (fenêtre outil réseau ouverte depuis le widget) : tout utilisateur connecté ayant les droits sur l'équipement.
+	// Toutes les autres actions (scans, modifications, réglages) : administrateur uniquement.
+	$readActions = array('HostInfo', 'PortForwarding');
+	$isAdmin = isConnect('admin');
+	if (!isConnect() || (!$isAdmin && !in_array(init('action'), $readActions, true))) {
 		throw new Exception(__('401 - Accès non autorisé', __FILE__));
 	}
 	ajax::init();
-	$getCmd = function ($id) {
+	$getCmd = function ($id) use ($isAdmin) {
 		$cmd = cmd::byId($id);
 		if (!is_object($cmd)) {
 			throw new Exception(__('Commande introuvable : ', __FILE__) . $id);
+		}
+		// Non-admin : uniquement les équipements qu'il a le droit de voir
+		if (!$isAdmin) {
+			$eqLogic = $cmd->getEqLogic();
+			if (!is_object($eqLogic) || !$eqLogic->hasRight('r')) {
+				throw new Exception(__('401 - Accès non autorisé', __FILE__));
+			}
 		}
 		return $cmd;
 	};
