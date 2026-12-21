@@ -1,0 +1,143 @@
+<div class="eqLogic eqLogic-widget fbxC-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-cnx="#cnx_data#" style="#style#">
+	<style>
+		.fbxC-widget { min-width: 0; width: 100% !important; max-width: 100% !important; height: auto !important; box-sizing: border-box; }
+		/* Rien ne dépasse de l'écran */
+		.fbxC-widget .fbxC-body { overflow: hidden; }
+		.fbxC-widget .fbxC-body * { min-width: 0; max-width: 100%; }
+		/* Mobile : badge et couleurs sans les styles du Dashboard */
+		.fbxC-widget .label { padding: 2px 8px; border-radius: 10px; font-size: 11px; color: #fff; white-space: nowrap; background: rgb(140, 140, 140); }
+		.fbxC-widget .label-success { background: rgb(150, 201, 39); }
+		.fbxC-widget .label-danger { background: rgb(220, 70, 60); }
+		.fbxC-widget .icon_green { color: rgb(150, 201, 39); }
+		.fbxC-widget .icon_blue { color: rgb(80, 140, 220); }
+		.fbxC-widget .fbxC-body { padding: 4px 8px 8px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+		.fbxC-widget .fbxC-head { display: flex; align-items: center; gap: 8px; }
+		.fbxC-widget .fbxC-head > i { font-size: 22px; color: rgb(205, 30, 37); }
+		.fbxC-widget .fbxC-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+		.fbxC-widget .fbxC-muted { font-size: 11px; opacity: .7; overflow-wrap: anywhere; }
+		.fbxC-widget .fbxC-section { display: flex; flex-direction: column; gap: 4px; }
+		.fbxC-widget .fbxC-sep { border-top: 1px solid rgba(var(--contrast-color, 205, 205, 205), .16); padding-top: 8px; }
+		.fbxC-widget .fbxC-info { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+		.fbxC-widget .fbxC-info > span:first-child { opacity: .7; white-space: nowrap; }
+		.fbxC-widget .fbxC-info > span:last-child { text-align: right; overflow-wrap: anywhere; }
+		.fbxC-widget .fbxC-info i { width: 14px; margin-right: 4px; text-align: center; }
+		.fbxC-widget .fbxC-bar { height: 4px; border-radius: 2px; background: rgba(var(--contrast-color, 205, 205, 205), .16); overflow: hidden; }
+		.fbxC-widget .fbxC-bar > span { display: block; height: 100%; width: 0; border-radius: 2px; background: rgb(150, 201, 39); transition: width .3s; }
+		.fbxC-widget .fbxC-bar.fbxC-up > span { background: rgb(80, 140, 220); }
+	</style>
+	<center class="widget-name">
+		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
+		<span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
+		<span>#name_display# <span class="object_name">#object_name#</span></span>
+	</center>
+	<div class="fbxC-body">
+		<div class="fbxC-head">
+			<i class="fas fa-tachometer-alt"></i>
+			<div>
+				<b>#txt_title#</b>
+				<span class="fbxC-muted fbxC-media"></span>
+			</div>
+			<span class="label fbxC-state"></span>
+		</div>
+		<div class="fbxC-section fbxC-sep fbxC-rates"></div>
+	</div>
+	<script>
+		(function() {
+			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
+			if (!root) return;
+			// Rafraîchir (commande "refresh" de l'équipement, si elle est visible)
+			var refresh = root.querySelector('.widget-name .refresh');
+			if (refresh) {
+				if ('#refresh_id#' !== '') {
+					refresh.addEventListener('click', function() { jeedom.cmd.execute({id: '#refresh_id#'}); });
+				} else {
+					refresh.remove();
+				}
+			}
+			var d = {};
+			try { d = JSON.parse(root.getAttribute('data-cnx') || '{}'); } catch (e) { return; }
+			var T = d.txt || {};
+			var q = function(sel) { return root.querySelector(sel); };
+			var body = q('.fbxC-body');
+			// Valeur suivie en direct par sa commande info
+			var follow = function(item, paint) {
+				jeedom.cmd.addUpdateFunction(item.id, function(_options) {
+					if (!document.body.contains(root)) return;
+					item.value = _options.value;
+					paint();
+				});
+			};
+			var text = function(item) {
+				if (item.kind === 'bool') return (item.value == 1) ? T.yes : T.no;
+				return String(item.value) + (item.unit ? ' ' + item.unit : '');
+			};
+			// En-tête : type de connexion et état (vert connectée, rouge déconnectée)
+			if (d.media) {
+				var media = q('.fbxC-media');
+				var paintMedia = function() { media.textContent = String(d.media.value).toUpperCase(); };
+				paintMedia();
+				follow(d.media, paintMedia);
+			}
+			var state = q('.fbxC-state');
+			var paintState = function() {
+				var value = d.state ? String(d.state.value) : '';
+				state.textContent = (T.states || {})[value] || value;
+				state.className = 'label fbxC-state ' + ((value === 'up') ? 'label-success' : ((value === 'down') ? 'label-danger' : 'label-default'));
+				state.style.display = (value === '') ? 'none' : '';
+			};
+			paintState();
+			if (d.state) follow(d.state, paintState);
+			// Débits : valeur, maximum de la ligne et barre de remplissage (unités ramenées en Mb/s)
+			var toMbps = function(value, unit) {
+				var factor = {'ko/s': 0.008, 'mo/s': 8, 'go/s': 8000, 'kb/s': 0.001, 'mb/s': 1, 'gb/s': 1000}[String(unit || '').toLowerCase()];
+				return (factor === undefined) ? null : (parseFloat(value) || 0) * factor;
+			};
+			var rates = q('.fbxC-rates');
+			var title = document.createElement('div');
+			title.className = 'fbxC-muted';
+			title.textContent = T.rates;
+			rates.appendChild(title);
+			(d.rates || []).forEach(function(item, index) {
+				var line = document.createElement('div');
+				line.className = 'fbxC-info';
+				line.innerHTML = '<span><i class="' + item.icon + '"></i></span><span></span>';
+				line.firstChild.appendChild(document.createTextNode(item.label));
+				var bar = document.createElement('div');
+				bar.className = 'fbxC-bar' + (index ? ' fbxC-up' : '');
+				bar.innerHTML = '<span></span>';
+				var paint = function() {
+					line.lastChild.textContent = text(item) + (item.max ? ' · ' + T.max + ' ' + text(item.max) : '');
+					var current = toMbps(item.value, item.unit);
+					var max = item.max ? toMbps(item.max.value, item.max.unit) : null;
+					bar.style.display = (current === null || !max) ? 'none' : '';
+					if (current !== null && max) bar.firstChild.style.width = Math.min(100, current / max * 100) + '%';
+				};
+				paint();
+				follow(item, paint);
+				if (item.max) follow(item.max, paint);
+				rates.appendChild(line);
+				rates.appendChild(bar);
+			});
+			if (!(d.rates || []).length) rates.style.display = 'none';
+			// Autres parties : une ligne par info (libellé à gauche, valeur à droite)
+			(d.sections || []).forEach(function(section) {
+				var box = document.createElement('div');
+				box.className = 'fbxC-section fbxC-sep';
+				box.innerHTML = '<div class="fbxC-muted"></div>';
+				box.firstChild.textContent = section.title;
+				section.items.forEach(function(item) {
+					var line = document.createElement('div');
+					line.className = 'fbxC-info';
+					line.innerHTML = '<span></span><span></span>';
+					if (item.icon) line.firstChild.innerHTML = '<i class="' + item.icon + '"></i>';
+					line.firstChild.appendChild(document.createTextNode(item.label));
+					var paint = function() { line.lastChild.textContent = text(item); };
+					paint();
+					follow(item, paint);
+					box.appendChild(line);
+				});
+				body.appendChild(box);
+			});
+		})();
+	</script>
+</div>

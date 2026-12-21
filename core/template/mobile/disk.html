@@ -1,0 +1,139 @@
+<div class="eqLogic eqLogic-widget fbxK-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-disk="#disk_data#" style="#style#">
+	<style>
+		.fbxK-widget { min-width: 0; width: 100% !important; max-width: 100% !important; height: auto !important; box-sizing: border-box; }
+		/* Rien ne dépasse de l'écran */
+		.fbxK-widget .fbxK-body { overflow: hidden; }
+		.fbxK-widget .fbxK-body * { min-width: 0; max-width: 100%; }
+		/* Mobile : couleurs sans les styles du Dashboard */
+		.fbxK-widget .icon_blue { color: rgb(80, 140, 220); }
+		.fbxK-widget .icon_red { color: rgb(220, 70, 60); }
+		.fbxK-widget .fbxK-body { padding: 4px 8px 8px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+		.fbxK-widget .fbxK-head { display: flex; align-items: center; gap: 8px; }
+		.fbxK-widget .fbxK-head > i { font-size: 22px; color: rgb(205, 30, 37); }
+		.fbxK-widget .fbxK-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+		.fbxK-widget .fbxK-muted { font-size: 11px; opacity: .7; overflow-wrap: anywhere; }
+		.fbxK-widget .fbxK-section { display: flex; flex-direction: column; gap: 4px; }
+		.fbxK-widget .fbxK-sep { border-top: 1px solid rgba(var(--contrast-color, 205, 205, 205), .16); padding-top: 8px; }
+		.fbxK-widget .fbxK-info { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+		.fbxK-widget .fbxK-info > span:first-child { opacity: .7; overflow-wrap: anywhere; }
+		.fbxK-widget .fbxK-info > span:last-child { text-align: right; white-space: nowrap; }
+		.fbxK-widget .fbxK-info i { width: 14px; margin-right: 4px; text-align: center; }
+		.fbxK-widget .fbxK-bar { height: 4px; border-radius: 2px; background: rgba(var(--contrast-color, 205, 205, 205), .16); overflow: hidden; }
+		.fbxK-widget .fbxK-bar > span { display: block; height: 100%; width: 0; border-radius: 2px; background: rgb(150, 201, 39); transition: width .3s; }
+		.fbxK-widget .fbxK-bar.fbxK-warn > span { background: rgb(240, 160, 60); }
+		.fbxK-widget .fbxK-bar.fbxK-full > span { background: rgb(220, 70, 60); }
+	</style>
+	<center class="widget-name">
+		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
+		<span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
+		<span>#name_display# <span class="object_name">#object_name#</span></span>
+	</center>
+	<div class="fbxK-body">
+		<div class="fbxK-head">
+			<i class="fas fa-hdd"></i>
+			<div>
+				<b>#txt_title#</b>
+			</div>
+		</div>
+		<div class="fbxK-section fbxK-sep" data-part="disks">
+			<div class="fbxK-muted">#txt_disks#</div>
+		</div>
+		<div class="fbxK-section fbxK-sep" data-part="partitions">
+			<div class="fbxK-muted">#txt_partitions#</div>
+		</div>
+		<div class="fbxK-section fbxK-sep" data-part="raids">
+			<div class="fbxK-muted">#txt_raid#</div>
+		</div>
+	</div>
+	<script>
+		(function() {
+			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
+			if (!root) return;
+			// Rafraîchir (commande "refresh" de l'équipement, si elle est visible)
+			var refresh = root.querySelector('.widget-name .refresh');
+			if (refresh) {
+				if ('#refresh_id#' !== '') {
+					refresh.addEventListener('click', function() { jeedom.cmd.execute({id: '#refresh_id#'}); });
+				} else {
+					refresh.remove();
+				}
+			}
+			var d = {};
+			try { d = JSON.parse(root.getAttribute('data-disk') || '{}'); } catch (e) { return; }
+			var T = d.txt || {};
+			var part = function(name) { return root.querySelector('[data-part="' + name + '"]'); };
+			// Valeur suivie en direct par sa commande info
+			var follow = function(item, paint) {
+				jeedom.cmd.addUpdateFunction(item.id, function(_options) {
+					if (!document.body.contains(root)) return;
+					item.value = _options.value;
+					paint();
+				});
+			};
+			// Ligne libellé / valeur
+			var line = function(box, icon, label) {
+				var row = document.createElement('div');
+				row.className = 'fbxK-info';
+				row.innerHTML = '<span>' + (icon ? '<i class="' + icon + '"></i>' : '') + '</span><span></span>';
+				row.firstChild.appendChild(document.createTextNode(label));
+				box.appendChild(row);
+				return row.lastChild;
+			};
+			// Disques : température et rotation sur une ligne
+			var disksBox = part('disks');
+			(d.disks || []).forEach(function(disk) {
+				var value = line(disksBox, 'fas fa-hdd icon_blue', T.disk + ' ' + disk.label);
+				var paint = function() {
+					var parts = [];
+					if (disk.temp) parts.push(disk.temp.value + ' ' + (disk.temp.unit || '°C'));
+					if (disk.spinning) parts.push((disk.spinning.value == 1) ? T.spinning : T.stopped);
+					value.textContent = parts.join(' · ');
+				};
+				paint();
+				if (disk.temp) follow(disk.temp, paint);
+				if (disk.spinning) follow(disk.spinning, paint);
+			});
+			if (!(d.disks || []).length) disksBox.style.display = 'none';
+			// Partitions : occupation en % et barre (orange à 75 %, rouge à 90 %)
+			var partitionsBox = part('partitions');
+			(d.partitions || []).forEach(function(item) {
+				var value = line(partitionsBox, '', item.label);
+				var bar = document.createElement('div');
+				bar.className = 'fbxK-bar';
+				bar.innerHTML = '<span></span>';
+				partitionsBox.appendChild(bar);
+				var paint = function() {
+					var percent = Math.max(0, Math.min(100, parseFloat(item.value) || 0));
+					value.textContent = Math.round(percent) + ' %';
+					bar.firstChild.style.width = percent + '%';
+					bar.className = 'fbxK-bar' + ((percent >= 90) ? ' fbxK-full' : ((percent >= 75) ? ' fbxK-warn' : ''));
+				};
+				paint();
+				follow(item, paint);
+			});
+			if (!(d.partitions || []).length) partitionsBox.style.display = 'none';
+			// RAID : état, synchronisation, dégradé ; rôle de chaque disque
+			var raidsBox = part('raids');
+			(d.raids || []).forEach(function(raid) {
+				var value = line(raidsBox, 'fas fa-layer-group icon_blue', raid.label);
+				var paint = function() {
+					var parts = [];
+					if (raid.state && raid.state.value !== '') parts.push(raid.state.value);
+					if (raid.sync_action && raid.sync_action.value !== '' && raid.sync_action.value !== 'idle') parts.push(raid.sync_action.value);
+					if (raid.degraded) parts.push((raid.degraded.value == 1) ? T.degraded : T.ok);
+					value.textContent = parts.join(' · ');
+					value.classList.toggle('icon_red', !!raid.degraded && raid.degraded.value == 1);
+				};
+				paint();
+				['state', 'sync_action', 'degraded'].forEach(function(key) { if (raid[key]) follow(raid[key], paint); });
+			});
+			(d.members || []).forEach(function(member) {
+				var value = line(raidsBox, 'fas fa-hdd', member.label);
+				var paint = function() { value.textContent = member.value; };
+				paint();
+				follow(member, paint);
+			});
+			if (!(d.raids || []).length && !(d.members || []).length) raidsBox.style.display = 'none';
+		})();
+	</script>
+</div>

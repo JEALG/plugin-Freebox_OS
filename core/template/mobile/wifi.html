@@ -1,0 +1,276 @@
+<div class="eqLogic eqLogic-widget fbxW-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-wifi="#wifi_data#" style="#style#">
+	<style>
+		.fbxW-widget { min-width: 0; width: 100% !important; max-width: 100% !important; height: auto !important; box-sizing: border-box; }
+		/* Rien ne dépasse de l'écran */
+		.fbxW-widget .fbxW-body { overflow: hidden; }
+		.fbxW-widget .fbxW-body * { min-width: 0; max-width: 100%; }
+		/* Mobile : boutons, listes et couleurs sans les styles du Dashboard */
+		.fbxW-widget .btn { -webkit-appearance: none; appearance: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; margin: 0 !important; padding: 0 10px; border-radius: 6px; border: 0; font-size: 14px !important; color: inherit !important; background: rgba(var(--contrast-color, 205, 205, 205), .07) !important; text-shadow: none !important; box-shadow: none !important; text-transform: none !important; }
+		.fbxW-widget .form-control { -webkit-appearance: none; appearance: none; height: 40px !important; margin: 0 !important; padding: 0 24px 0 8px !important; font-size: 14px !important; border-radius: 6px !important; border: 1px solid rgba(var(--contrast-color, 205, 205, 205), .2) !important; background: rgba(var(--contrast-color, 205, 205, 205), .05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='gray' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 8px center !important; color: inherit !important; box-shadow: none !important; }
+		.fbxW-widget .label { padding: 2px 8px; border-radius: 10px; font-size: 11px; background: rgb(80, 140, 220); color: #fff; white-space: nowrap; }
+		.fbxW-widget .icon_green { color: rgb(150, 201, 39); }
+		.fbxW-widget .icon_blue { color: rgb(80, 140, 220); }
+		.fbxW-widget .fbxW-body { padding: 4px 8px 8px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+		.fbxW-widget .fbxW-head { display: flex; align-items: center; gap: 8px; }
+		.fbxW-widget .fbxW-head > i { font-size: 22px; color: rgb(205, 30, 37); }
+		.fbxW-widget .fbxW-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+		.fbxW-widget .fbxW-muted { font-size: 11px; opacity: .7; overflow-wrap: anywhere; }
+		.fbxW-widget .fbxW-section { display: flex; flex-direction: column; gap: 4px; }
+		.fbxW-widget .fbxW-sep { border-top: 1px solid rgba(var(--contrast-color, 205, 205, 205), .16); padding-top: 8px; }
+		.fbxW-widget .fbxW-switch { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+		.fbxW-widget .fbxW-switch > span i { width: 18px; margin-right: 6px; text-align: center; opacity: .8; }
+		.fbxW-widget .fbxW-switch > i { font-size: 18px; }
+		.fbxW-widget .fbxW-group { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; min-height: 28px; }
+		.fbxW-widget .fbxW-group.fbxW-empty { cursor: default; }
+		.fbxW-widget .fbxW-group > span:first-child i { width: 16px; margin-right: 6px; text-align: center; }
+		.fbxW-widget .fbxW-group > span:first-child i.fbxW-arrow { width: 10px; margin: 0 0 0 4px; font-size: 10px; opacity: .6; }
+		.fbxW-widget .fbxW-group > span:last-child { text-align: right; opacity: .8; }
+		.fbxW-widget .fbxW-list { display: none; flex-direction: column; gap: 2px; padding-left: 22px; font-size: 11px; max-height: 120px; overflow-y: auto; }
+		.fbxW-widget .fbxW-list.fbxW-open { display: flex; }
+		.fbxW-widget .fbxW-list > span { opacity: .7; overflow-wrap: anywhere; }
+		.fbxW-widget .fbxW-select { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+		.fbxW-widget .fbxW-select > span { white-space: nowrap; }
+		.fbxW-widget .fbxW-select > span i { width: 18px; margin-right: 6px; text-align: center; opacity: .8; }
+		.fbxW-widget .fbxW-select select { width: auto; flex: 0 1 auto; height: 28px; padding: 2px 6px; }
+		.fbxW-widget .fbxW-buttons { display: flex; flex-direction: column; gap: 6px; }
+		.fbxW-widget .fbxW-buttons > .btn { flex: 1; color: rgb(22, 26, 31) !important; }
+		.fbxW-widget .fbxW-buttons > .fbxW-start { background: rgb(150, 201, 39) !important; border-color: rgb(150, 201, 39) !important; }
+		.fbxW-widget .fbxW-buttons > .fbxW-stop { background: rgb(240, 160, 155) !important; border-color: rgb(240, 160, 155) !important; }
+		.fbxW-widget .fbxW-wait, .fbxW-widget button:disabled, .fbxW-widget select:disabled { opacity: .5; }
+	</style>
+	<center class="widget-name">
+		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
+		<span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
+		<span>#name_display# <span class="object_name">#object_name#</span></span>
+	</center>
+	<div class="fbxW-body">
+		<div class="fbxW-head">
+			<i class="fas fa-wifi"></i>
+			<div>
+				<b>#txt_title#</b>
+			</div>
+			<span class="label label-info fbxW-badge"></span>
+		</div>
+		<div class="fbxW-section fbxW-sep fbxW-toggles"></div>
+		<div class="fbxW-section fbxW-sep fbxW-cards">
+			<div class="fbxW-muted">#txt_cards#</div>
+		</div>
+		<div class="fbxW-section fbxW-sep fbxW-selects"></div>
+		<div class="fbxW-section fbxW-sep fbxW-wps"></div>
+		<div class="fbxW-section fbxW-sep fbxW-mac">
+			<div class="fbxW-muted">#txt_mac#</div>
+		</div>
+	</div>
+	<script>
+		(function() {
+			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
+			if (!root) return;
+			// Rafraîchir (commande "refresh" de l'équipement, si elle est visible)
+			var refresh = root.querySelector('.widget-name .refresh');
+			if (refresh) {
+				if ('#refresh_id#' !== '') {
+					refresh.addEventListener('click', function() { jeedom.cmd.execute({id: '#refresh_id#'}); });
+				} else {
+					refresh.remove();
+				}
+			}
+			var d = {};
+			try { d = JSON.parse(root.getAttribute('data-wifi') || '{}'); } catch (e) { return; }
+			var T = d.txt || {}, admin = (d.admin == 1);
+			var q = function(sel) { return root.querySelector(sel); };
+			// Valeur suivie en direct par sa commande info
+			var follow = function(id, paint) {
+				jeedom.cmd.addUpdateFunction(id, function(_options) {
+					if (!document.body.contains(root)) return;
+					paint(_options.value);
+				});
+			};
+			var showError = function(error) {
+				if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
+			};
+			var lock = function(element) {
+				if (!admin) {
+					element.disabled = true;
+					element.title = T.readOnly;
+				}
+			};
+			var run = function(id, element) {
+				element.classList.add('fbxW-wait');
+				jeedom.cmd.execute({id: id, success: function() {
+					element.classList.remove('fbxW-wait');
+				}, error: function(error) {
+					element.classList.remove('fbxW-wait');
+					showError(error);
+				}});
+			};
+			// Listes de la Freebox : une ligne par élément, séparées par <br>
+			var lines = function(value) {
+				return String(value || '').split(/<br\s*\/?>/i).map(function(line) { return line.trim(); }).filter(function(line) { return line !== '' && (T.empty || []).indexOf(line) === -1; });
+			};
+			// Ligne dépliable : libellé, valeur à droite, liste en dessous
+			var group = function(box, icon, label) {
+				var line = document.createElement('div');
+				line.className = 'fbxW-group';
+				line.innerHTML = '<span><i class="' + icon + '"></i><i class="fas fa-chevron-right fbxW-arrow"></i></span><span></span>';
+				line.firstChild.insertBefore(document.createTextNode(label), line.firstChild.lastChild);
+				var list = document.createElement('div');
+				list.className = 'fbxW-list';
+				line.addEventListener('click', function() {
+					if (!list.children.length) return;
+					var open = list.classList.toggle('fbxW-open');
+					line.firstChild.lastChild.className = 'fas ' + (open ? 'fa-chevron-down' : 'fa-chevron-right') + ' fbxW-arrow';
+				});
+				box.appendChild(line);
+				box.appendChild(list);
+				return {
+					value: function(text) { line.lastChild.textContent = text; },
+					fill: function(items) {
+						list.innerHTML = '';
+						items.forEach(function(text) {
+							var span = document.createElement('span');
+							span.textContent = text;
+							list.appendChild(span);
+						});
+						var empty = !items.length;
+						line.classList.toggle('fbxW-empty', empty);
+						line.firstChild.lastChild.style.visibility = empty ? 'hidden' : '';
+						if (empty) list.classList.remove('fbxW-open');
+					}
+				};
+			};
+			// Interrupteurs : Wifi, planification, Éco-WiFi
+			var toggles = q('.fbxW-toggles');
+			(d.toggles || []).forEach(function(item) {
+				var button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'btn btn-default btn-sm fbxW-switch';
+				button.setAttribute('data-role', 'none');
+				button.setAttribute('role', 'switch');
+				button.innerHTML = '<span><i class="' + item.icon + '"></i></span><i></i>';
+				button.firstChild.appendChild(document.createTextNode(item.label));
+				var icon = button.lastChild;
+				var paint = function(value) {
+					item.value = (value == 1) ? 1 : 0;
+					button.setAttribute('aria-checked', item.value ? 'true' : 'false');
+					icon.className = item.value ? 'fas fa-toggle-on icon_green' : 'fas fa-toggle-off';
+					button.classList.remove('fbxW-wait');
+				};
+				paint(item.value);
+				lock(button);
+				button.addEventListener('click', function() {
+					if (admin) run(item.value ? item.off : item.on, button);
+				});
+				follow(item.state, paint);
+				toggles.appendChild(button);
+			});
+			if (!toggles.children.length) toggles.style.display = 'none';
+			// Cartes Wifi : état et appareils connectés ; badge = total des appareils connectés
+			var cardsBox = q('.fbxW-cards');
+			var badge = q('.fbxW-badge');
+			badge.title = T.devices;
+			var paintBadge = function() {
+				var total = 0, known = false;
+				(d.cards || []).forEach(function(card) {
+					if (card.list) {
+						known = true;
+						total += lines(card.list.value).length;
+					}
+				});
+				badge.textContent = total;
+				badge.style.display = known ? '' : 'none';
+			};
+			(d.cards || []).forEach(function(card) {
+				var row = group(cardsBox, 'fas fa-broadcast-tower icon_blue', card.label);
+				var paint = function() {
+					var state = String(card.state.value);
+					var text = (T.states || {})[state] || state;
+					if (card.list) text += ' · ' + lines(card.list.value).length;
+					row.value(text);
+					row.fill(card.list ? lines(card.list.value) : []);
+					paintBadge();
+				};
+				paint();
+				follow(card.state.id, function(value) { card.state.value = value; paint(); });
+				if (card.list) follow(card.list.id, function(value) { card.list.value = value; paint(); });
+			});
+			paintBadge();
+			if (!(d.cards || []).length) cardsBox.style.display = 'none';
+			// Choix : veille planifiée, steering
+			var selects = q('.fbxW-selects');
+			(d.selects || []).forEach(function(item) {
+				var line = document.createElement('div');
+				line.className = 'fbxW-select';
+				line.innerHTML = '<span><i class="' + item.icon + '"></i></span><select class="form-control input-sm" data-role="none"></select>';
+				line.firstChild.appendChild(document.createTextNode(item.label));
+				var select = line.lastChild;
+				item.list.forEach(function(entry) {
+					var option = document.createElement('option');
+					option.value = entry.value;
+					option.textContent = entry.label;
+					select.appendChild(option);
+				});
+				var paint = function(value) {
+					value = String(value).trim().toLowerCase();
+					item.list.forEach(function(entry) {
+						if (entry.value.toLowerCase() === value || entry.label.toLowerCase() === value) select.value = entry.value;
+					});
+					select.classList.remove('fbxW-wait');
+				};
+				paint(item.value);
+				lock(select);
+				select.addEventListener('change', function() {
+					if (!admin) return;
+					select.classList.add('fbxW-wait');
+					jeedom.cmd.execute({id: item.id, value: {select: select.value}, error: function(error) {
+						paint(item.value);
+						showError(error);
+					}});
+				});
+				follow(item.state, function(value) { item.value = value; paint(value); });
+				selects.appendChild(line);
+			});
+			if (!selects.children.length) selects.style.display = 'none';
+			// WPS : état, démarrage par réseau (vert), arrêt de toutes les sessions (rouge pâle)
+			var wpsBox = q('.fbxW-wps');
+			if (d.wps) {
+				var wpsState = document.createElement('div');
+				wpsState.className = 'fbxW-muted';
+				var paintWps = function(value) { wpsState.textContent = T.wps + ' : ' + ((value == 1) ? T.wpsOn : T.wpsOff); };
+				paintWps(d.wps.state.value);
+				follow(d.wps.state.id, paintWps);
+				wpsBox.appendChild(wpsState);
+				var row = document.createElement('div');
+				row.className = 'fbxW-buttons';
+				var addButton = function(id, icon, label, css) {
+					var button = document.createElement('button');
+					button.type = 'button';
+					button.className = 'btn btn-sm ' + css;
+					button.setAttribute('data-role', 'none');
+					button.innerHTML = '<i class="' + icon + '"></i> ';
+					button.appendChild(document.createTextNode(label));
+					lock(button);
+					button.addEventListener('click', function() { if (admin) run(id, button); });
+					row.appendChild(button);
+				};
+				d.wps.on.forEach(function(item) { addButton(item.id, 'fas fa-link', item.label, 'fbxW-start'); });
+				if (d.wps.off) addButton(d.wps.off, 'fas fa-unlink', T.wpsStop, 'fbxW-stop');
+				wpsBox.appendChild(row);
+			} else {
+				wpsBox.style.display = 'none';
+			}
+			// Filtrage MAC : listes blanche et noire, dépliables
+			var macBox = q('.fbxW-mac');
+			(d.macLists || []).forEach(function(item) {
+				var row = group(macBox, item.icon, item.label);
+				var paint = function(value) {
+					var entries = lines(value);
+					row.value(entries.length);
+					row.fill(entries);
+				};
+				paint(item.list.value);
+				follow(item.list.id, paint);
+			});
+			if (!(d.macLists || []).length) macBox.style.display = 'none';
+		})();
+	</script>
+</div>

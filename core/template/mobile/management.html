@@ -34,6 +34,7 @@
 	</style>
 	<center class="widget-name">
 		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
+		<span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
 		<span>#name_display# <span class="object_name">#object_name#</span></span>
 	</center>
 	<div class="fbxM-body">
@@ -43,7 +44,7 @@
 				<b>#txt_title#</b>
 				#mgt_sub#
 			</div>
-			<span class="label label-info">#mgt_badge#</span>
+			#mgt_badge#
 		</div>
 		<div class="fbxM-section">
 			<div class="fbxM-field"><span>#txt_device#</span>
@@ -66,6 +67,15 @@
 		(function() {
 			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
 			if (!root) return;
+			// Rafraîchir (commande "refresh" de l'équipement, si elle est visible)
+			var refresh = root.querySelector('.widget-name .refresh');
+			if (refresh) {
+				if ('#refresh_id#' !== '') {
+					refresh.addEventListener('click', function() { jeedom.cmd.execute({id: '#refresh_id#'}); });
+				} else {
+					refresh.remove();
+				}
+			}
 			var d = {};
 			try { d = JSON.parse(root.getAttribute('data-mgt') || '{}'); } catch (e) { return; }
 			var T = d.txt || {};

@@ -1,0 +1,196 @@
+<div class="eqLogic eqLogic-widget fbxD-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-dl="#dl_data#" style="#style#">
+	<style>
+		.fbxD-widget { min-width: 0; width: 100% !important; max-width: 100% !important; height: auto !important; box-sizing: border-box; }
+		/* Rien ne dépasse de l'écran */
+		.fbxD-widget .fbxD-body { overflow: hidden; }
+		.fbxD-widget .fbxD-body * { min-width: 0; max-width: 100%; }
+		/* Mobile : boutons, liste et couleurs sans les styles du Dashboard */
+		.fbxD-widget .btn { -webkit-appearance: none; appearance: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; margin: 0 !important; padding: 0 10px; border-radius: 6px; border: 0; font-size: 14px !important; color: inherit !important; background: rgba(var(--contrast-color, 205, 205, 205), .07) !important; text-shadow: none !important; box-shadow: none !important; text-transform: none !important; }
+		.fbxD-widget .form-control { -webkit-appearance: none; appearance: none; height: 40px !important; margin: 0 !important; padding: 0 24px 0 8px !important; font-size: 14px !important; border-radius: 6px !important; border: 1px solid rgba(var(--contrast-color, 205, 205, 205), .2) !important; background: rgba(var(--contrast-color, 205, 205, 205), .05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='gray' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 8px center !important; color: inherit !important; box-shadow: none !important; }
+		.fbxD-widget .label { padding: 2px 8px; border-radius: 10px; font-size: 11px; background: rgb(80, 140, 220); color: #fff; white-space: nowrap; }
+		.fbxD-widget .icon_green { color: rgb(150, 201, 39); }
+		.fbxD-widget .icon_blue { color: rgb(80, 140, 220); }
+		.fbxD-widget .fbxD-body { padding: 4px 8px 8px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+		.fbxD-widget .fbxD-head { display: flex; align-items: center; gap: 8px; }
+		.fbxD-widget .fbxD-head > i { font-size: 22px; color: rgb(205, 30, 37); }
+		.fbxD-widget .fbxD-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+		.fbxD-widget .fbxD-muted { font-size: 11px; opacity: .7; overflow-wrap: anywhere; }
+		.fbxD-widget .fbxD-section { display: flex; flex-direction: column; gap: 4px; }
+		.fbxD-widget .fbxD-sep { border-top: 1px solid rgba(var(--contrast-color, 205, 205, 205), .16); padding-top: 8px; }
+		.fbxD-widget .fbxD-info { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+		.fbxD-widget .fbxD-info > span:first-child { opacity: .7; }
+		.fbxD-widget .fbxD-info > span:last-child { text-align: right; overflow-wrap: anywhere; }
+		.fbxD-widget .fbxD-info i { width: 14px; margin-right: 4px; text-align: center; }
+		.fbxD-widget .fbxD-mode { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+		.fbxD-widget .fbxD-mode > span i { width: 18px; margin-right: 6px; text-align: center; opacity: .8; }
+		.fbxD-widget .fbxD-mode select { width: auto; flex: 0 1 auto; height: 28px; padding: 2px 6px; }
+		.fbxD-widget .fbxD-buttons { display: flex; gap: 6px; }
+		.fbxD-widget .fbxD-buttons > .btn { flex: 1; color: rgb(22, 26, 31) !important; }
+		.fbxD-widget .fbxD-buttons > .fbxD-start { background: rgb(150, 201, 39) !important; border-color: rgb(150, 201, 39) !important; }
+		.fbxD-widget .fbxD-buttons > .fbxD-stop { background: rgb(240, 160, 155) !important; border-color: rgb(240, 160, 155) !important; }
+		.fbxD-widget .fbxD-wait, .fbxD-widget button:disabled, .fbxD-widget select:disabled { opacity: .5; }
+	</style>
+	<center class="widget-name">
+		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
+		<span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
+		<span>#name_display# <span class="object_name">#object_name#</span></span>
+	</center>
+	<div class="fbxD-body">
+		<div class="fbxD-head">
+			<i class="fas fa-download"></i>
+			<div>
+				<b>#txt_title#</b>
+				<span class="fbxD-muted fbxD-ready"></span>
+			</div>
+			<span class="label label-info fbxD-badge"></span>
+		</div>
+		<div class="fbxD-section fbxD-sep" data-part="rates">
+			<div class="fbxD-muted">#txt_rates#</div>
+		</div>
+		<div class="fbxD-section fbxD-sep" data-part="tasks">
+			<div class="fbxD-muted">#txt_tasks#</div>
+		</div>
+		<div class="fbxD-section fbxD-sep" data-part="rss">
+			<div class="fbxD-muted">#txt_rss#</div>
+		</div>
+		<div class="fbxD-section fbxD-sep fbxD-actions"></div>
+	</div>
+	<script>
+		(function() {
+			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
+			if (!root) return;
+			// Rafraîchir (commande "refresh" de l'équipement, si elle est visible)
+			var refresh = root.querySelector('.widget-name .refresh');
+			if (refresh) {
+				if ('#refresh_id#' !== '') {
+					refresh.addEventListener('click', function() { jeedom.cmd.execute({id: '#refresh_id#'}); });
+				} else {
+					refresh.remove();
+				}
+			}
+			var d = {};
+			try { d = JSON.parse(root.getAttribute('data-dl') || '{}'); } catch (e) { return; }
+			var T = d.txt || {}, admin = (d.admin == 1);
+			var q = function(sel) { return root.querySelector(sel); };
+			// Valeur suivie en direct par sa commande info
+			var follow = function(id, paint) {
+				jeedom.cmd.addUpdateFunction(id, function(_options) {
+					if (!document.body.contains(root)) return;
+					paint(_options.value);
+				});
+			};
+			// En-tête : état de la connexion, planning actif et nombre de téléchargements en cours (masqué à 0)
+			var ready = q('.fbxD-ready');
+			var paintReady = function() {
+				var parts = [];
+				if (d.ready) parts.push((d.ready.value == 1) ? T.ready : T.notReady);
+				if (d.planning && d.planning.value == 1) parts.push(T.planning);
+				ready.textContent = parts.join(' · ');
+			};
+			paintReady();
+			['ready', 'planning'].forEach(function(key) {
+				if (d[key]) follow(d[key].id, function(value) { d[key].value = value; paintReady(); });
+			});
+			var badge = q('.fbxD-badge');
+			badge.title = T.badge;
+			var paintBadge = function(value) {
+				value = parseInt(value, 10) || 0;
+				badge.textContent = value;
+				badge.style.display = value ? '' : 'none';
+			};
+			paintBadge(d.badge ? d.badge.value : 0);
+			if (d.badge) follow(d.badge.id, paintBadge);
+			// Lignes libellé / valeur ; keep : ligne affichée même à 0
+			var lines = function(part, items, keep) {
+				var section = q('[data-part="' + part + '"]');
+				(items || []).forEach(function(item, index) {
+					var line = document.createElement('div');
+					line.className = 'fbxD-info';
+					line.innerHTML = '<span></span><span></span>';
+					if (item.icon) line.firstChild.innerHTML = '<i class="' + item.icon + '"></i>';
+					line.firstChild.appendChild(document.createTextNode(item.label));
+					var paint = function(value) {
+						line.lastChild.textContent = value + (item.unit ? ' ' + item.unit : '');
+						line.style.display = (keep(index) || (parseFloat(value) || 0) !== 0) ? '' : 'none';
+					};
+					paint(item.value);
+					follow(item.id, paint);
+					section.appendChild(line);
+				});
+				if (!(items || []).length) section.style.display = 'none';
+			};
+			lines('rates', d.rates, function() { return true; });
+			lines('tasks', d.tasks, function(index) { return index === 0; });
+			lines('rss', d.rss, function(index) { return index === 0; });
+			// Actions : mode de téléchargement, reprise / arrêt de tous les téléchargements (administrateurs seulement)
+			var actions = q('.fbxD-actions');
+			var lock = function(element) {
+				if (!admin) {
+					element.disabled = true;
+					element.title = T.readOnly;
+				}
+			};
+			var showError = function(error) {
+				if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
+			};
+			if (d.mode) {
+				var modeLine = document.createElement('div');
+				modeLine.className = 'fbxD-mode';
+				modeLine.innerHTML = '<span><i class="fas fa-rocket"></i></span><select class="form-control input-sm" data-role="none"></select>';
+				modeLine.firstChild.appendChild(document.createTextNode(T.mode));
+				var select = modeLine.lastChild;
+				d.mode.list.forEach(function(entry) {
+					var option = document.createElement('option');
+					option.value = entry.value;
+					option.textContent = entry.label;
+					select.appendChild(option);
+				});
+				var paintMode = function(value) {
+					value = String(value).trim();
+					d.mode.list.forEach(function(entry) {
+						if (entry.value === value || entry.label === value) select.value = entry.value;
+					});
+					select.classList.remove('fbxD-wait');
+				};
+				paintMode(d.mode.value);
+				lock(select);
+				select.addEventListener('change', function() {
+					if (!admin) return;
+					select.classList.add('fbxD-wait');
+					jeedom.cmd.execute({id: d.mode.id, value: {select: select.value}, error: function(error) {
+						paintMode(d.mode.value);
+						showError(error);
+					}});
+				});
+				follow(d.mode.state, function(value) { d.mode.value = value; paintMode(value); });
+				actions.appendChild(modeLine);
+			}
+			if ((d.buttons || []).length) {
+				var row = document.createElement('div');
+				row.className = 'fbxD-buttons';
+				d.buttons.forEach(function(item) {
+					var button = document.createElement('button');
+					button.type = 'button';
+					button.className = 'btn btn-sm ' + item.class;
+					button.setAttribute('data-role', 'none');
+					button.innerHTML = '<i class="' + item.icon + '"></i> ';
+					button.appendChild(document.createTextNode(item.label));
+					lock(button);
+					button.addEventListener('click', function() {
+						if (!admin) return;
+						button.classList.add('fbxD-wait');
+						jeedom.cmd.execute({id: item.id, success: function() {
+							button.classList.remove('fbxD-wait');
+						}, error: function(error) {
+							button.classList.remove('fbxD-wait');
+							showError(error);
+						}});
+					});
+					row.appendChild(button);
+				});
+				actions.appendChild(row);
+			}
+			if (!actions.children.length) actions.style.display = 'none';
+		})();
+	</script>
+</div>

@@ -1,0 +1,197 @@
+<div class="eqLogic eqLogic-widget fbxL-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-lcd="#lcd_data#" style="#style#">
+	<style>
+		.fbxL-widget { min-width: 0; width: 100% !important; max-width: 100% !important; height: auto !important; box-sizing: border-box; }
+		/* Rien ne dépasse de l'écran */
+		.fbxL-widget .fbxL-body { overflow: hidden; }
+		.fbxL-widget .fbxL-body * { min-width: 0; max-width: 100%; }
+		/* Mobile : boutons, listes et couleurs sans les styles du Dashboard */
+		.fbxL-widget .btn { -webkit-appearance: none; appearance: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; margin: 0 !important; padding: 0 10px; border-radius: 6px; border: 0; font-size: 14px !important; color: inherit !important; background: rgba(var(--contrast-color, 205, 205, 205), .07) !important; text-shadow: none !important; box-shadow: none !important; text-transform: none !important; }
+		.fbxL-widget .form-control { -webkit-appearance: none; appearance: none; height: 40px !important; margin: 0 !important; padding: 0 24px 0 8px !important; font-size: 14px !important; border-radius: 6px !important; border: 1px solid rgba(var(--contrast-color, 205, 205, 205), .2) !important; background: rgba(var(--contrast-color, 205, 205, 205), .05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='gray' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 8px center !important; color: inherit !important; box-shadow: none !important; }
+		.fbxL-widget .icon_green { color: rgb(150, 201, 39); }
+		.fbxL-widget .fbxL-slider input { -webkit-appearance: auto; appearance: auto; height: 28px; }
+		.fbxL-widget .fbxL-body { padding: 4px 8px 8px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+		.fbxL-widget .fbxL-head { display: flex; align-items: center; gap: 8px; }
+		.fbxL-widget .fbxL-head > i { font-size: 22px; color: rgb(205, 30, 37); }
+		.fbxL-widget .fbxL-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+		.fbxL-widget .fbxL-muted { font-size: 11px; opacity: .7; overflow-wrap: anywhere; }
+		.fbxL-widget .fbxL-section { display: flex; flex-direction: column; gap: 4px; }
+		.fbxL-widget .fbxL-sep { border-top: 1px solid rgba(var(--contrast-color, 205, 205, 205), .16); padding-top: 8px; }
+		.fbxL-widget .fbxL-switch { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+		.fbxL-widget .fbxL-switch > span i, .fbxL-widget .fbxL-line > span i { width: 18px; margin-right: 6px; text-align: center; opacity: .8; }
+		.fbxL-widget .fbxL-switch > i { font-size: 18px; }
+		.fbxL-widget .fbxL-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+		.fbxL-widget .fbxL-line > span:first-child { white-space: nowrap; }
+		.fbxL-widget .fbxL-line select { width: auto; flex: 0 1 auto; height: 28px; padding: 2px 6px; }
+		.fbxL-widget .fbxL-slider { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: flex-end; }
+		.fbxL-widget .fbxL-slider input { flex: 1; max-width: 140px; margin: 0; accent-color: rgb(150, 201, 39); }
+		.fbxL-widget .fbxL-slider span { min-width: 38px; text-align: right; }
+		.fbxL-widget .fbxL-wait, .fbxL-widget button:disabled, .fbxL-widget select:disabled, .fbxL-widget input:disabled { opacity: .5; }
+	</style>
+	<center class="widget-name">
+		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
+		<span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
+		<span>#name_display# <span class="object_name">#object_name#</span></span>
+	</center>
+	<div class="fbxL-body">
+		<div class="fbxL-head">
+			<i class="fas fa-tv"></i>
+			<div>
+				<b>#txt_title#</b>
+			</div>
+		</div>
+	</div>
+	<script>
+		(function() {
+			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
+			if (!root) return;
+			// Rafraîchir (commande "refresh" de l'équipement, si elle est visible)
+			var refresh = root.querySelector('.widget-name .refresh');
+			if (refresh) {
+				if ('#refresh_id#' !== '') {
+					refresh.addEventListener('click', function() { jeedom.cmd.execute({id: '#refresh_id#'}); });
+				} else {
+					refresh.remove();
+				}
+			}
+			var d = {};
+			try { d = JSON.parse(root.getAttribute('data-lcd') || '{}'); } catch (e) { return; }
+			var T = d.txt || {}, admin = (d.admin == 1);
+			var body = root.querySelector('.fbxL-body');
+			// Valeur suivie en direct par sa commande info
+			var follow = function(id, paint) {
+				jeedom.cmd.addUpdateFunction(id, function(_options) {
+					if (!document.body.contains(root)) return;
+					paint(_options.value);
+				});
+			};
+			var showError = function(error) {
+				if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
+			};
+			var lock = function(element) {
+				if (!admin) {
+					element.disabled = true;
+					element.title = T.readOnly;
+				}
+			};
+			// Libellé avec son icône
+			var label = function(item) {
+				var span = document.createElement('span');
+				span.innerHTML = '<i class="' + item.icon + '"></i>';
+				span.appendChild(document.createTextNode(item.label));
+				return span;
+			};
+			var build = {
+				// Interrupteur : commande On ou Off selon l'état
+				toggle: function(item) {
+					var button = document.createElement('button');
+					button.type = 'button';
+					button.className = 'btn btn-default btn-sm fbxL-switch';
+					button.setAttribute('data-role', 'none');
+					button.setAttribute('role', 'switch');
+					button.appendChild(label(item));
+					var icon = document.createElement('i');
+					button.appendChild(icon);
+					var paint = function(value) {
+						item.value = (value == 1) ? 1 : 0;
+						button.setAttribute('aria-checked', item.value ? 'true' : 'false');
+						icon.className = item.value ? 'fas fa-toggle-on icon_green' : 'fas fa-toggle-off';
+						button.classList.remove('fbxL-wait');
+					};
+					paint(item.value);
+					lock(button);
+					button.addEventListener('click', function() {
+						if (!admin) return;
+						button.classList.add('fbxL-wait');
+						jeedom.cmd.execute({id: item.value ? item.off : item.on, error: function(error) {
+							button.classList.remove('fbxL-wait');
+							showError(error);
+						}});
+					});
+					follow(item.state, paint);
+					return button;
+				},
+				// Liste : la valeur de l'info peut être le code ou le libellé
+				select: function(item) {
+					var line = document.createElement('div');
+					line.className = 'fbxL-line';
+					line.appendChild(label(item));
+					var select = document.createElement('select');
+					select.className = 'form-control input-sm';
+					select.setAttribute('data-role', 'none');
+					item.list.forEach(function(entry) {
+						var option = document.createElement('option');
+						option.value = entry.value;
+						option.textContent = entry.label;
+						select.appendChild(option);
+					});
+					line.appendChild(select);
+					var paint = function(value) {
+						value = String(value).trim().toLowerCase();
+						item.list.forEach(function(entry) {
+							if (entry.value.toLowerCase() === value || entry.label.toLowerCase() === value) select.value = entry.value;
+						});
+						select.classList.remove('fbxL-wait');
+					};
+					paint(item.value);
+					lock(select);
+					select.addEventListener('change', function() {
+						if (!admin) return;
+						select.classList.add('fbxL-wait');
+						jeedom.cmd.execute({id: item.id, value: {select: select.value}, error: function(error) {
+							paint(item.value);
+							showError(error);
+						}});
+					});
+					follow(item.state, function(value) { item.value = value; paint(value); });
+					return line;
+				},
+				// Curseur : envoi au relâchement, valeur affichée à droite
+				slider: function(item) {
+					var line = document.createElement('div');
+					line.className = 'fbxL-line';
+					line.appendChild(label(item));
+					var box = document.createElement('div');
+					box.className = 'fbxL-slider';
+					box.innerHTML = '<input type="range" step="1" data-role="none"><span></span>';
+					var input = box.firstChild, text = box.lastChild;
+					input.min = item.min;
+					input.max = item.max;
+					var show = function(value) { text.textContent = Math.round(value) + (item.unit ? ' ' + item.unit : ''); };
+					var paint = function(value) {
+						if (document.activeElement === input) return;
+						input.value = parseFloat(value) || 0;
+						show(input.value);
+						input.classList.remove('fbxL-wait');
+					};
+					paint(item.value);
+					lock(input);
+					input.addEventListener('input', function() { show(input.value); });
+					input.addEventListener('change', function() {
+						if (!admin) return;
+						input.classList.add('fbxL-wait');
+						input.blur();
+						jeedom.cmd.execute({id: item.id, value: {slider: Math.round(input.value)}, error: function(error) {
+							input.classList.remove('fbxL-wait');
+							paint(item.value);
+							showError(error);
+						}});
+					});
+					follow(item.state, function(value) { item.value = value; paint(value); });
+					line.appendChild(box);
+					return line;
+				}
+			};
+			// Parties : Écran, Bandeau LED
+			(d.sections || []).forEach(function(section) {
+				var box = document.createElement('div');
+				box.className = 'fbxL-section fbxL-sep';
+				box.innerHTML = '<div class="fbxL-muted"></div>';
+				box.firstChild.textContent = section.title;
+				section.items.forEach(function(item) {
+					if (build[item.type]) box.appendChild(build[item.type](item));
+				});
+				body.appendChild(box);
+			});
+		})();
+	</script>
+</div>

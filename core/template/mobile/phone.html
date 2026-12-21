@@ -1,0 +1,187 @@
+<div class="eqLogic eqLogic-widget fbxP-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-phone="#phone_data#" style="#style#">
+	<style>
+		.fbxP-widget { min-width: 0; width: 100% !important; max-width: 100% !important; height: auto !important; box-sizing: border-box; }
+		/* Rien ne dépasse de l'écran */
+		.fbxP-widget .fbxP-body { overflow: hidden; }
+		.fbxP-widget .fbxP-body * { min-width: 0; max-width: 100%; }
+		/* Mobile : boutons et couleurs sans les styles du Dashboard */
+		.fbxP-widget .btn { -webkit-appearance: none; appearance: none; display: flex; align-items: center; justify-content: center; min-height: 32px; min-width: 36px; margin: 0 !important; padding: 0 8px; border-radius: 6px; border: 0; font-size: 14px !important; color: inherit !important; background: rgba(var(--contrast-color, 205, 205, 205), .07) !important; text-shadow: none !important; box-shadow: none !important; }
+		.fbxP-widget .label { padding: 2px 8px; border-radius: 10px; font-size: 11px; background: rgb(220, 70, 60); color: #fff; white-space: nowrap; }
+		.fbxP-widget .icon_green { color: rgb(150, 201, 39); }
+		.fbxP-widget .icon_red { color: rgb(220, 70, 60); }
+		.fbxP-widget .icon_blue { color: rgb(80, 140, 220); }
+		.fbxP-widget .fbxP-body { padding: 4px 8px 8px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+		.fbxP-widget .fbxP-head { display: flex; align-items: center; gap: 8px; }
+		.fbxP-widget .fbxP-head > i { font-size: 22px; color: rgb(205, 30, 37); }
+		.fbxP-widget .fbxP-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+		.fbxP-widget .fbxP-muted { font-size: 11px; opacity: .7; overflow-wrap: anywhere; }
+		.fbxP-widget .fbxP-section { display: flex; flex-direction: column; gap: 4px; }
+		.fbxP-widget .fbxP-sep { border-top: 1px solid rgba(var(--contrast-color, 205, 205, 205), .16); padding-top: 8px; }
+		.fbxP-widget .fbxP-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: bold; }
+		.fbxP-widget .fbxP-title > span:last-child { display: flex; gap: 4px; }
+		.fbxP-widget .fbxP-icon { padding: 1px 6px; }
+		.fbxP-widget .fbxP-group { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; min-height: 28px; }
+		.fbxP-widget .fbxP-group.fbxP-empty { cursor: default; }
+		.fbxP-widget .fbxP-group > span:first-child i { width: 16px; margin-right: 6px; text-align: center; }
+		.fbxP-widget .fbxP-group > span:first-child i.fbxP-arrow { width: 10px; margin: 0 0 0 4px; font-size: 10px; opacity: .6; }
+		.fbxP-widget .fbxP-list { display: none; flex-direction: column; gap: 2px; padding-left: 22px; font-size: 11px; max-height: 120px; overflow-y: auto; }
+		.fbxP-widget .fbxP-list.fbxP-open { display: flex; }
+		.fbxP-widget .fbxP-list > span { opacity: .7; overflow-wrap: anywhere; }
+		.fbxP-widget .fbxP-list > span.fbxP-new { opacity: 1; font-weight: bold; }
+		.fbxP-widget .fbxP-wait, .fbxP-widget button:disabled { opacity: .5; }
+	</style>
+	<center class="widget-name">
+		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
+		<span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
+		<span>#name_display# <span class="object_name">#object_name#</span></span>
+	</center>
+	<div class="fbxP-body">
+		<div class="fbxP-head">
+			<i class="fas fa-phone-alt"></i>
+			<div>
+				<b>#txt_title#</b>
+				<span class="fbxP-muted">#txt_sub#</span>
+			</div>
+			<span class="label label-danger fbxP-badge"></span>
+		</div>
+		<div class="fbxP-section fbxP-sep" data-part="calls">
+			<div class="fbxP-title"><span>#txt_calls#</span><span></span></div>
+		</div>
+		<div class="fbxP-section fbxP-sep" data-part="voicemail">
+			<div class="fbxP-title"><span>#txt_voicemail#</span><span></span></div>
+		</div>
+	</div>
+	<script>
+		(function() {
+			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
+			if (!root) return;
+			// Rafraîchir (commande "refresh" de l'équipement, si elle est visible)
+			var refresh = root.querySelector('.widget-name .refresh');
+			if (refresh) {
+				if ('#refresh_id#' !== '') {
+					refresh.addEventListener('click', function() { jeedom.cmd.execute({id: '#refresh_id#'}); });
+				} else {
+					refresh.remove();
+				}
+			}
+			var d = {};
+			try { d = JSON.parse(root.getAttribute('data-phone') || '{}'); } catch (e) { return; }
+			var T = d.txt || {}, admin = (d.admin == 1), cmds = d.cmds || {}, actions = d.actions || {};
+			var val = {};
+			Object.keys(cmds).forEach(function(key) { val[key] = cmds[key].value; });
+			// Listes de la Freebox : une ligne par appel, séparées par <br>
+			var lines = function(key) {
+				return String(val[key] || '').split(/<br\s*\/?>/i).map(function(line) { return line.trim(); }).filter(function(line) { return line !== ''; });
+			};
+			var number = function(key) { return parseInt(val[key], 10) || 0; };
+			// Groupes : compteurs additionnés, lignes "nouveau" en gras
+			var groups = [
+				{part: 'calls', label: T.missed, icon: 'icon techno-phone1 icon_red', counts: ['missed', 'missed_new'], lists: [['listmissed_new', true], ['listmissed', false]]},
+				{part: 'calls', label: T.accepted, icon: 'icon techno-phone3 icon_blue', counts: ['accepted', 'accepted_new'], lists: [['listaccepted_new', true], ['listaccepted', false]]},
+				{part: 'calls', label: T.outgoing, icon: 'icon techno-phone2 icon_green', counts: ['outgoing'], lists: [['listoutgoing', false]]},
+				{part: 'voicemail', label: T.voicemail, icon: 'fas fa-voicemail icon_blue', counts: ['voicemail_nb'], lists: [['voicemail_list', 'voicemail_list_new']]}
+			];
+			// Groupe affiché seulement si au moins une de ses commandes est visible
+			groups = groups.filter(function(group) {
+				return group.counts.concat(group.lists.map(function(item) { return item[0]; })).some(function(key) { return cmds[key]; });
+			});
+			['calls', 'voicemail'].forEach(function(part) {
+				var used = groups.some(function(group) { return group.part === part; });
+				if (!used) root.querySelector('[data-part="' + part + '"]').style.display = 'none';
+			});
+			groups.forEach(function(group) {
+				var section = root.querySelector('[data-part="' + group.part + '"]');
+				var line = document.createElement('div');
+				line.className = 'fbxP-group';
+				line.innerHTML = '<span><i class="' + group.icon + '"></i><i class="fas fa-chevron-right fbxP-arrow"></i></span><span></span>';
+				line.firstChild.insertBefore(document.createTextNode(group.label), line.firstChild.lastChild);
+				var list = document.createElement('div');
+				list.className = 'fbxP-list';
+				group.paint = function() {
+					var total = 0;
+					group.counts.forEach(function(key) { total += number(key); });
+					line.lastChild.textContent = total;
+					list.innerHTML = '';
+					group.lists.forEach(function(item) {
+						// item[1] : true = toutes nouvelles, ou clé de la liste des nouvelles (messages vocaux)
+						var fresh = (typeof item[1] === 'string') ? lines(item[1]) : null;
+						lines(item[0]).forEach(function(text) {
+							var span = document.createElement('span');
+							span.textContent = text;
+							if (item[1] === true || (fresh && fresh.indexOf(text) !== -1)) span.className = 'fbxP-new';
+							list.appendChild(span);
+						});
+					});
+					var empty = !list.children.length;
+					line.classList.toggle('fbxP-empty', empty);
+					line.firstChild.lastChild.style.visibility = empty ? 'hidden' : '';
+					if (empty) list.classList.remove('fbxP-open');
+				};
+				line.addEventListener('click', function() {
+					if (!list.children.length) return;
+					var open = list.classList.toggle('fbxP-open');
+					line.firstChild.lastChild.className = 'fas ' + (open ? 'fa-chevron-down' : 'fa-chevron-right') + ' fbxP-arrow';
+				});
+				group.paint();
+				section.appendChild(line);
+				section.appendChild(list);
+			});
+			// Badge du titre : nouveaux appels manqués et reçus, messages vocaux non lus (masqué à 0)
+			var badge = root.querySelector('.fbxP-badge');
+			badge.title = T.news;
+			var paintBadge = function() {
+				var total = number('missed_new') + number('accepted_new') + lines('voicemail_list_new').length;
+				badge.textContent = total;
+				badge.style.display = total ? '' : 'none';
+			};
+			paintBadge();
+			// Suivi en direct : chaque info repeint les groupes qui l'utilisent
+			Object.keys(cmds).forEach(function(key) {
+				jeedom.cmd.addUpdateFunction(cmds[key].id, function(_options) {
+					if (!document.body.contains(root)) return;
+					val[key] = _options.value;
+					groups.forEach(function(group) {
+						var used = group.counts.indexOf(key) !== -1 || group.lists.some(function(item) { return item[0] === key || item[1] === key; });
+						if (used) group.paint();
+					});
+					paintBadge();
+				});
+			});
+			// Actions dans le titre de chaque partie (administrateurs seulement)
+			var addAction = function(part, key, icon, title, confirmText) {
+				if (!actions[key]) return;
+				var button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'btn btn-default btn-xs fbxP-icon';
+				button.setAttribute('data-role', 'none');
+				button.innerHTML = '<i class="' + icon + '"></i>';
+				button.title = admin ? title : T.readOnly;
+				button.disabled = !admin;
+				button.addEventListener('click', function(event) {
+					event.stopPropagation();
+					if (!admin) return;
+					var go = function() {
+						button.classList.add('fbxP-wait');
+						jeedom.cmd.execute({id: actions[key], success: function() {
+							button.classList.remove('fbxP-wait');
+						}, error: function(error) {
+							button.classList.remove('fbxP-wait');
+							if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
+						}});
+					};
+					if (!confirmText) return go();
+					if (typeof jeeDialog !== 'undefined' && jeeDialog.confirm) {
+						jeeDialog.confirm(confirmText, function(result) { if (result) go(); });
+					} else if (window.confirm(confirmText)) {
+						go();
+					}
+				});
+				root.querySelector('[data-part="' + part + '"] .fbxP-title > span:last-child').appendChild(button);
+			};
+			addAction('calls', 'phone_read_call', 'fab fa-readme', T.read);
+			addAction('calls', 'phone_dell_call', 'fas fa-trash icon_red', T.dellCall, T.dellCallConfirm);
+			addAction('voicemail', 'voicemail_call', 'fab fa-readme', T.readVoicemail);
+			addAction('voicemail', 'voicemail_dell', 'fas fa-trash icon_red', T.dellVoicemail, T.dellVoicemailConfirm);
+		})();
+	</script>
+</div>
