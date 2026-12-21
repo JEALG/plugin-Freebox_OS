@@ -111,6 +111,16 @@ $readOnly = !isConnect('admin');
         margin: 0;
     }
 
+    /* Boutons de validation : même couleur que le bouton "Appliquer" du widget Gestion réseau, texte normal */
+    #table_hostInfo .btn-success,
+    #table_redir .btn-success {
+        border: 0;
+        border-radius: 6px;
+        font-size: 13px;
+        background: rgb(150, 201, 39) !important;
+        color: rgb(22, 26, 31) !important;
+    }
+
     #outilReseau_tabs .tab-pane::after {
         content: '';
         display: table;
@@ -272,39 +282,90 @@ $readOnly = !isConnect('admin');
         }
         select.val(_info.host_type || '');
         var button = $('<a class="btn btn-sm btn-success hostInfo_button" data-action="UpdateHostType">')
-            .append($('<i class="fas fa-check-circle">'), ' {{Modifier}}');
+            .append($('<i class="fas fa-check">'), ' {{Appliquer}}');
         return $('<span class="hostInfo_ctrl">').append(select, button);
     }
 
-    $('#table_hostInfo').on('click', '[data-action=UpdateHostType]', function() {
-        $.ajax({
-            type: 'POST',
-            url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
-            data: {
-                action: 'UpdateHostType',
-                id: SelectEquipement,
-                host_type: $('#hostInfo_type').val()
-            },
-            dataType: 'json',
-            global: false,
-            error: function(request, status, error) {
-                handleAjaxError(request, status, error, $('#hostInfo_alert'));
-            },
-            success: function(data) {
-                if (data.state != 'ok') {
+    // Informations de l'appareil affichées (valeurs actuelles pour les confirmations)
+    var hostInfoData = {};
+
+    // Modification de l'appareil : faite par Gestion réseau (Free_Update::update_management), comme depuis son widget
+    function hostApply(_params, _message, _confirm) {
+        var send = function() {
+            $.ajax({
+                type: 'POST',
+                url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
+                data: $.extend({
+                    action: 'HostApply',
+                    id: SelectEquipement
+                }, _params),
+                dataType: 'json',
+                global: false,
+                error: function(request, status, error) {
+                    handleAjaxError(request, status, error, $('#hostInfo_alert'));
+                },
+                success: function(data) {
+                    if (data.state != 'ok') {
+                        $('#hostInfo_alert').showAlert({
+                            message: data.result,
+                            level: 'danger'
+                        });
+                        return;
+                    }
                     $('#hostInfo_alert').showAlert({
-                        message: data.result,
-                        level: 'danger'
+                        message: _message,
+                        level: 'success'
                     });
-                    return;
+                    loadHostInfo();
                 }
-                $('#hostInfo_alert').showAlert({
-                    message: '{{Type de périphérique modifié}}',
-                    level: 'success'
-                });
-                loadHostInfo();
-            }
+            });
+        };
+        if (_confirm) {
+            jeeDialog.confirm(_confirm, function(result) {
+                if (result) {
+                    send();
+                }
+            });
+            return;
+        }
+        send();
+    }
+
+    $('#table_hostInfo').on('click', '[data-action=UpdateHostType]', function() {
+        hostApply({
+            method: 'DEVICE',
+            host_type: $('#hostInfo_type').val()
+        }, '{{Type de périphérique modifié}}');
+    });
+
+    // Contrôle parental : profil de l'appareil (un seul profil par appareil) ou aucun profil
+    function parentalSelect(_info) {
+        if (!Array.isArray(_info.profiles) || _info.profiles.length == 0) {
+            return _info.parental || '';
+        }
+        var select = $('<select class="form-control input-sm hostInfo_field" id="hostInfo_profile">')
+            .append($('<option value="none">').text('{{Aucun profil}}'));
+        _info.profiles.forEach(function(profile) {
+            select.append($('<option>').val(profile.id).text(profile.name));
         });
+        select.val(_info.parental_id || 'none');
+        var button = $('<a class="btn btn-sm btn-success hostInfo_button" data-action="UpdateProfile">')
+            .append($('<i class="fas fa-check">'), ' {{Appliquer}}');
+        return $('<span class="hostInfo_ctrl">').append(select, button);
+    }
+
+    $('#table_hostInfo').on('click', '[data-action=UpdateProfile]', function() {
+        var profile = $('#hostInfo_profile').val();
+        var current = String(hostInfoData.parental_id || '');
+        if (profile == (current || 'none')) {
+            return;
+        }
+        // Déjà dans un autre profil : il en sera retiré
+        var confirm = (current && profile != 'none') ? '{{Attention, cet appareil appartient déjà au profil}} "' + (hostInfoData.parental || current) + '". {{En l\'ajoutant il sera automatiquement retiré du profil auquel il appartient déjà. Voulez-vous continuer ?}}' : null;
+        hostApply({
+            method: 'PROFILE',
+            profile_id: profile
+        }, '{{Contrôle parental}} : {{modification enregistrée}}', confirm);
     });
 
     // Liste blanche / noire modifiable : Oui / Non + commentaire + bouton d'enregistrement
@@ -323,42 +384,25 @@ $readOnly = !isConnect('admin');
             comment.prop('disabled', $(this).val() != '1');
         });
         var button = $('<a class="btn btn-sm btn-success hostInfo_button" data-action="UpdateMacFilter">').attr('data-list', _list)
-            .append($('<i class="fas fa-check-circle">'), ' {{Modifier}}');
+            .append($('<i class="fas fa-check">'), ' {{Appliquer}}');
         return $('<span class="hostInfo_ctrl">').append(select, comment, button);
     }
 
     $('#table_hostInfo').on('click', '[data-action=UpdateMacFilter]', function() {
         var list = $(this).attr('data-list');
-        $.ajax({
-            type: 'POST',
-            url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
-            data: {
-                action: 'UpdateMacFilter',
-                id: SelectEquipement,
-                list: list,
-                enabled: $('.hostInfo_macFilter[data-list=' + list + ']').val(),
-                comment: $('.hostInfo_macFilterComment[data-list=' + list + ']').val()
-            },
-            dataType: 'json',
-            global: false,
-            error: function(request, status, error) {
-                handleAjaxError(request, status, error, $('#hostInfo_alert'));
-            },
-            success: function(data) {
-                if (data.state != 'ok') {
-                    $('#hostInfo_alert').showAlert({
-                        message: data.result,
-                        level: 'danger'
-                    });
-                    return;
-                }
-                $('#hostInfo_alert').showAlert({
-                    message: (list == 'whitelist' ? '{{Liste blanche}}' : '{{Liste noire}}') + ' : {{modification enregistrée}}',
-                    level: 'success'
-                });
-                loadHostInfo();
-            }
-        });
+        var other = (list == 'whitelist') ? 'blacklist' : 'whitelist';
+        var enabled = $('.hostInfo_macFilter[data-list=' + list + ']').val() == '1';
+        // Retrait demandé alors que l'appareil n'est pas dans cette liste : rien à faire ("Aucune liste" le retirerait de l'autre)
+        if (!enabled && !hostInfoData[list]) {
+            return;
+        }
+        // Une seule liste par appareil : confirmation s'il est déjà dans l'autre liste (il en sera retiré)
+        var confirm = (enabled && hostInfoData[other]) ? '{{Cet appareil est déjà dans la liste}} "' + (other == 'whitelist' ? '{{Liste blanche}}' : '{{Liste noire}}') + '". {{Il en sera retiré. Voulez-vous continuer ?}}' : null;
+        hostApply({
+            method: 'MAC_FILTER',
+            mac_filter: enabled ? list : 'none',
+            comment: enabled ? $('.hostInfo_macFilterComment[data-list=' + list + ']').val() : ''
+        }, (list == 'whitelist' ? '{{Liste blanche}}' : '{{Liste noire}}') + ' : {{modification enregistrée}}', confirm);
     });
 
     // IP fixe (bail DHCP statique) : Oui / Non + adresse IPv4 + commentaire + bouton d'enregistrement
@@ -383,44 +427,34 @@ $readOnly = !isConnect('admin');
         select.on('change', toggle);
         toggle();
         var button = $('<a class="btn btn-sm btn-success hostInfo_button" data-action="UpdateStaticLease">')
-            .append($('<i class="fas fa-check-circle">'), ' {{Modifier}}');
+            .append($('<i class="fas fa-check">'), ' {{Appliquer}}');
         return $('<span class="hostInfo_ctrl">').append(select, ip, comment, button);
     }
 
     $('#table_hostInfo').on('click', '[data-action=UpdateStaticLease]', function() {
-        $.ajax({
-            type: 'POST',
-            url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
-            data: {
-                action: 'UpdateStaticLease',
-                id: SelectEquipement,
-                enabled: $('#hostInfo_leaseEnabled').val(),
-                ip: $('#hostInfo_leaseIp').val(),
-                comment: $('#hostInfo_leaseComment').val()
-            },
-            dataType: 'json',
-            global: false,
-            error: function(request, status, error) {
-                handleAjaxError(request, status, error, $('#hostInfo_alert'));
-            },
-            success: function(data) {
-                if (data.state != 'ok') {
-                    $('#hostInfo_alert').showAlert({
-                        message: data.result,
-                        level: 'danger'
-                    });
-                    return;
-                }
-                $('#hostInfo_alert').showAlert({
-                    message: '{{IP fixe}} : {{modification enregistrée}}',
-                    level: 'success'
-                });
-                loadHostInfo();
-            }
-        });
+        var enabled = $('#hostInfo_leaseEnabled').val() == '1';
+        var ip = $.trim($('#hostInfo_leaseIp').val());
+        if (!enabled && !hostInfoData.static_lease) {
+            return;
+        }
+        if (enabled && !/^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(ip)) {
+            $('#hostInfo_alert').showAlert({
+                message: '{{Adresse IPv4 invalide}}',
+                level: 'danger'
+            });
+            return;
+        }
+        // IP fixe déjà définie avec une autre adresse : confirmation avant de la remplacer
+        var confirm = (enabled && hostInfoData.static_lease && hostInfoData.static_lease_ip && hostInfoData.static_lease_ip != ip) ? '{{Cet appareil a déjà l\'IP fixe}} "' + hostInfoData.static_lease_ip + '". {{Voulez-vous la remplacer ?}}' : null;
+        hostApply({
+            method: 'LEASE',
+            add_del_ip: enabled ? ip : 'none',
+            comment: enabled ? $('#hostInfo_leaseComment').val() : ''
+        }, '{{IP fixe}} : {{modification enregistrée}}', confirm);
     });
 
     function fillHostInfo(_info) {
+        hostInfoData = _info;
         var type = _info.host_type || '';
         if (_info.host_category) {
             type += (type ? ' / ' : '') + _info.host_category;
@@ -436,7 +470,7 @@ $readOnly = !isConnect('admin');
             ['{{Adresse MAC}}', _info.mac],
             ['{{Fabricant}}', _info.vendor],
             ['{{Connexion}}', _info.connection],
-            ['{{Contrôle parental}}', _info.parental],
+            ['{{Contrôle parental}}', parentalSelect(_info)],
             ['{{Première activité}}', _info.first_activity],
             ['{{Dernière activité}}', _info.last_activity],
             ['{{Dernière joignabilité}}', _info.last_reachable],
@@ -635,8 +669,8 @@ $readOnly = !isConnect('admin');
             .append($('<input class="redirPort form-control input-sm" data-l1key="comment" placeholder="{{Commentaires}}"/>')));
         tr.append($('<td style="width:250px;">')
             .append($('<a class="btn btn-sm btn-success redirPort" data-action="UpdatePortForwarding">')
-                .append($('<i class="fas fa-check-circle">'))
-                .append(' {{Mise à jour}}')));
+                .append($('<i class="fas fa-check">'))
+                .append(' {{Appliquer}}')));
         $('#table_redir tbody').append(tr);
         tr.setValues(_cmd, '.redirPort');
         lockReadOnly(tr);
@@ -646,43 +680,16 @@ $readOnly = !isConnect('admin');
         var input = $('<input type="text" class="form-control input-sm hostInfo_field" id="hostInfo_wolPassword">')
             .attr('placeholder', '{{Mot de passe (facultatif)}}');
         var button = $('<a class="btn btn-sm btn-success hostInfo_button" data-action="WakeOnLAN">')
-            .append($('<i class="fas fa-power-off">'), ' {{Réveiller}}');
+            .append($('<i class="fas fa-user-clock">'), ' {{Réveiller}}');
         return $('<span class="hostInfo_ctrl">').append(input, button);
     }
 
     $('#table_hostInfo').on('click', '[data-action=WakeOnLAN]', function() {
-        $.ajax({
-            type: 'POST',
-            url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
-            data: {
-                action: 'WakeOnLAN',
-                id: SelectEquipement,
-                password: $('#hostInfo_wolPassword').val(),
-            },
-            dataType: 'json',
-            global: false,
-            error: function(request, status, error) {
-                handleAjaxError(request, status, error, $('#hostInfo_alert'));
-            },
-            success: function(data) {
-                if (data.state != 'ok') {
-                    $('#hostInfo_alert').showAlert({
-                        message: data.result,
-                        level: 'danger'
-                    });
-                } else if (data.result == true) {
-                    $('#hostInfo_alert').showAlert({
-                        message: '{{Commande envoyée avec succès}}',
-                        level: 'success'
-                    });
-                } else {
-                    $('#hostInfo_alert').showAlert({
-                        message: '{{Wake on LAN}} : ' + data.result,
-                        level: 'warning'
-                    });
-                }
-            }
-        });
+        // Wake on LAN : le mot de passe passe par le commentaire (comme dans Gestion réseau)
+        hostApply({
+            method: 'POST_WOL',
+            comment: $('#hostInfo_wolPassword').val()
+        }, '{{Commande envoyée avec succès}}');
     });
     $('#table_redir').on('click', '.redirPort[data-action=UpdatePortForwarding]', function() {
         var params = {

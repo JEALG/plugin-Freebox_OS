@@ -409,6 +409,8 @@ function setupCron($icon, $icon_type) {
 			$('.WS_STATUS').hide();
 			$('.IPV').hide();
 			$('.ADD_EQLOGIC').hide();
+			$('.MANAGEMENT_WIDGET').hide();
+			$('.NETSHARE_WIDGET').hide();
 			$('#CRON_TILES').show();
 			$('#CRON_TILES_INFO').hide();
 			switch ($icon) {
@@ -432,9 +434,13 @@ function setupCron($icon, $icon_type) {
 				case 'wifi':
 				case 'parental':
 				case 'player':
-				case 'netshare':
-				case 'management':
 					// Équipements standards : affichage par défaut
+					break;
+				case 'netshare':
+					$('.NETSHARE_WIDGET').show();
+					break;
+				case 'management':
+					$('.MANAGEMENT_WIDGET').show();
 					break;
 				case 'VM':
 					showWebSocketStatus('VM');

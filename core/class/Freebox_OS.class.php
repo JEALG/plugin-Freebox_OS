@@ -25,6 +25,8 @@ class Freebox_OS extends eqLogic
 	/*     * *************************Attributs****************************** */
 	// Valeur de « Afficher uniquement les connectés » avant l'enregistrement depuis la page (préfixe _ : non enregistré en base)
 	private $_oldUpdateVisible = null;
+	// Enregistrement depuis la page de l'équipement : rafraîchissement fait une seule fois dans postAjax (pas à chaque save)
+	private $_ajaxSave = false;
 
 	/*     * ***********************Methode static*************************** */
 	public static function deadCmd()
@@ -375,29 +377,23 @@ class Freebox_OS extends eqLogic
 		$value_log = ' ';
 		if ($action[0]['LogicalIdEqLogic'] == 'management') {
 			switch ($action[0]['LogicalId']) {
-				case "sticky_assignOn":
-				case "sticky_assignOff":
-				case "always_broadcastOn":
-				case "always_broadcastOff":
-				case "ignore_out_of_range_hintOn":
-				case "ignore_out_of_range_hintOff":
+				case "sticky_assignToggle":
+				case "always_broadcastToggle":
+				case "ignore_out_of_range_hintToggle":
 					break;
 				case 'host':
+				case 'host_mac':
 				case 'host_type':
+				case 'profile_id':
 				case 'method':
-				case 'host_type_info':
-					//log::add('Freebox_OS', 'debug', '[testNotArray]' . ' ' .  $action[0]['Options']['select']);
-					$value_log = ' : ' . $action[0]['Options']['select'] . ' - ';
-					break;
-				case 'primary_name_info':
-					//log::add('Freebox_OS', 'debug', '[testNotArray] - MESSAGE' . ' ' . $action[0]['Options']['message']);
-					$value_log = ' : ' . $action[0]['Options']['message'] . ' - ';
+				case 'mac_filter':
+					$value_log = ' : ' . ($action[0]['Options']['select'] ?? '') . ' - ';
 					break;
 				case 'start':
 					$value_log = ' ';
+					break;
 				default:
-					//log::add('Freebox_OS', 'debug', '[testNotArray]' . ' ' . $action[0]['Options']['message']);
-					$value_log = ' : ' . $action[0]['Options']['message'] . ' - ';
+					$value_log = ' : ' . ($action[0]['Options']['message'] ?? '') . ' - ';
 					break;
 			}
 		}
@@ -456,6 +452,8 @@ class Freebox_OS extends eqLogic
 	}
 	/** Rafraîchissement des équipements réseau quand le WebSocket LAN est disponible (2 fois par heure) */
 	const NETWORK_CRON_WEBSOCKET = '*/30 * * * *';
+	// Version des équipements (VersionLogicalID) : mise à la création, comparée par updateLogicalID lors de la mise à jour du plugin
+	const EQ_VERSION = '2.2';
 
 	/**
 	 * Cron de rafraîchissement par défaut des équipements réseau : espacé si le WebSocket LAN met déjà à jour en temps réel.
@@ -617,6 +615,8 @@ class Freebox_OS extends eqLogic
 			}
 		}
 		$EqLogic->setConfiguration('logicalID', $_logicalId);
+		// Version de l'équipement écrite pour tous les équipements, à la création comme à chaque recherche (Gestion réseau et contrôle parental, laissés à 2.1 par updateLogicalID, repassent ainsi à la version actuelle)
+		$EqLogic->setConfiguration('VersionLogicalID', self::EQ_VERSION);
 		$_autorefresh_actuel = $EqLogic->getConfiguration('autorefresh');
 
 		if ($tiles === true) {
@@ -1007,6 +1007,298 @@ class Freebox_OS extends eqLogic
 
 	public function postInsert() {}
 
+	public function toHtml($_version = 'dashboard')
+	{
+		// Widget dédié : Gestion réseau et Partages réseau, sur le Dashboard et le mobile, s'il est activé sur l'équipement (option "Widget dédié")
+		$widgetOption = array('management' => 'widgetManagement', 'netshare' => 'widgetNetshare');
+		$logicalId = $this->getLogicalId();
+		if (!isset($widgetOption[$logicalId]) || $this->getConfiguration($widgetOption[$logicalId], 1) != 1 || !in_array(jeedom::versionAlias($_version), array('dashboard', 'mobile'), true)) {
+			return parent::toHtml($_version);
+		}
+		$replace = $this->preToHtml($_version);
+		if (!is_array($replace)) {
+			return $replace;
+		}
+		$esc = function ($_text) {
+			return htmlspecialchars((string) $_text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		};
+
+		// Partages réseau, regroupés comme dans Freebox OS (Partages Windows, Partages Mac, FTP) : un interrupteur par réglage (commande info + commandes Activer / Désactiver)
+		if ($logicalId == 'netshare') {
+			$switches = array();
+			$active = 0;
+			$shares = 0;
+			foreach (array(
+				'file_share_enabled' => array('windows', true, 'fas fa-folder-open', __('Partage de fichiers', __FILE__)),
+				'print_share_enabled' => array('windows', true, 'fas fa-print', __('Partage d\'imprimante', __FILE__)),
+				'smbv2_enabled' => array('windows', false, 'fab fa-creative-commons-share', __('SMB2 - SMB3', __FILE__)),
+				'logon_enabled' => array('windows', false, 'fas fa-key', __('Authentification', __FILE__)),
+				'mac_share_enabled' => array('mac', true, 'fas fa-folder-open', __('Partage de fichiers', __FILE__)),
+				'guest_allow' => array('mac', false, 'fab fa-slideshare', __('Accès invité', __FILE__)),
+				'FTP_enabled' => array('ftp', true, 'fas fa-handshake', __('Serveur FTP', __FILE__)),
+				'tftp_enabled' => array('tftp', true, 'fas fa-server', __('Serveur TFTP', __FILE__)),
+			) as $option => $item) {
+				$state = $this->getCmd('info', $option);
+				$on = $this->getCmd('action', $option . 'On');
+				$off = $this->getCmd('action', $option . 'Off');
+				// Une seule commande "Basculer" (Serveur TFTP) : utilisée pour activer et désactiver
+				$toggle = $this->getCmd('action', $option . 'Toggle');
+				if (is_object($toggle)) {
+					$on = $toggle;
+					$off = $toggle;
+				}
+				if (!is_object($state) || !is_object($on) || !is_object($off)) {
+					continue;
+				}
+				$value = ($state->execCmd() == 1) ? 1 : 0;
+				if ($item[1]) {
+					$shares++;
+					$active += $value;
+				}
+				$switches[] = array('key' => $option, 'group' => $item[0], 'share' => $item[1], 'icon' => $item[2], 'label' => $item[3], 'state' => $state->getId(), 'on' => $on->getId(), 'off' => $off->getId(), 'value' => $value);
+			}
+			// Icône finder (Partages Mac) : liste de la commande "Choix Icône finder", valeur actuelle de la commande info
+			$finder = array('id' => '', 'value' => '', 'list' => array());
+			$finderSelect = $this->getCmd('action', 'server_type_select');
+			$finderInfo = $this->getCmd('info', 'server_type');
+			if (is_object($finderSelect)) {
+				$finder['id'] = $finderSelect->getId();
+				$finder['state'] = is_object($finderInfo) ? $finderInfo->getId() : '';
+				$finder['value'] = is_object($finderInfo) ? strtolower(trim((string) $finderInfo->execCmd())) : '';
+				foreach (explode(';', (string) $finderSelect->getConfiguration('listValue', '')) as $item) {
+					$parts = explode('|', $item, 2);
+					if (trim($parts[0]) !== '') {
+						$finder['list'][] = array('v' => $parts[0], 'l' => $parts[1] ?? $parts[0]);
+					}
+				}
+			}
+			// Infos sous le titre : Partages Windows (groupe de travail, utilisateur), Partages Mac (utilisateur), TFTP (chemin vers la racine)
+			foreach (array(
+				'windows' => array('workgroup' => __('Groupe de travail', __FILE__), 'logon_user' => __('Utilisateur', __FILE__)),
+				'mac' => array('login_name' => __('Utilisateur', __FILE__)),
+				'tftp' => array('tftp_root' => __('Chemin vers la racine', __FILE__)),
+			) as $group => $infos) {
+				// Toutes les infos du groupe sur une seule ligne
+				$parts = array();
+				foreach ($infos as $info => $label) {
+					$cmd = $this->getCmd('info', $info);
+					$value = is_object($cmd) ? trim((string) $cmd->execCmd()) : '';
+					if ($value !== '') {
+						$parts[] = $esc($label) . ' : ' . $esc($value);
+					}
+				}
+				$replace['#share_' . $group . '#'] = empty($parts) ? '' : '<span class="fbxS-muted">' . implode(' · ', $parts) . '</span>';
+			}
+			// Partages actifs / partages (en-tête)
+			$replace['#share_badge#'] = $esc($active . ' / ' . $shares);
+			foreach (array(
+				'title' => __('Partages réseau', __FILE__),
+				'badge' => __('Partages actifs', __FILE__),
+				'windows' => __('Partages Windows', __FILE__),
+				'mac' => __('Partages Mac', __FILE__),
+				'finder' => __('Icône finder', __FILE__),
+				'ftp' => __('FTP', __FILE__),
+				'tftp' => __('TFTP', __FILE__),
+			) as $key => $text) {
+				$replace['#txt_' . $key . '#'] = $esc($text);
+			}
+			$text = array(
+				'noPrint' => __('Indisponible avec SMB2 - SMB3', __FILE__),
+				'smbConfirm' => __('Le partage d\'imprimante n\'est pas possible avec SMB2 - SMB3 : il sera désactivé. Voulez-vous continuer ?', __FILE__),
+				'readOnly' => __('Réservé aux administrateurs', __FILE__),
+				'logonWindows' => __('Accès authentifié : Partages Windows', __FILE__),
+				'logonMac' => __('Accès authentifié : Partages Mac', __FILE__),
+				'logon' => __('Authentification', __FILE__),
+				'user' => __('Nom d\'utilisateur', __FILE__),
+				'password' => __('Mot de passe', __FILE__),
+				'keepPassword' => __('Vide : mot de passe inchangé', __FILE__),
+				'noUser' => __('Indiquez le nom d\'utilisateur', __FILE__),
+				'cancel' => __('Annuler', __FILE__),
+				'apply' => __('Appliquer', __FILE__),
+			);
+			// Accès authentifié (nom d'utilisateur et mot de passe) : administrateurs seulement, les autres utilisateurs ont le widget en lecture seule
+			$users = array();
+			foreach (array('windows' => 'logon_user', 'mac' => 'login_name') as $group => $info) {
+				$cmd = $this->getCmd('info', $info);
+				$users[$group] = is_object($cmd) ? trim((string) $cmd->execCmd()) : '';
+			}
+			$replace['#share_data#'] = $esc(str_replace('#', '\\u0023', json_encode(array('switches' => $switches, 'finder' => $finder, 'users' => $users, 'admin' => isConnect('admin') ? 1 : 0, 'txt' => $text), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
+			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'netshare', 'Freebox_OS')));
+		}
+		// Largeur automatique de Jeedom trop étroite pour le widget
+		if ($replace['#width#'] == '230px') {
+			$replace['#width#'] = '360px';
+		}
+		$cmdId = function ($_type, $_logicalId) {
+			$cmd = $this->getCmd($_type, $_logicalId);
+			return is_object($cmd) ? $cmd->getId() : '';
+		};
+		$cmdValue = function ($_logicalId) {
+			$cmd = $this->getCmd('info', $_logicalId);
+			return is_object($cmd) ? $cmd->execCmd() : '';
+		};
+		// Liste « valeur|libellé;valeur|libellé » d'une commande select, sans l'option vide « -- Choisir -- »
+		$selectList = function ($_logicalId) {
+			$list = array();
+			$cmd = $this->getCmd('action', $_logicalId);
+			if (!is_object($cmd)) {
+				return $list;
+			}
+			foreach (explode(';', (string) $cmd->getConfiguration('listValue', '')) as $item) {
+				$parts = explode('|', $item, 2);
+				if (trim($parts[0]) !== '') {
+					$list[] = array('v' => $parts[0], 'l' => $parts[1] ?? $parts[0]);
+				}
+			}
+			return $list;
+		};
+
+		// Appareils : liste de la commande « Sélection appareil connecté », complétée par les commandes des équipements réseau
+		$known = array();
+		$logicalinfo = self::getlogicalinfo();
+		foreach (array($logicalinfo['networkID'], $logicalinfo['networkwifiguestID']) as $networkLogicalId) {
+			$networkEq = eqLogic::byLogicalId($networkLogicalId, 'Freebox_OS');
+			if (!is_object($networkEq)) {
+				continue;
+			}
+			foreach ($networkEq->getCmd('info') as $networkCmd) {
+				$known[$networkCmd->getLogicalId()] = $networkCmd;
+				// Aussi par adresse MAC (sans séparateur ni casse) si l'identifiant ne correspond pas
+				$mac = strtolower(preg_replace('/[^0-9a-f]/i', '', (string) $networkCmd->getConfiguration('mac_address', '')));
+				if (strlen($mac) == 12 && !isset($known['mac:' . $mac])) {
+					$known['mac:' . $mac] = $networkCmd;
+				}
+			}
+		}
+		$hosts = array();
+		foreach ($selectList('host') as $host) {
+			// Libellé de la liste : nom seul (adresse MAC affichée sous la liste)
+			$name = trim(preg_replace('/\s*\(\s*[0-9A-Fa-f:]{17}\)\s*$/', '', $host['l']));
+			$item = array('v' => $host['v'], 'l' => ($name !== '') ? $name : $host['l'], 'name' => $name, 'mac' => strtoupper(substr($host['v'], -17)));
+			$mac = strtolower(preg_replace('/[^0-9a-f]/i', '', substr($host['v'], -17)));
+			$networkCmd = $known[$host['v']] ?? ($known['mac:' . $mac] ?? null);
+			if (is_object($networkCmd)) {
+				$item['cmd'] = $networkCmd->getId(); // commande de l'appareil : lecture en direct par le widget (HostInfo)
+				$item['on'] = ($networkCmd->execCmd() == 1) ? 1 : 0;
+				$item['type'] = (string) $networkCmd->getConfiguration('host_type', '');
+				$item['ip'] = (string) $networkCmd->getConfiguration('IPV4', '');
+				$item['lease'] = ($networkCmd->getConfiguration('Baux_statique', false) === true) ? (string) $networkCmd->getConfiguration('Baux_statique_ip', '') : '';
+				$item['comment'] = (string) $networkCmd->getConfiguration('Baux_statique_comment', '');
+				// Filtrage MAC de l'appareil (configuration mise à jour par le rafraîchissement Wifi, voir Free_Refresh::refresh_wifi)
+				$item['macFilter'] = ($networkCmd->getConfiguration('Liste_blanche', false) === true) ? 'whitelist' : (($networkCmd->getConfiguration('Liste_noire', false) === true) ? 'blacklist' : '');
+				$item['macFilterComment'] = (string) $networkCmd->getConfiguration(($item['macFilter'] === 'blacklist') ? 'Liste_noire_comment' : 'Liste_blanche_comment', '');
+				// Profils parentaux de l'appareil (id => nom), mis à jour par le rafraîchissement de chaque profil (Free_Refresh::refresh_parental)
+				$profiles = $networkCmd->getConfiguration('control_parental_list', array());
+				$item['profiles'] = is_array($profiles) ? array_map('strval', array_keys($profiles)) : array();
+				// Pas encore de liste (ancien format) : profils retrouvés par leur nom (« control_parental », noms séparés par des virgules)
+				if (empty($item['profiles']) && (string) $networkCmd->getConfiguration('control_parental', '') !== '') {
+					$item['profileNames'] = array_map('trim', explode(',', (string) $networkCmd->getConfiguration('control_parental', '')));
+				}
+			}
+			$hosts[] = $item;
+		}
+
+		// Noms en double : adresse MAC ajoutée au libellé pour les distinguer
+		$count = array_count_values(array_map(function ($_host) {
+			return mb_strtolower($_host['l']);
+		}, $hosts));
+		foreach ($hosts as &$item) {
+			if ($count[mb_strtolower($item['l'])] > 1) {
+				$item['l'] .= ' (' . $item['mac'] . ')';
+			}
+		}
+		unset($item);
+
+		// Options DHCP : état (info binaire) et commande « Basculer »
+		$dhcp = array();
+		foreach (array(
+			'sticky_assign' => __('Assignation IP fixe par machine', __FILE__),
+			'always_broadcast' => __('Forcer la réponse en broadcast', __FILE__),
+			'ignore_out_of_range_hint' => __('Ignorer les requêtes hors de la plage', __FILE__),
+		) as $option => $label) {
+			$state = $cmdId('info', $option);
+			$toggle = $cmdId('action', $option . 'Toggle');
+			if ($state !== '' && $toggle !== '') {
+				$dhcp[] = array('state' => $state, 'toggle' => $toggle, 'value' => ($cmdValue($option) == 1) ? 1 : 0, 'label' => $label);
+			}
+		}
+		$leases = trim((string) $cmdValue('list_DHCP'));
+
+		$data = array(
+			'hosts' => $hosts,
+			// Ancienne action "Modifier le type de Périphérique / IP" jamais proposée (liste pas encore mise à jour par une recherche)
+			'methods' => array_values(array_filter($selectList('method'), function ($_method) {
+				return $_method['v'] !== 'IP_DEVICE';
+			})),
+			'types' => $selectList('host_type'),
+			'profiles' => $selectList('profile_id'),
+			'macFilters' => $selectList('mac_filter'),
+			'dhcp' => $dhcp,
+			'txt' => array(
+				'choose' => __('-- Choisir --', __FILE__),
+				'apply' => __('Appliquer', __FILE__),
+				'connected' => __('Connecté', __FILE__),
+				'disconnected' => __('Déconnecté', __FILE__),
+				'lease' => __('IP fixe', __FILE__),
+				'noLease' => __('Pas d\'IP fixe', __FILE__),
+				'keep' => __('Vide : valeur actuelle', __FILE__),
+				'name' => __('Nom', __FILE__),
+				'type' => __('Type', __FILE__),
+				'ip' => __('Adresse IP', __FILE__),
+				'comment' => __('Commentaire', __FILE__),
+				'password' => __('Mot de passe (facultatif)', __FILE__),
+				'profile' => __('Profil du contrôle parental', __FILE__),
+				'noField' => __('Aucune donnée à saisir pour cette action', __FILE__),
+				'noHost' => __('Choisissez d\'abord un appareil', __FILE__),
+				'noMethod' => __('Choisissez une action', __FILE__),
+				'badIp' => __('Adresse IPv4 invalide', __FILE__),
+				'noProfile' => __('Choisissez un profil', __FILE__),
+				'inProfile' => __('Profils', __FILE__),
+				'noProfileLeft' => __('Aucun profil disponible pour cette action', __FILE__),
+				'removeProfile' => __('Aucun profil (supprimer du profil actuel)', __FILE__),
+				'leaseAction' => __('IP fixe', __FILE__),
+				'leaseAdd' => __('Ajouter une IP fixe', __FILE__),
+				'leaseChange' => __('Modifier l\'IP fixe', __FILE__),
+				'leaseRemove' => __('Aucune IP fixe (supprimer l\'IP fixe)', __FILE__),
+				'moveLeaseConfirm' => __('Attention, cet appareil a déjà l\'IP fixe "%s". Elle sera remplacée par la nouvelle adresse. Voulez-vous continuer ?', __FILE__),
+				'macFilter' => __('Liste du filtrage MAC', __FILE__),
+				'noMacFilter' => __('Pas de filtrage MAC', __FILE__),
+				'noMacFilterChoice' => __('Choisissez une liste', __FILE__),
+				'moveMacConfirm' => __('Attention, cet appareil est déjà dans la "%s". En l\'ajoutant il sera automatiquement retiré de cette liste. Voulez-vous continuer ?', __FILE__),
+				'moveConfirm' => __('Attention, cet appareil appartient déjà au profil "%s". En l\'ajoutant il sera automatiquement retiré du profil auquel il appartient déjà. Voulez-vous ajouter cet appareil au profil ?', __FILE__),
+				'noParental' => __('Aucun profil parental', __FILE__),
+				'sent' => __('Envoyé à la Freebox', __FILE__),
+			),
+		);
+		$range = $cmdValue('ip_range_start');
+		// Infos de l'en-tête : une ligne chacune (plage DHCP, passerelle) ; la valeur ne se coupe jamais (passe sous le libellé si besoin)
+		$lines = array();
+		if ($range != '') {
+			$lines[__('Plage DHCP', __FILE__)] = $range . ' – ' . $cmdValue('ip_range_end');
+		}
+		if ($cmdValue('gateway') != '') {
+			$lines[__('Passerelle', __FILE__)] = $cmdValue('gateway');
+		}
+		$replace['#mgt_sub#'] = '';
+		foreach ($lines as $label => $value) {
+			$replace['#mgt_sub#'] .= '<span class="fbxM-muted">' . $esc($label) . ' : <span class="fbxM-value">' . $esc($value) . '</span></span>';
+		}
+		$replace['#mgt_badge#'] = $esc(sprintf(__('%d IP fixes', __FILE__), ($leases === '') ? 0 : count(explode('|', $leases))));
+		foreach (array(
+			'title' => __('Gestion réseau', __FILE__),
+			'device' => __('Appareil', __FILE__),
+			'search' => __('Rechercher : nom, adresse MAC ou IP', __FILE__),
+			'action' => __('Action', __FILE__),
+			'apply' => __('Appliquer', __FILE__),
+			'dhcp' => __('Options DHCP', __FILE__),
+		) as $key => $text) {
+			$replace['#txt_' . $key . '#'] = $esc($text);
+		}
+		// Pas de # dans les valeurs : template_replace remplacerait ce qui ressemble à une clé
+		$replace['#mgt_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
+		return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'management', 'Freebox_OS')));
+	}
+
 	public function preSave()
 	{
 		switch ($this->getLogicalId()) {
@@ -1057,13 +1349,9 @@ class Freebox_OS extends eqLogic
 			}
 		}
 
-		if ($this->getIsEnable()) {
-			if (($this->getConfiguration('eq_group') == 'nodes' || $this->getConfiguration('eq_group') == 'tiles') && (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK' && config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == 1)) {
-			} else {
-
-				Free_Refresh::RefreshInformation($this->getId());
-				log::add('Freebox_OS', 'debug', '───────────────────────────────────────────');
-			}
+		// Depuis la page de l'équipement, le core peut enregistrer plusieurs fois : rafraîchissement unique dans postAjax
+		if (!$this->_ajaxSave) {
+			$this->refreshAfterSave();
 		}
 
 		$createRefreshCmd = true;
@@ -1107,11 +1395,28 @@ class Freebox_OS extends eqLogic
 	public function preAjax()
 	{
 		$this->_oldUpdateVisible = (bool) $this->getConfiguration('UpdateVisible');
+		$this->_ajaxSave = true;
+	}
+
+	// Rafraîchissement après enregistrement (sauf tiles gérés par le cron global)
+	private function refreshAfterSave()
+	{
+		if (!$this->getIsEnable()) {
+			return;
+		}
+		if (($this->getConfiguration('eq_group') == 'nodes' || $this->getConfiguration('eq_group') == 'tiles') && (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK' && config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == 1)) {
+			return;
+		}
+		Free_Refresh::RefreshInformation($this->getId());
+		log::add('Freebox_OS', 'debug', '───────────────────────────────────────────');
 	}
 
 	// Appelé par le core après l'enregistrement de l'équipement et de ses commandes
 	public function postAjax()
 	{
+		// Un seul rafraîchissement pour l'enregistrement depuis la page (postSave l'a laissé passer)
+		$this->_ajaxSave = false;
+		$this->refreshAfterSave();
 		if ($this->getLogicalId() != 'network' && $this->getLogicalId() != 'networkwifiguest') {
 			return;
 		}
@@ -1279,6 +1584,7 @@ class Freebox_OS extends eqLogic
 	{
 		$eqLogics = eqLogic::byType('Freebox_OS');
 		$logicalinfo = Freebox_OS::getlogicalinfo();
+		$parentalMessage = false; // message "relancer la recherche du contrôle parental" ajouté une seule fois
 		if ($eq_version == 2) {
 			if (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK') {
 				if (!is_object(config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS'))) {
@@ -1354,7 +1660,13 @@ class Freebox_OS extends eqLogic
 					break;
 				case 'parental_controls':
 					//Pour les contrôles parentaux
-					$eqLogic->setConfiguration('VersionLogicalID', $eq_version);
+					// Version laissée à 2.1 : passée à la version actuelle par la recherche du contrôle parental (AddEqLogic)
+					$eqLogic->setConfiguration('VersionLogicalID', '2.1');
+					// Un seul message pour tous les profils
+					if (!$parentalMessage) {
+						$parentalMessage = true;
+						message::add('Freebox_OS', __('Contrôle parental : relancer la recherche du contrôle parental pour mettre à jour les équipements', __FILE__));
+					}
 					$eqLogic->setConfiguration('eq_group', 'parental_controls');
 					break;
 				case 'phone':
@@ -1371,7 +1683,9 @@ class Freebox_OS extends eqLogic
 				case 'management':
 					$eqLogic->setLogicalId($logicalinfo['managementID']);
 					//$eqLogic->setName($logicalinfo['networkName']);
-					$eqLogic->setConfiguration('VersionLogicalID', $eq_version);
+					// Version laissée à 2.1 : passée à la version actuelle par la recherche (AddEqLogic), qui crée les nouvelles commandes
+					$eqLogic->setConfiguration('VersionLogicalID', '2.1');
+					message::add('Freebox_OS', __('Gestion réseau : relancer la recherche sur l\'équipement "Gestion réseau" pour créer les nouvelles commandes et mettre à jour la liste des actions', __FILE__));
 					$eqLogic->setConfiguration('eq_group', 'system');
 					break;
 				case 'network':
@@ -1383,7 +1697,9 @@ class Freebox_OS extends eqLogic
 				case 'netshare':
 					$eqLogic->setLogicalId($logicalinfo['netshareID']);
 					//$eqLogic->setName($logicalinfo['netshareName']);
-					$eqLogic->setConfiguration('VersionLogicalID', $eq_version);
+					// Version laissée à 2.1 : passée à la version actuelle par la recherche (AddEqLogic), qui crée les nouvelles commandes (TFTP, icône finder, utilisateur Mac)
+					$eqLogic->setConfiguration('VersionLogicalID', '2.1');
+					message::add('Freebox_OS', __('Partages réseau : relancer la recherche sur l\'équipement "Partages réseau" pour créer les nouvelles commandes (serveur TFTP, icône finder, utilisateur Mac)', __FILE__));
 					$eqLogic->setConfiguration('eq_group', 'system');
 					break;
 				case 'networkwifiguest':

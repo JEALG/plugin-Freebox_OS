@@ -106,7 +106,7 @@ function Freebox_OS_update()
 			UpdateLogicalId($eqLogic, 'wifiOn', 'wifiStatutOn', null, null);
 			UpdateLogicalId($eqLogic, 'wifiOff', 'wifiStatutOff', null, null);
 		}
-		$eq_version = '2.2';
+		$eq_version = Freebox_OS::EQ_VERSION;
 		Freebox_OS::updateLogicalID($eq_version, true);
 		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 3/4 : ' . (__('Mise à jour du paramétrage Plugin tiles', __FILE__)));
 		if ($eq_version === '2') {

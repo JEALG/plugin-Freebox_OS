@@ -1,134 +1,26 @@
 <div class="cmd tooltips cmd-widget cursor #history#" data-type="info" data-subtype="binary" data-cmd_id="#id#"
 	data-cmd_uid="#uid#" data-version="#version#" style="width:80px;min-height:20px;margin:0 !important;padding:0 !important;">
 	<style>
-		/* Couleurs du thème Jeedom (clair / sombre) */
-		.eqLogic-widget .cmds:has(.fbxNet-tile) {
-			--fbxNet-fg: rgb(var(--contrast-color, 128, 128, 128));
-			--fbxNet-line: rgba(var(--contrast-color, 128, 128, 128), .18);
-			--fbxNet-soft: rgba(var(--contrast-color, 128, 128, 128), .07);
-			--fbxNet-hover: rgba(var(--contrast-color, 128, 128, 128), .14);
-			--fbxNet-accent: var(--logo-primary-color, rgb(150, 201, 39));
-		}
-
-		/* Équipement réseau : grille de carrés centrée dans l'équipement, dernière ligne alignée à gauche */
-		.eqLogic-widget .cmds:has(.fbxNet-tile) {
-			display: grid !important;
-			grid-template-columns: repeat(auto-fill, 80px);
-			justify-content: center !important;
-			gap: 6px;
-		}
-
-		.eqLogic-widget .cmds:has(.fbxNet-tile)>.cmd {
-			margin: 0 !important;
-		}
-
-		/* Bouton « Rechercher les nouveaux appareils » et retours à la ligne : toute la largeur, centrés */
-		.eqLogic-widget .cmds:has(.fbxNet-tile)>.cmd[data-type=action],
-		.eqLogic-widget .cmds:has(.fbxNet-tile)>:not(.cmd) {
-			grid-column: 1 / -1;
-			justify-self: center;
-		}
-
-		/* Carte de l'appareil : même présentation que la fenêtre outil réseau (desktop/modal/outil.reseau.php) */
-		.fbxNet-tile {
-			display: flex;
-			flex-direction: column;
-			align-items: center;
-			padding: 0;
-			cursor: pointer !important;
-		}
-
-		/* le texte et l'icône laissent passer la souris jusqu'à la carte (curseur main partout) */
-		.fbxNet-tile * {
-			pointer-events: none;
-		}
-
-		.fbxNet-card {
-			position: relative;
-			display: flex;
-			flex-direction: column;
-			align-items: center;
-			justify-content: flex-start;
-			width: 80px;
-			height: 92px;
-			padding: 5px 4px 6px;
-			box-sizing: border-box;
-			border: 1px solid var(--fbxNet-line);
-			border-radius: 12px;
-			background-color: var(--fbxNet-soft);
-			transition: background-color .15s, border-color .15s;
-		}
-
-		.fbxNet-tile:hover .fbxNet-card {
-			background-color: var(--fbxNet-hover);
-		}
-
-		/* Connecté : bordure à la couleur du thème */
-		.fbxNet-on .fbxNet-card {
-			border-color: var(--fbxNet-accent);
-		}
-
-		.fbxNet-iconBox {
-			flex: none;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			width: 100%;
-			height: 52px;
-		}
-
-		.fbxNet-card img {
-			display: block;
-			max-height: 48px;
-			max-width: 66px;
-		}
-
-		/* Thème sombre : les icônes de la box (gris foncé) sont inversées pour rester visibles */
-		body[data-theme*="Dark"] .fbxNet-card img,
-		body[data-theme*="dark"] .fbxNet-card img {
-			filter: invert(1);
-		}
-
-		.fbxNet-card .fbxNet-fallback {
-			font-size: 34px;
-			opacity: .6;
-		}
-
-		/* Déconnecté : icône estompée */
-		.fbxNet-off .fbxNet-card img,
-		.fbxNet-off .fbxNet-card .fbxNet-fallback {
-			opacity: .45;
-		}
-
-		.fbxNet-name {
-			margin: 3px 0 0 0 !important;
-			padding: 0 !important;
-			width: 100%;
-			text-align: center;
-		}
-
-		.fbxNet-name .cmdName {
-			font-size: 9px;
-			line-height: 1.15;
-			white-space: normal;
-			word-break: break-word;
-			/* 2 lignes maximum (nom complet dans l'info-bulle) */
-			display: -webkit-box;
-			-webkit-line-clamp: 2;
-			-webkit-box-orient: vertical;
-			overflow: hidden;
-		}
-
-		.fbxNet-ip {
-			margin-top: 1px;
-			max-width: 80px;
-			font-size: 10px;
-			font-style: italic;
-			opacity: .7;
-			text-align: center;
-			word-break: break-all;
-			line-height: 1.2;
-		}
+		/* Équipement réseau : grille de carrés centrée (dernière ligne alignée à gauche), couleurs du thème Jeedom (clair / sombre) */
+		.eqLogic-widget .cmds:has(.fbxNet-tile) { --fbxNet-line: rgba(var(--contrast-color, 128, 128, 128), .18); --fbxNet-soft: rgba(var(--contrast-color, 128, 128, 128), .07); --fbxNet-hover: rgba(var(--contrast-color, 128, 128, 128), .14); --fbxNet-accent: var(--logo-primary-color, rgb(150, 201, 39)); display: grid !important; grid-template-columns: repeat(auto-fill, 80px); justify-content: center !important; gap: 6px; }
+		.eqLogic-widget .cmds:has(.fbxNet-tile) > .cmd { margin: 0 !important; }
+		/* Bouton "Rechercher les nouveaux appareils" et retours à la ligne : toute la largeur, centrés */
+		.eqLogic-widget .cmds:has(.fbxNet-tile) > .cmd[data-type=action], .eqLogic-widget .cmds:has(.fbxNet-tile) > :not(.cmd) { grid-column: 1 / -1; justify-self: center; }
+		.fbxNet-tile { display: flex; flex-direction: column; align-items: center; padding: 0; }
+		.fbxNet-card { display: flex; flex-direction: column; align-items: center; width: 80px; height: 92px; padding: 5px 4px 6px; box-sizing: border-box; border: 1px solid var(--fbxNet-line); border-radius: 12px; background-color: var(--fbxNet-soft); transition: background-color .15s, border-color .15s; }
+		.fbxNet-on .fbxNet-card { border-color: var(--fbxNet-accent); } /* connecté : bordure à la couleur du thème */
+		.fbxNet-iconBox { flex: none; display: flex; align-items: center; justify-content: center; width: 100%; height: 52px; } /* hauteur fixe : icône toujours au même endroit */
+		.fbxNet-card img { display: block; max-height: 48px; max-width: 66px; }
+		body[data-theme*="Dark"] .fbxNet-card img, body[data-theme*="dark"] .fbxNet-card img { filter: invert(1); } /* icônes de la box (gris foncé) lisibles en thème sombre */
+		.fbxNet-fallback { font-size: 34px; opacity: .6; }
+		.fbxNet-off .fbxNet-card img, .fbxNet-off .fbxNet-fallback { opacity: .45; } /* déconnecté : icône estompée */
+		.fbxNet-name { margin: 3px 0 0 0 !important; padding: 0 !important; width: 100%; text-align: center; }
+		.fbxNet-name .cmdName { font-size: 9px; line-height: 1.15; white-space: normal; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } /* 2 lignes maximum */
+		.fbxNet-ip { margin-top: 1px; max-width: 80px; font-size: 10px; font-style: italic; opacity: .7; text-align: center; word-break: break-all; line-height: 1.2; }
+		/* Clic : fenêtre outil réseau (curseur main sur toute la carte) */
+		.fbxNet-tile { cursor: pointer !important; }
+		.fbxNet-tile * { pointer-events: none; }
+		.fbxNet-tile:hover .fbxNet-card { background-color: var(--fbxNet-hover); }
 	</style>
 	<div class="content-sm">
 		<div class="fbxNet-tile fbxNet-off">
@@ -138,7 +30,7 @@
 					<img class="hidden" alt="" />
 					<i class="fas fa-laptop fbxNet-fallback"></i>
 				</div>
-				<!-- Nom dans le carré, sous l'icône (masquable par l'option Jeedom « Afficher le nom ») -->
+				<!-- Nom dans le carré, sous l'icône (masquable par l'option Jeedom "Afficher le nom") -->
 				<div class="title fbxNet-name #hide_name#">
 					<div class="cmdName">#name_display#</div>
 				</div>

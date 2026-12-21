@@ -228,6 +228,23 @@ try {
 					}
 				}
 			}
+			// Profil du contrôle parental lu en direct (un seul profil par appareil) : équipement aligné, comme les listes ci-dessus
+			$parentalId = '';
+			if (!empty($host)) {
+				$parentalList = array();
+				if (!empty($host['network_control']['profile_id'])) {
+					$parentalId = (string) $host['network_control']['profile_id'];
+					$parentalList[$parentalId] = (string) ($host['network_control']['name'] ?? $parentalId);
+				}
+				if ($cmd->getConfiguration('control_parental_list', array()) != $parentalList || (string) $cmd->getConfiguration('control_parental', '') !== implode(', ', $parentalList)) {
+					$cmd->setConfiguration('control_parental_list', $parentalList);
+					$cmd->setConfiguration('control_parental', implode(', ', $parentalList));
+					$cmd->save(true);
+				}
+			} else {
+				$parentalList = $cmd->getConfiguration('control_parental_list', array());
+				$parentalId = is_array($parentalList) && !empty($parentalList) ? (string) array_key_first($parentalList) : '';
+			}
 			$state = '';
 			if (isset($host['active'])) {
 				$state = $host['active'] ? __('Connecté', __FILE__) : __('Déconnecté', __FILE__);
@@ -237,6 +254,18 @@ try {
 			$icon = '';
 			if ($hostType !== '' && file_exists(__DIR__ . '/../../data/img/icons/host_' . $hostType . '.png')) {
 				$icon = 'plugins/Freebox_OS/data/img/icons/host_' . $hostType . '.png';
+			}
+			// Profils du contrôle parental (liste de la commande "Sélection du contrôle parental" de Gestion réseau) : choix dans la fenêtre outil réseau
+			$profiles = array();
+			$management = eqLogic::byLogicalId('management', 'Freebox_OS');
+			$profileCmd = is_object($management) ? $management->getCmd('action', 'profile_id') : null;
+			if (is_object($profileCmd)) {
+				foreach (explode(';', (string) $profileCmd->getConfiguration('listValue', '')) as $item) {
+					$parts = explode('|', $item, 2);
+					if (trim($parts[0]) !== '' && $parts[0] !== 'none') {
+						$profiles[] = array('id' => $parts[0], 'name' => $parts[1] ?? $parts[0]);
+					}
+				}
 			}
 			ajax::success(array(
 				'live' => !empty($host),
@@ -262,137 +291,38 @@ try {
 				'blacklist' => $macFilter['blacklist']['enabled'],
 				'blacklist_comment' => $macFilter['blacklist']['comment'],
 				'parental' => !empty($host['network_control']['name']) ? $host['network_control']['name'] : $cmd->getConfiguration('control_parental', ''),
+				'parental_id' => $parentalId,
+				'profiles' => $profiles,
 				'first_activity' => $formatDate($host['first_activity'] ?? null),
 				'last_activity' => $formatDate($host['last_activity'] ?? null),
 				'last_reachable' => $formatDate($host['last_time_reachable'] ?? null)
 			));
 			break;
-		case 'UpdateHostType':
-			// Modification du type de périphérique depuis la fenêtre outil réseau
+		case 'HostApply':
+			// Fenêtre outil réseau : type, IP fixe, filtrage MAC, contrôle parental, Wake on LAN, faits par Free_Update::update_management (comme le widget Gestion réseau), sans passer par la file d'attente
 			$cmd = $getCmd(init('id'));
-			$hostType = preg_replace('/[^a-z0-9_]/i', '', (string) init('host_type'));
-			if ($hostType === '') {
-				throw new Exception(__('Type de périphérique invalide', __FILE__));
+			$management = eqLogic::byLogicalId('management', 'Freebox_OS');
+			$start = is_object($management) ? $management->getCmd('action', 'start') : null;
+			if (!is_object($start)) {
+				throw new Exception(__('Équipement "Gestion réseau" absent : lancer la recherche des équipements', __FILE__));
 			}
-			$logicalinfo = Freebox_OS::getlogicalinfo();
+			$method = (string) init('method');
+			if (!in_array($method, array('DEVICE', 'LEASE', 'MAC_FILTER', 'PROFILE', 'POST_WOL'), true)) {
+				throw new Exception(__('Action inconnue', __FILE__) . ' : ' . $method);
+			}
 			$eqLogic = $cmd->getEqLogic();
-			$interface = (is_object($eqLogic) && $eqLogic->getLogicalId() == $logicalinfo['networkwifiguestID']) ? 'wifiguest' : 'pub';
-			$return = (new Free_API())->universal_put(null, 'universal_put', $cmd->getLogicalId(), null, 'lan/browser/' . $interface . '/', 'PUT', array('host_type' => $hostType));
-			if ($return !== true) {
-				throw new Exception(__('La Freebox a refusé la modification (voir le log du plugin)', __FILE__));
-			}
-			log::add('Freebox_OS', 'debug', '| ───▶︎ ' . __('Type de périphérique modifié', __FILE__) . ' : ' . $cmd->getName() . ' : ' . $hostType);
-			$cmd->setConfiguration('host_type', $hostType);
-			$cmd->save(true);
-			ajax::success(true);
-			break;
-		case 'UpdateStaticLease':
-			// Ajout / modification / suppression de l'IP fixe (bail DHCP statique) depuis la fenêtre outil réseau
-			$cmd = $getCmd(init('id'));
-			$enabled = (init('enabled') == 1);
-			$ip = trim((string) init('ip'));
-			$comment = trim((string) init('comment'));
-			if ($enabled && !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-				throw new Exception(__('Adresse IPv4 invalide', __FILE__));
-			}
-			// Adresse MAC de la commande (configuration, sinon logicalId ether-xx:xx:...), au format XX:XX:XX:XX:XX:XX (identifiant du bail)
-			$mac = (string) $cmd->getConfiguration('mac_address', '');
-			if ($mac === '' && stripos($cmd->getLogicalId(), 'ether-') === 0) {
-				$mac = substr($cmd->getLogicalId(), 6);
-			}
-			$macHex = strtoupper(preg_replace('/[^0-9a-f]/i', '', $mac));
-			if (strlen($macHex) != 12) {
-				throw new Exception(__('Adresse MAC de l\'appareil inconnue', __FILE__));
-			}
-			$mac = implode(':', str_split($macHex, 2));
-			$Free_API = new Free_API();
-			// Bail existant pour cette adresse MAC
-			$lease = null;
-			$leases = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/', true, true, null);
-			foreach ((is_array($leases) ? $leases : array()) as $item) {
-				if (strtoupper(preg_replace('/[^0-9a-f]/i', '', (string) ($item['mac'] ?? ''))) === $macHex) {
-					$lease = $item;
-					break;
-				}
-			}
-			$return = true;
-			if ($enabled && $lease === null) {
-				$return = $Free_API->universal_put(null, 'universal_put', null, null, 'dhcp/static_lease/', 'POST', array('mac' => $mac, 'ip' => $ip, 'comment' => $comment));
-			} elseif ($enabled && ((string) ($lease['ip'] ?? '') !== $ip || (string) ($lease['comment'] ?? '') !== $comment)) {
-				$return = $Free_API->universal_put(null, 'universal_put', $lease['id'] ?? $mac, null, 'dhcp/static_lease/', 'PUT', array('ip' => $ip, 'comment' => $comment));
-			} elseif (!$enabled && $lease !== null) {
-				$return = $Free_API->universal_put(null, 'universal_put', $lease['id'] ?? $mac, null, 'dhcp/static_lease/', 'DELETE', null);
-			}
-			if ($return !== true) {
-				throw new Exception(__('La Freebox a refusé la modification (voir le log du plugin)', __FILE__));
-			}
-			log::add('Freebox_OS', 'debug', '| ───▶︎ ' . __('Bail statique', __FILE__) . ' : ' . $cmd->getName() . ' : ' . ($enabled ? 'true (' . $ip . ($comment !== '' ? ' - ' . $comment : '') . ')' : 'false'));
-			$cmd->setConfiguration('Baux_statique', $enabled);
-			$cmd->setConfiguration('Baux_statique_ip', $enabled ? $ip : '');
-			$cmd->setConfiguration('Baux_statique_comment', $enabled ? $comment : '');
-			if ($enabled) {
-				$cmd->setConfiguration('IPV4', $ip);
-			}
-			$cmd->save(true);
-			ajax::success(true);
-			break;
-		case 'UpdateMacFilter':
-			// Ajout / retrait de l'appareil dans la liste blanche ou noire (filtrage MAC Wifi) depuis la fenêtre outil réseau
-			$cmd = $getCmd(init('id'));
-			$type = init('list');
-			if (!in_array($type, array('whitelist', 'blacklist'), true)) {
-				throw new Exception(__('Liste invalide', __FILE__));
-			}
-			$enabled = (init('enabled') == 1);
-			$comment = trim((string) init('comment'));
-			// Adresse MAC de la commande (configuration, sinon logicalId ether-xx:xx:...), au format XX:XX:XX:XX:XX:XX
-			$mac = (string) $cmd->getConfiguration('mac_address', '');
-			if ($mac === '' && stripos($cmd->getLogicalId(), 'ether-') === 0) {
-				$mac = substr($cmd->getLogicalId(), 6);
-			}
-			$macHex = strtoupper(preg_replace('/[^0-9a-f]/i', '', $mac));
-			if (strlen($macHex) != 12) {
-				throw new Exception(__('Adresse MAC de l\'appareil inconnue', __FILE__));
-			}
-			$mac = implode(':', str_split($macHex, 2));
-			$Free_API = new Free_API();
-			// Entrée existante pour cette adresse MAC et cette liste
-			$entryId = null;
-			$entryComment = '';
-			$entries = $Free_API->universal_get('universalAPI', null, null, 'wifi/mac_filter/', true, true, null);
-			foreach ((is_array($entries) ? $entries : array()) as $entry) {
-				if (strtoupper(preg_replace('/[^0-9a-f]/i', '', (string) ($entry['mac'] ?? ''))) === $macHex && ($entry['type'] ?? '') === $type) {
-					$entryId = $entry['id'];
-					$entryComment = (string) ($entry['comment'] ?? '');
-					break;
-				}
-			}
-			$return = true;
-			if ($enabled && $entryId === null) {
-				$return = $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/mac_filter/', 'POST', array('mac' => $mac, 'type' => $type, 'comment' => $comment));
-			} elseif ($enabled && $entryComment !== $comment) {
-				// Entrée déjà présente : mise à jour du commentaire seul
-				$return = $Free_API->universal_put(null, 'universal_put', $entryId, null, 'wifi/mac_filter/', 'PUT', array('comment' => $comment));
-			} elseif (!$enabled && $entryId !== null) {
-				$return = $Free_API->universal_put(null, 'universal_put', $entryId, null, 'wifi/mac_filter/', 'DELETE', null);
-			}
-			if ($return !== true) {
-				throw new Exception(__('La Freebox a refusé la modification (voir le log du plugin)', __FILE__));
-			}
-			log::add('Freebox_OS', 'debug', '| ───▶︎ ' . __('Liste Noire / Blanche', __FILE__) . ' : ' . $cmd->getName() . ' : ' . $type . ' = ' . ($enabled ? 'true' : 'false') . ($enabled ? ' - ' . __('Commentaire', __FILE__) . ' : ' . $comment : ''));
-			$configKey = ($type == 'whitelist') ? 'Liste_blanche' : 'Liste_noire';
-			$cmd->setConfiguration($configKey, $enabled);
-			$cmd->setConfiguration($configKey . '_comment', $enabled ? $comment : '');
-			$cmd->save(true);
-			ajax::success(true);
-			break;
-		case 'WakeOnLAN':
-			$Mac = $getCmd(init('id'))->getConfiguration('mac_address', '00:00:00:00:00:00');
-			$option = array(
-				"mac" => $Mac,
-				"password" => init('password')
+			$choices = array(
+				'host' => $cmd->getLogicalId(),
+				'method' => $method,
+				'interface' => (is_object($eqLogic) && $eqLogic->getLogicalId() == Freebox_OS::getlogicalinfo()['networkwifiguestID']) ? 'wifiguest' : 'pub'
 			);
-			ajax::success((new Free_API())->universal_put(null, 'universal_put', $Mac, null, 'lan/wol/pub/', null, $option));
+			foreach (array('host_type', 'profile_id', 'add_del_ip', 'comment', 'mac_filter') as $key) {
+				$choices[$key] = trim((string) init($key));
+			}
+			// Même clé que Free_Update::update_management, puis "Modifier Appareil" exécuté tout de suite (mise à jour de Gestion réseau et de son widget comprise)
+			cache::set('Freebox_OS::management_choice::' . $management->getId(), $choices, 86400);
+			Free_Update::UpdateAction('start', 'action', $start->getName(), null, null, $management, array(), $start);
+			ajax::success(true);
 			break;
 		case 'SearchTile':
 			Free_CreateTil::createTil('homeadapters');
@@ -418,6 +348,63 @@ try {
 		case 'SearchArchi':
 			Free_CreateEq::createEq();
 			Free_CreateTV::createTV();
+			ajax::success(true);
+			break;
+		case 'NetshareLogon':
+			// Widget Partages réseau : accès authentifié : nom d'utilisateur et mot de passe (Windows : authentification activée en même temps) (administrateurs seulement : action hors $readActions)
+			$eqLogic = eqLogic::byId(init('id'));
+			if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'Freebox_OS' || $eqLogic->getLogicalId() != 'netshare') {
+				throw new Exception(__('Équipement "Partages réseau" introuvable', __FILE__));
+			}
+			$user = trim((string) init('user'));
+			$password = (string) init('password');
+			if ($user === '') {
+				throw new Exception(__('Indiquez le nom d\'utilisateur', __FILE__));
+			}
+			// Partages Windows (samba) : logon_enabled / logon_user / logon_password ; Partages Mac (afp) : enabled / login_name / login_password
+			if (init('type') == 'windows') {
+				$path = 'netshare/samba/';
+				$data = array('logon_enabled' => true, 'logon_user' => $user);
+				if ($password !== '') {
+					$data['logon_password'] = $password;
+				}
+			} elseif (init('type') == 'mac') {
+				$path = 'netshare/afp/';
+				$data = array('login_name' => $user); // pas d'interrupteur d'authentification sur le Mac : seuls l'utilisateur et le mot de passe changent
+				if ($password !== '') {
+					$data['login_password'] = $password;
+				}
+			} else {
+				throw new Exception(__('Partage inconnu', __FILE__));
+			}
+			$return = (new Free_API())->universal_put(null, 'universal_put', '', null, $path, 'PUT', $data);
+			if ($return !== true) {
+				throw new Exception(__('La Freebox a refusé la modification (voir le log du plugin)', __FILE__));
+			}
+			// Équipement relu : interrupteurs et utilisateur du widget mis à jour
+			Free_Refresh::RefreshInformation($eqLogic->getId());
+			ajax::success(true);
+			break;
+		case 'ManagementApply':
+			// Widget Gestion réseau : choix mémorisés en une fois (comme les commandes select / message), puis « Modifier Appareil »
+			$eqLogic = eqLogic::byId(init('id'));
+			if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'Freebox_OS' || $eqLogic->getLogicalId() != 'management') {
+				throw new Exception(__('Équipement Gestion réseau introuvable', __FILE__));
+			}
+			$start = $eqLogic->getCmd('action', 'start');
+			if (!is_object($start)) {
+				throw new Exception(__('Commande "Modifier Appareil" absente : relancer la recherche de Gestion réseau', __FILE__));
+			}
+			$choices = array();
+			foreach (array('host', 'method', 'host_type', 'profile_id', 'add_del_ip', 'primary_name', 'comment', 'mac_filter') as $key) {
+				$choices[$key] = trim((string) init($key));
+			}
+			if ($choices['host'] === '' || $choices['method'] === '') {
+				throw new Exception(__('Choisissez un appareil et une action', __FILE__));
+			}
+			// Même clé que Free_Update::update_management
+			cache::set('Freebox_OS::management_choice::' . $eqLogic->getId(), $choices, 86400);
+			$start->execCmd();
 			ajax::success(true);
 			break;
 		case 'Search':

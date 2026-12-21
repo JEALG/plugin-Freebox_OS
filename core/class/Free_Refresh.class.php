@@ -93,6 +93,14 @@ class Free_Refresh
                     }
                     break;
                 case 'parental':
+                    // Doublons : profil déjà lu il y a moins de 5 s, demande ignorée
+                    // Après une modification (Free_Update), le délai est effacé pour relire le profil tout de suite
+                    $guardKey = 'Freebox_OS::parental_refresh::' . $EqLogics->getId();
+                    $last = (float) cache::byKey($guardKey)->getValue(0);
+                    if ($last > 0 && microtime(true) - $last < 5) {
+                        break;
+                    }
+                    cache::set($guardKey, microtime(true), 60);
                     Free_Refresh::refresh_parental($EqLogics, $Free_API);
                     break;
                 case 'phone':
@@ -137,105 +145,95 @@ class Free_Refresh
     }
     private static function refresh_management($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null,  $para_Value_calcul = null, $para_Config_eq = null, $list = null)
     {
-        if ($list != null) {
-            // Log de test pour vérifier
-            //log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ Nettoyage : :/fg:' . $list);
-            $result = array(
-                "method_info" => '',
-                "host_type_info" => '',
-                "add_del_ip_info" => '',
-                "comment_info" => '',
-                "primary_name_info" => '',
-                "host_info" => ''
-            );
-            $para_resultC = array('nb' => 0, 1 => null, 2 => null, 3 => null);
-            Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultC, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
-        } else {
-            // Mise à jour de la liste « Sélection Type de périphérique » (types de la box, triés par ordre alphabétique)
-            $types = Free_CreateEq::createEq_management_types(null, true);
-            $hostTypeCmd = $EqLogics->getCmd('action', 'host_type');
-            if ($types['types'] !== '' && is_object($hostTypeCmd)) {
-                if ($hostTypeCmd->getConfiguration('listValue', '') !== $types['types']) {
-                    $hostTypeCmd->setConfiguration('listValue', $types['types']);
-                    $hostTypeCmd->save(true);
-                    log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Mise à jour de la liste des types de périphériques', __FILE__)) . ':/fg:');
-                } else {
-                    log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Liste des types de périphériques inchangée', __FILE__)) . ':/fg:');
-                }
-            }
-            $search = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/', true, true, true);
-            $DHCP_list = null;
-            $staticLeases = array(); // Adresses MAC avec une IP fixe
-            if (isset($search['result'])) {
-                //log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ Nettoyage : :/fg:');
-                foreach ($search['result'] as $searchs) {
-                    $leaseMac = Free_Refresh::macKey($searchs['mac'] ?? '');
-                    if ($leaseMac !== '') {
-                        $staticLeases[$leaseMac] = array('ip' => (string) ($searchs['ip'] ?? ''), 'comment' => (string) ($searchs['comment'] ?? ''));
-                    }
-                    if ($DHCP_list == null) {
-                        $DHCP_list = $searchs['hostname'] . '(' . $searchs['ip'] . ')';
-                    } else {
-                        $DHCP_list .= '|' . $searchs['hostname'] . '(' . $searchs['ip'] . ')';
-                    }
-                }
-                // Étape 1: Convertir la chaîne en tableau en utilisant explode()
-                $tableau = explode('|', $DHCP_list);
-                // Étape 2: Trier le tableau
-                //sort($tableau, SORT_FLAG_CASE);
-                // Étape 2: Trier le tableau par ordre alphabétique, en prenant en compte les chiffres
-                // Étape 2: Trier le tableau en utilisant une fonction de comparaison personnalisée
-                usort($tableau, function ($a, $b) {
-                    // Comparer les chaînes de manière naturelle, y compris les caractères spéciaux
-                    return strcmp($a, $b);
-                });
-                // Étape 3: Convertir le tableau trié en une chaîne séparée par |
-                $DHCP_list = implode('|', $tableau);
+        // Mise à jour de la liste « Sélection Type de périphérique » (types de la box, triés par ordre alphabétique)
+        $types = Free_CreateEq::createEq_management_types(null, true);
+        $hostTypeCmd = $EqLogics->getCmd('action', 'host_type');
+        if ($types['types'] !== '' && is_object($hostTypeCmd)) {
+            $hostTypeList = '|' . __('-- Choisir --', __FILE__) . ';' . $types['types']; // option vide en tête, comme à la création
+            if ($hostTypeCmd->getConfiguration('listValue', '') !== $hostTypeList) {
+                $hostTypeCmd->setConfiguration('listValue', $hostTypeList);
+                $hostTypeCmd->save(true);
+                log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Mise à jour de la liste des types de périphériques', __FILE__)) . ':/fg:');
             } else {
-                log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ Liste des appareils avec adresse IP fixe vide:/fg:');
+                log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Liste des types de périphériques inchangée', __FILE__)) . ':/fg:');
             }
-            // Configuration des commandes réseau (lue par la fenêtre outil réseau) : « Baux_statique » true si l'appareil a une IP fixe,
-            // « Baux_statique_ip » / « Baux_statique_comment » : adresse et commentaire du bail
-            // null = réponse sans liste (aucun bail statique) ; false = erreur, rien n'est modifié
-            if ($search === null || (is_array($search) && !empty($search['success']))) {
-                foreach (Free_Refresh::networkCmdsByMac() as $networkMac => $cmdList) {
-                    $isStatic = isset($staticLeases[$networkMac]);
-                    $leaseIp = $isStatic ? $staticLeases[$networkMac]['ip'] : '';
-                    $leaseComment = $isStatic ? $staticLeases[$networkMac]['comment'] : '';
-                    foreach ($cmdList as $networkCmd) {
-                        if (
-                            $networkCmd->getConfiguration('Baux_statique', false) !== $isStatic
-                            || (string) $networkCmd->getConfiguration('Baux_statique_ip', '') !== $leaseIp || (string) $networkCmd->getConfiguration('Baux_statique_comment', '') !== $leaseComment
-                        ) {
-                            $networkCmd->setConfiguration('Baux_statique', $isStatic);
-                            $networkCmd->setConfiguration('Baux_statique_ip', $leaseIp);
-                            $networkCmd->setConfiguration('Baux_statique_comment', $leaseComment);
-                            $networkCmd->save(true);
-                            log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Bail statique', __FILE__)) . ' : ' . $networkCmd->getName() . ' : ' . ($isStatic ? 'true (' . $leaseIp . ($leaseComment !== '' ? ' - ' . $leaseComment : '') . ')' : 'false'));
-                        }
+        }
+        // Mise à jour de la liste « Sélection du contrôle parental » (sans création d'équipement)
+        Free_CreateEq::createEq_parental(Freebox_OS::getlogicalinfo(), null, 0, true);
+        $search = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/', true, true, true);
+        $DHCP_list = null;
+        $staticLeases = array(); // Adresses MAC avec une IP fixe
+        if (isset($search['result'])) {
+            //log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ Nettoyage : :/fg:');
+            foreach ($search['result'] as $searchs) {
+                $leaseMac = Free_Refresh::macKey($searchs['mac'] ?? '');
+                if ($leaseMac !== '') {
+                    $staticLeases[$leaseMac] = array('ip' => (string) ($searchs['ip'] ?? ''), 'comment' => (string) ($searchs['comment'] ?? ''));
+                }
+                if ($DHCP_list == null) {
+                    $DHCP_list = $searchs['hostname'] . '(' . $searchs['ip'] . ')';
+                } else {
+                    $DHCP_list .= '|' . $searchs['hostname'] . '(' . $searchs['ip'] . ')';
+                }
+            }
+            // Étape 1: Convertir la chaîne en tableau en utilisant explode()
+            $tableau = explode('|', $DHCP_list);
+            // Étape 2: Trier le tableau
+            //sort($tableau, SORT_FLAG_CASE);
+            // Étape 2: Trier le tableau par ordre alphabétique, en prenant en compte les chiffres
+            // Étape 2: Trier le tableau en utilisant une fonction de comparaison personnalisée
+            usort($tableau, function ($a, $b) {
+                // Comparer les chaînes de manière naturelle, y compris les caractères spéciaux
+                return strcmp($a, $b);
+            });
+            // Étape 3: Convertir le tableau trié en une chaîne séparée par |
+            $DHCP_list = implode('|', $tableau);
+        } else {
+            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ Liste des appareils avec adresse IP fixe vide:/fg:');
+        }
+        // Configuration des commandes réseau (lue par la fenêtre outil réseau) : « Baux_statique » true si l'appareil a une IP fixe,
+        // « Baux_statique_ip » / « Baux_statique_comment » : adresse et commentaire du bail
+        // null = réponse sans liste (aucun bail statique) ; false = erreur, rien n'est modifié
+        if ($search === null || (is_array($search) && !empty($search['success']))) {
+            foreach (Free_Refresh::networkCmdsByMac() as $networkMac => $cmdList) {
+                $isStatic = isset($staticLeases[$networkMac]);
+                $leaseIp = $isStatic ? $staticLeases[$networkMac]['ip'] : '';
+                $leaseComment = $isStatic ? $staticLeases[$networkMac]['comment'] : '';
+                foreach ($cmdList as $networkCmd) {
+                    if (
+                        $networkCmd->getConfiguration('Baux_statique', false) !== $isStatic
+                        || (string) $networkCmd->getConfiguration('Baux_statique_ip', '') !== $leaseIp || (string) $networkCmd->getConfiguration('Baux_statique_comment', '') !== $leaseComment
+                    ) {
+                        $networkCmd->setConfiguration('Baux_statique', $isStatic);
+                        $networkCmd->setConfiguration('Baux_statique_ip', $leaseIp);
+                        $networkCmd->setConfiguration('Baux_statique_comment', $leaseComment);
+                        $networkCmd->save(true);
+                        log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Bail statique', __FILE__)) . ' : ' . $networkCmd->getName() . ' : ' . ($isStatic ? 'true (' . $leaseIp . ($leaseComment !== '' ? ' - ' . $leaseComment : '') . ')' : 'false'));
                     }
                 }
             }
-            $result = array(
-                "list_DHCP" => $DHCP_list
-            );
-            $list = 'list_DHCP';
-            $para_resultC = array('nb' => 0, 1 => null, 2 => null, 3 => null);
-            Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultC, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
-            $result = $Free_API->universal_get('universalAPI', null, null, 'dhcp/config/', true, true, false);
-            $list = 'ip_range_end,ip_range_start,gateway,sticky_assign,always_broadcast,ignore_out_of_range_hint';
-            $para_resultC = array('nb' => 0, 1 => null, 2 => null, 3 => null);
-            Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultC, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
         }
+        $result = array(
+            "list_DHCP" => $DHCP_list
+        );
+        $list = 'list_DHCP';
+        $para_resultC = array('nb' => 0, 1 => null, 2 => null, 3 => null);
+        Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultC, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
+        $result = $Free_API->universal_get('universalAPI', null, null, 'dhcp/config/', true, true, false);
+        $list = 'ip_range_end,ip_range_start,gateway,sticky_assign,always_broadcast,ignore_out_of_range_hint';
+        $para_resultC = array('nb' => 0, 1 => null, 2 => null, 3 => null);
+        Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultC, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
+        // Widget redessiné : listes, IP fixes et profils des appareils peuvent avoir changé (configurations enregistrées sans rafraîchir l'affichage)
+        $EqLogics->refreshWidget();
     }
     // Adresse MAC sans séparateur ni casse : 64:C0:45:0A:89:A2, 64-c0-45-0a-89-a2 et 64c0450a89a2 donnent la même clé
-    private static function macKey($mac)
+    public static function macKey($mac)
     {
         $mac = strtoupper(preg_replace('/[^0-9a-f]/i', '', (string) $mac));
         return (strlen($mac) == 12) ? $mac : '';
     }
     // Commandes des équipements Réseau et Réseau invité, par adresse MAC (configuration mac_address, sinon logicalId ether-xx:xx:...)
-    private static function networkCmdsByMac()
+    public static function networkCmdsByMac()
     {
         $networkCmds = array();
         $logicalinfo = Freebox_OS::getlogicalinfo();
@@ -332,20 +330,35 @@ class Free_Refresh
                 } else {
                     $macs =  (__('Aucun appareil associé au profil', __FILE__));
                 }
-                // Configuration « control_parental » des commandes réseau (lue par la fenêtre d'information de l'appareil) :
-                // nom du profil si l'appareil y est associé, effacée s'il ne l'est plus ou si la liste du profil est vide (sans toucher aux autres profils)
+                // Configuration des commandes réseau (un appareil peut être dans plusieurs profils) :
+                // « control_parental_list » : id du profil => nom ; « control_parental » : noms séparés par des virgules (fenêtre d'information de l'appareil)
+                // Seul ce profil est ajouté ou retiré, les autres profils de l'appareil sont conservés
+                $profileId = (string) $EqLogics->getConfiguration('action');
+                $parentalChanged = false;
                 foreach ($networkCmds as $networkMac => $cmdList) {
                     foreach ($cmdList as $networkCmd) {
-                        $current = $networkCmd->getConfiguration('control_parental', '');
+                        $oldList = $networkCmd->getConfiguration('control_parental_list', array());
+                        $parentalList = is_array($oldList) ? $oldList : array();
                         if (isset($profileMacs[$networkMac])) {
-                            if ($current !== $profileName) {
-                                $networkCmd->setConfiguration('control_parental', $profileName);
-                                $networkCmd->save(true);
-                            }
-                        } elseif ($current === $profileName) {
-                            $networkCmd->setConfiguration('control_parental', '');
-                            $networkCmd->save(true);
+                            $parentalList[$profileId] = $profileName;
+                        } else {
+                            unset($parentalList[$profileId]);
                         }
+                        natcasesort($parentalList);
+                        $text = implode(', ', $parentalList);
+                        if ($parentalList !== $oldList || $text !== (string) $networkCmd->getConfiguration('control_parental', '')) {
+                            $networkCmd->setConfiguration('control_parental_list', $parentalList);
+                            $networkCmd->setConfiguration('control_parental', $text);
+                            $networkCmd->save(true);
+                            $parentalChanged = true;
+                        }
+                    }
+                }
+                // Widget Gestion réseau redessiné : il affiche le profil de chaque appareil
+                if ($parentalChanged) {
+                    $management = eqLogic::byLogicalId(Freebox_OS::getlogicalinfo()['managementID'], 'Freebox_OS');
+                    if (is_object($management)) {
+                        $management->refreshWidget();
                     }
                 }
             }
@@ -880,7 +893,7 @@ class Free_Refresh
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultNET, $para_LogicalId, $para_Value, $para_Config, $log_Erreur,  $para_Value_calcul, $para_Config_eq = null);
 
         $para_LogicalId = array('enabled' => 'mac_share_enabled');
-        $list = 'enabled,server_type,guest_allow';
+        $list = 'enabled,server_type,guest_allow,login_name';
         $result = $Free_API->universal_get('universalAPI', null, null, 'netshare/afp', true, true, false);
         $para_resultNET = array('nb' => 0, 1 => null, 2 => null, 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultNET, $para_LogicalId, $para_Value, $para_Config, $log_Erreur,  $para_Value_calcul, $para_Config_eq = null);
@@ -888,6 +901,13 @@ class Free_Refresh
         $para_LogicalId = array('enabled' => 'FTP_enabled');
         $list = 'enabled';
         $result = $Free_API->universal_get('universalAPI', null, null, 'ftp/config', true, true, false);
+        $para_resultNET = array('nb' => 0, 1 => null, 2 => null, 3 => null);
+        Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultNET, $para_LogicalId, $para_Value, $para_Config, $log_Erreur,  $para_Value_calcul, $para_Config_eq = null);
+
+        // Serveur TFTP : état
+        $para_LogicalId = array('enabled' => 'tftp_enabled');
+        $list = 'enabled';
+        $result = $Free_API->universal_get('universalAPI', null, null, 'tftp/config', true, true, false);
         $para_resultNET = array('nb' => 0, 1 => null, 2 => null, 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultNET, $para_LogicalId, $para_Value, $para_Config, $log_Erreur,  $para_Value_calcul, $para_Config_eq = null);
     }
@@ -1647,6 +1667,9 @@ class Free_Refresh
                                 if (isset($Value_calcul[$fieldname])) {
                                     $value = $Value_calcul[$fieldname];
                                 }
+                            }
+                            if (is_bool($value)) { // true / false de la box : 1 / 0 (un false PHP s'affiche vide)
+                                $value = $value ? 1 : 0;
                             }
                             $EqLogics->checkAndUpdateCmd($fielLogicalId, $value);
                             log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . $Cmd->getName() . ' ::/fg: ' . str_replace(["\r", "\n"], "", $value) . ' ' . $Cmd->getUnite());

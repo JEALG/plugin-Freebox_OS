@@ -342,6 +342,22 @@ $eqLogics = eqLogic::byType($plugin->getId());
 									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" title="Afficher uniquement les équipements connectés" data-l1key="configuration" data-l2key="UpdateVisible" />{{Activer}}</label>
 								</div>
 							</div>
+							<div class="form-group MANAGEMENT_WIDGET">
+								<label class="col-sm-4 control-label">{{Widget dédié}}
+									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget Gestion réseau (choix de l'appareil, action, options DHCP) sur le Dashboard. Décochez pour revenir au widget standard de Jeedom.}}"></i></sup>
+								</label>
+								<div class="col-sm-6">
+									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="widgetManagement" />{{Activer}}</label>
+								</div>
+							</div>
+							<div class="form-group NETSHARE_WIDGET">
+								<label class="col-sm-4 control-label">{{Widget dédié}}
+									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget Partages réseau (un interrupteur par partage et par option) sur le Dashboard et le mobile. Décochez pour revenir au widget standard de Jeedom.}}"></i></sup>
+								</label>
+								<div class="col-sm-6">
+									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="widgetNetshare" />{{Activer}}</label>
+								</div>
+							</div>
 							<div class="form-group ADD_EQLOGIC">
 								<label class="col-sm-4 control-label">{{Ajout des nouvelles commandes}}
 									<sup><i class="fas fa-question-circle" title="{{Permet d'ajouter les nouvelles commandes, champs vide = pas d'ajout des nouvelles commandes}}"></i></sup>

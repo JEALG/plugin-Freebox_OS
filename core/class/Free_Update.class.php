@@ -76,6 +76,7 @@ class Free_Update
                 if ($logicalId != 'refresh') {
                     Free_Update::update_parental($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $_cmd, $update);
                 }
+                cache::delete('Freebox_OS::parental_refresh::' . $logicalId_eq->getId()); // action ou « Rafraîchir » : profil relu
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'phone':
@@ -90,7 +91,8 @@ class Free_Update
                 break;
             case 'management':
                 $typerefresh = Free_Update::update_management($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options);
-                if ($logicalId == 'start') {
+                if ($logicalId == 'start' || $logicalId == 'refresh') {
+                    // « Modifier Appareil » ou « Rafraîchir » : listes, IP fixes et profils parentaux relus, widget redessiné
                     Free_Refresh::RefreshInformation($logicalId_eq->getId(), $typerefresh);
                 }
                 if ($typerefresh === '_UPDATE') {
@@ -325,326 +327,297 @@ class Free_Update
             case "smbv2_enabledOff":
                 $Free_API->universal_put($_enabled, 'universalAPI', null, null, 'smbv2_enabled', null, 'netshare/samba');
                 break;
+            case 'tftp_enabledToggle':
+                // Serveur TFTP : "ON OFF" envoie l'inverse de l'état actuel (PUT tftp/config {"enabled": true|false})
+                $stateCmd = $logicalId_eq->getCmd('info', 'tftp_enabled');
+                $_enabled = !(is_object($stateCmd) && (bool) $stateCmd->execCmd());
+                $Free_API->universal_put($_enabled, 'universalAPI', null, null, 'enabled', null, 'tftp/config');
+                break;
+            case 'server_type_select': // Icône finder (type de serveur AFP)
+                if ((string) ($_options['select'] ?? '') !== '') {
+                    $Free_API->universal_put($_options['select'], 'universalAPI', null, null, 'server_type', null, 'netshare/afp');
+                }
+                break;
         }
     }
     private static function update_management($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options)
     {
-        $option = null;
-        $_enabled = true;
+        // Options DHCP : « Basculer » envoie l'inverse de l'état actuel (sticky_assign, always_broadcast, ignore_out_of_range_hint)
+        if (substr($logicalId, -6) === 'Toggle') {
+            $dhcpOption = substr($logicalId, 0, -6);
+            $stateCmd = $logicalId_eq->getCmd('info', $dhcpOption);
+            $enabled = !(is_object($stateCmd) && (bool) $stateCmd->execCmd());
+            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Basculer', __FILE__)) . ' ::/fg: ' . $dhcpOption . ' ───▶︎ ' . ($enabled ? 1 : 0));
+            $Free_API->universal_put($enabled, 'universalAPI', null, null, $dhcpOption, null, 'dhcp/config/');
+            return '_UPDATE';
+        }
 
-        $_OFF = substr($logicalId, -3);
-        $_ON = substr($logicalId, -2);
-        if ($_OFF == "Off") {
-            $_enabled = FALSE;
-            $logicalId = substr($logicalId, 0, -3);
-            $list = '_UPDATE';
+        // Choix mémorisés dans le cache (un par équipement) : commande action => clé du choix et option reçue (select / message)
+        $actions = array(
+            'host'         => array('host', 'select'),
+            'host_mac'     => array('host', 'select'),
+            'host_type'    => array('host_type', 'select'),
+            'profile_id'   => array('profile_id', 'select'),
+            'method'       => array('method', 'select'),
+            'add_del_ip'   => array('add_del_ip', 'message'),
+            'primary_name' => array('primary_name', 'message'),
+            'comment'      => array('comment', 'message'),
+            'mac_filter'   => array('mac_filter', 'select'),
+        );
+        if ($logicalId !== 'start' && !isset($actions[$logicalId])) {
+            return null;
         }
-        if ($_ON == "On") {
-            $logicalId = substr($logicalId, 0, -2);
-            $list = '_UPDATE';
+        $cacheKey = 'Freebox_OS::management_choice::' . $logicalId_eq->getId();
+        $choices = cache::byKey($cacheKey)->getValue(array());
+        if (!is_array($choices)) {
+            $choices = array();
         }
-        switch ($logicalId) {
-            case "ignore_out_of_range_hint":
-                $Free_API->universal_put($_enabled, 'universalAPI', null, null, $logicalId, null, 'dhcp/config/');
+        if ($logicalId !== 'start') {
+            // Choix mémorisé seulement (24 h) : l'action est faite par « Modifier Appareil » (start)
+            list($key, $optionName) = $actions[$logicalId];
+            $choices[$key] = trim((string) ($_options[$optionName] ?? ''));
+            cache::set($cacheKey, $choices, 86400);
+            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Choix mémorisé', __FILE__)) . ' ::/fg: ' . $key . ' = ' . $choices[$key]);
+            return null;
+        }
+
+        // « Modifier Appareil » : lecture puis effacement des choix (ils ne servent qu'une fois)
+        cache::delete($cacheKey);
+        $host = $choices['host'] ?? '';
+        $hostType = $choices['host_type'] ?? '';
+        $profileId = $choices['profile_id'] ?? '';
+        $method = $choices['method'] ?? '';
+        $ip = $choices['add_del_ip'] ?? '';
+        $name = $choices['primary_name'] ?? '';
+        $comment = $choices['comment'] ?? '';
+        $macFilter = $choices['mac_filter'] ?? '';
+        // Interface de l'appareil : réseau principal, ou Wifi invité (fenêtre outil réseau)
+        $browser = 'lan/browser/' . ((($choices['interface'] ?? '') === 'wifiguest') ? 'wifiguest' : 'pub') . '/';
+        $mac = strtoupper(substr($host, -17)); // adresse MAC seule (17 derniers caractères de l'id « ether-xx:xx:… »)
+        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Méthode', __FILE__)) . ' ::/fg: ' . $method . ' -- ' . (__('Appareil', __FILE__)) . ' : ' . $host . ' -- IP : ' . $ip . ' -- ' . (__('Nom', __FILE__)) . ' : ' . $name . ' -- ' . (__('Type', __FILE__)) . ' : ' . $hostType . ' -- ' . (__('Commentaire', __FILE__)) . ' : ' . $comment . ' -- ' . (__('Contrôle parental', __FILE__)) . ' : ' . $profileId . ' -- ' . (__('Filtrage MAC', __FILE__)) . ' : ' . $macFilter);
+        if ($method === '') {
+            log::add('Freebox_OS', 'error', (__('Gestion réseau : Aucune modification choisie', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
+            return null;
+        }
+        if ($host === '' || $host === '0') {
+            log::add('Freebox_OS', 'error', (__('Gestion réseau : Adresse mac vide', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
+            return null;
+        }
+        // Requête vers la box : $_id ajouté à l'URL pour PUT / DELETE, POST sinon
+        $put = function ($_path, $_id, $_method, $_data) use ($Free_API) {
+            return $Free_API->universal_put(null, 'universal_put', $_id, null, $_path, $_method, $_data);
+        };
+
+        // Type de périphérique choisi avec une autre action (profil, filtrage MAC, IP fixe…) : appliqué d'abord, nom conservé, seulement s'il change
+        if ($hostType !== '' && $method !== 'DEVICE' && $method !== 'IP_DEVICE') {
+            $current = $Free_API->universal_get('universalAPI', null, null, $browser . $host, true, true, false);
+            if (is_array($current) && (string) ($current['host_type'] ?? '') !== $hostType && (string) ($current['primary_name'] ?? '') !== '') {
+                log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('du type d\'équipement', __FILE__)) . ' : ' . $hostType);
+                $put($browser, $host, 'PUT', array('id' => $host, 'primary_name' => $current['primary_name'], 'host_type' => $hostType));
+            }
+        }
+        switch ($method) {
+            case 'DEVICE': // Nom et type de l'appareil
+            case 'IP_DEVICE': // Ancienne méthode (scénarios) : nom et type de l'appareil, puis IP fixe
+                // Nom ou type non choisi : valeur actuelle de l'appareil
+                if ($name === '' || $hostType === '') {
+                    $current = $Free_API->universal_get('universalAPI', null, null, $browser . $host, true, true, false);
+                    $name = ($name !== '') ? $name : (string) ($current['primary_name'] ?? '');
+                    $hostType = ($hostType !== '') ? $hostType : (string) ($current['host_type'] ?? '');
+                }
+                if ($name === '' || $hostType === '') {
+                    log::add('Freebox_OS', 'error', (__('Gestion réseau : Les données sont incomplètes', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
+                    return null;
+                }
+                log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('du Nom ou du type d\'équipement', __FILE__)) . ' : ' . $name . ' / ' . $hostType);
+                $put($browser, $host, 'PUT', array('id' => $host, 'primary_name' => $name, 'host_type' => $hostType));
+                if ($method === 'DEVICE') {
+                    break;
+                }
+                // IP_DEVICE : suite avec l'IP fixe
+            case 'LEASE': // IP fixe : ajout, modification ou suppression (« none » : aucune IP fixe)
+            case 'POST': // Anciennes méthodes (scénarios) : ajouter / modifier l'IP fixe
+            case 'PUT':
+                // Suppression de l'IP fixe
+                if ($method === 'LEASE' && $ip === 'none') {
+                    $lease = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/' . $mac, true, true, false);
+                    if (!is_array($lease) || !isset($lease['mac'])) {
+                        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('L\'équipement n\'a pas d\'adresse IP affecté', __FILE__)) . ' ::/fg: ' . $mac);
+                        break;
+                    }
+                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Suppression de l\'IP fixe', __FILE__)) . ' ::/fg: ' . $lease['ip']);
+                    $put('dhcp/static_lease/' . $mac, null, 'DELETE', null);
+                    break;
+                }
+                // IP vide avec un type choisi : seul le type est modifié (déjà fait plus haut)
+                if ($ip === '' && $hostType !== '') {
+                    break;
+                }
+                if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                    log::add('Freebox_OS', 'error', (__('Gestion réseau : IP ou adresse mac vide', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
+                    break;
+                }
+                // Bail existant : modification (commentaire conservé s'il n'est pas choisi), sinon création
+                $lease = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/' . $mac, true, true, false);
+                if (is_array($lease) && isset($lease['mac'])) {
+                    if ($lease['ip'] === $ip && ($comment === '' || $comment === (string) ($lease['comment'] ?? ''))) {
+                        // Rien à changer : pas d'envoi
+                        log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà la même adresse IP affecté', __FILE__)) . ':/fg: : ' . $ip);
+                        break;
+                    } elseif ($lease['ip'] === $ip) {
+                        log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà la même adresse IP affecté', __FILE__)) . ':/fg: : ' . $ip);
+                    } else {
+                        log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà une adresse IP affecté', __FILE__)) . ':/fg: : ' . $lease['ip']);
+                    }
+                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('l\'IP et du commentaires', __FILE__)) . ' : ' . $ip);
+                    $put('dhcp/static_lease/' . $mac, null, 'PUT', array('ip' => $ip, 'comment' => ($comment !== '') ? $comment : (string) ($lease['comment'] ?? '')));
+                } else {
+                    log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement n\'a pas d\'adresse IP affecté', __FILE__)) . ':/fg: ' . $mac);
+                    $put('dhcp/static_lease/', null, 'POST', array('mac' => $mac, 'ip' => $ip, 'comment' => $comment));
+                }
                 break;
-            case "always_broadcast":
-                $Free_API->universal_put($_enabled, 'universalAPI', null, null, 'always_broadcast', null, 'dhcp/config/');
+            case 'DELETE': // Ancienne méthode (scénarios) : supprimer l'IP fixe
+                $put('dhcp/static_lease/' . $mac, null, 'DELETE', null);
                 break;
-            case "sticky_assign":
-                $Free_API->universal_put($_enabled, 'universalAPI', null, null, 'sticky_assign', null, 'dhcp/config/');
+            case 'MAC_FILTER': // Filtrage MAC : ajout, changement de liste (une seule liste par appareil) ou suppression (« none » : aucune liste)
+                $lists = array('whitelist' => __('Liste blanche', __FILE__), 'blacklist' => __('Liste noire', __FILE__));
+                if ($macFilter !== 'none' && !isset($lists[$macFilter])) {
+                    log::add('Freebox_OS', 'error', (__('Gestion réseau : Liste du filtrage MAC non choisie', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
+                    break;
+                }
+                $entries = $Free_API->universal_get('universalAPI', null, null, 'wifi/mac_filter/', true, true, false);
+                if ($entries !== null && !is_array($entries)) {
+                    log::add('Freebox_OS', 'error', (__('Gestion réseau : Impossible de lire le filtrage MAC', __FILE__)));
+                    break;
+                }
+                // Entrées de l'appareil (id « MAC-type ») : celle de la liste choisie et celles des autres listes
+                $current = null;
+                $others = array();
+                foreach ((is_array($entries) ? $entries : array()) as $entry) {
+                    if (Free_Refresh::macKey($entry['mac'] ?? '') !== Free_Refresh::macKey($mac)) {
+                        continue;
+                    }
+                    if (($entry['type'] ?? '') === $macFilter) {
+                        $current = $entry;
+                    } else {
+                        $others[] = $entry;
+                    }
+                }
+                if ($macFilter === 'none' && empty($others)) {
+                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil dans aucune liste du filtrage MAC', __FILE__)) . ' ::/fg: ' . $mac);
+                    break;
+                }
+                // Une seule liste par appareil : retrait des autres listes (suppression, ou avant l'ajout à la nouvelle liste)
+                foreach ($others as $entry) {
+                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Retrait de l\'appareil de la liste', __FILE__)) . ' ::/fg: ' . ($lists[$entry['type'] ?? ''] ?? ($entry['type'] ?? '')));
+                    $put('wifi/mac_filter/', $entry['id'], 'DELETE', null);
+                }
+                if ($macFilter !== 'none') {
+                    if ($current === null) {
+                        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Ajout de l\'appareil à la liste', __FILE__)) . ' ::/fg: ' . $lists[$macFilter]);
+                        $put('wifi/mac_filter/', null, 'POST', array('mac' => $mac, 'type' => $macFilter, 'comment' => $comment));
+                    } elseif ((string) ($current['comment'] ?? '') !== $comment) {
+                        // Déjà dans la liste : mise à jour du commentaire seul
+                        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour du commentaire de la liste', __FILE__)) . ' ::/fg: ' . $lists[$macFilter]);
+                        $put('wifi/mac_filter/', $current['id'], 'PUT', array('comment' => $comment));
+                    } else {
+                        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil déjà dans la liste', __FILE__)) . ' ::/fg: ' . $lists[$macFilter]);
+                        break;
+                    }
+                }
+                // Équipement Wifi : listes blanche / noire relues ; il met à jour la configuration des appareils lue par le widget
+                $wifiEq = eqLogic::byLogicalId(Freebox_OS::getlogicalinfo()['wifiID'], 'Freebox_OS');
+                if (is_object($wifiEq)) {
+                    Free_Refresh::RefreshInformation($wifiEq->getId());
+                }
                 break;
-            case "host":
-            case "host_mac":
-            case "host_type":
-            case "method":
-            case "add_del_ip":
-            case "primary_name":
-            case "comment":
-            case "mac_filter":
-            case "start":
-                foreach ($logicalId_eq->getCmd('info') as $Cmd) {
-                    if (is_object($Cmd)) {
-                        if ($Cmd->getLogicalId() == 'host_info') {
-                            if ($logicalId == 'host' || $logicalId == 'host_mac') {
-                                $logicalId_eq->checkAndUpdateCmd($Cmd->getLogicalId(), $_options['select']);
-                            }
-                            $host_value = $Cmd->execCmd();
-                            // Juste Adresse Mac sans ID
-                            $host_value_mac = strlen($host_value);
-                            if ($host_value_mac > 17) {
-                                $host_value_mac_start = $host_value_mac - 17;
-                                $host_value_mac_ID = substr($host_value, $host_value_mac_start, 17);
-                                $host_value_mac_ID = strtoupper($host_value_mac_ID);
-                            } else {
-                                $host_value_mac_ID =  $host_value_mac;
-                                $host_value_mac_ID = strtoupper($host_value_mac);
-                            }
-                            //log::add('Freebox_OS', 'debug', '│ Adresse MAC uniquement : ' . $host_value_mac_ID);
-                        } else if ($Cmd->getLogicalId() == 'host_type_info') {
-                            if ($logicalId == 'host_type') {
-                                $logicalId_eq->checkAndUpdateCmd($Cmd->getLogicalId(), $_options['select']);
-                            }
-                            $host_type_value = $Cmd->execCmd();
-                        } else if ($Cmd->getLogicalId() == 'method_info') {
-                            if ($logicalId == 'method') {
-                                $logicalId_eq->checkAndUpdateCmd($Cmd->getLogicalId(), $_options['select']);
-                            }
-                            $method_value = $Cmd->execCmd();
-                        } else if ($Cmd->getLogicalId() == 'add_del_ip_info') {
-                            if ($logicalId == 'add_del_ip') {
-                                $logicalId_eq->checkAndUpdateCmd($Cmd->getLogicalId(), $_options['message']);
-                            }
-                            $add_del_ip_value = $Cmd->execCmd();
-                        } else if ($Cmd->getLogicalId() == 'mac_filter_info') {
-                            if ($logicalId == 'mac_filter') {
-                                $logicalId_eq->checkAndUpdateCmd($Cmd->getLogicalId(), $_options['select']);
-                            }
-                            $mac_filter_value = $Cmd->execCmd();
-                        } else if ($Cmd->getLogicalId() == 'primary_name_info') {
-                            if ($logicalId == 'primary_name') {
-                                $logicalId_eq->checkAndUpdateCmd($Cmd->getLogicalId(), $_options['message']);
-                            }
-                            $primary_name_value = $Cmd->execCmd();
-                        } else if ($Cmd->getLogicalId() == 'comment_info') {
-                            if ($logicalId == 'comment') {
-                                $logicalId_eq->checkAndUpdateCmd($Cmd->getLogicalId(), $_options['message']);
-                            }
-                            $comment_value = $Cmd->execCmd();
+            case 'POST_WOL': // Wake on LAN (commentaire = mot de passe éventuel)
+                $put('lan/wol/pub/', null, 'POST', array('mac' => $mac, 'password' => $comment));
+                break;
+            case 'PROFILE': // Contrôle parental : ajout, changement de profil (un seul profil par appareil) ou suppression (« none » : aucun profil)
+                $remove = ($profileId === 'none');
+                if ($profileId === '') {
+                    log::add('Freebox_OS', 'error', (__('Gestion réseau : Adresse mac ou profil vide', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
+                    break;
+                }
+                $profiles = $Free_API->universal_get('universalAPI', null, null, 'network_control', true, true, false);
+                if (!is_array($profiles)) {
+                    log::add('Freebox_OS', 'error', (__('Gestion réseau : Impossible de lire les profils du contrôle parental', __FILE__)));
+                    break;
+                }
+                // Liste des appareils d'un profil remplacée : la Freebox refuse un envoi partiel, le profil complet est relu puis renvoyé
+                $setMacs = function ($_profileId, $_macs) use ($Free_API, $put) {
+                    $full = $Free_API->universal_get('universalAPI', null, null, 'network_control/' . $_profileId, true, true, false);
+                    if (!is_array($full) || !isset($full['profile_id'])) {
+                        log::add('Freebox_OS', 'error', (__('Gestion réseau : Impossible de lire les profils du contrôle parental', __FILE__)) . ' : ' . $_profileId);
+                        return false;
+                    }
+                    $full['macs'] = array_values($_macs);
+                    return $put('network_control/', $_profileId, 'PUT', $full) === true;
+                };
+                // Pour chaque profil : adresses MAC (chaînes ou objets selon la version de l'API) sans celle de l'appareil, et présence de l'appareil
+                $target = null;
+                $others = array(); // profils contenant déjà l'appareil (autres que le profil choisi)
+                foreach ($profiles as $item) {
+                    if (!isset($item['profile_id'])) {
+                        continue;
+                    }
+                    $macs = array();
+                    $present = false;
+                    foreach ((array) ($item['macs'] ?? array()) as $profileMac) {
+                        $profileMac = strtoupper(trim((string) (is_array($profileMac) ? ($profileMac['mac'] ?? ($profileMac['id'] ?? '')) : $profileMac)));
+                        if ($profileMac === $mac) {
+                            $present = true;
+                        } elseif ($profileMac !== '') {
+                            $macs[] = $profileMac;
                         }
                     }
-                }
-                if ($logicalId == 'start') {
-                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Méthode', __FILE__)) . ' :/fg:: ' . $method_value);
-                    $list = null;
-                    $update_TYPE = null;
-                    //Option par défaut
-                    $option = array(
-                        "mac" => $host_value_mac_ID,
-                        "ip" => $add_del_ip_value,
-                        "comment" => $comment_value
-                    );
-                    switch ($method_value) {
-                        case 'DEVICE': // DEVICE
-                            $update_TYPE = 'DEVICE';
-                            //$update_IP = 'IP';
-                            break;
-                        case 'NO_DHCP': // AUCUNE ACTION ICI
-                            break;
-                        case 'POST': //IP_DEVICE
-                            //Ajout IP
-                            $update_TYPE = 'IP_DEVICE';
-                            // Contrôle Equipement
-                            $result = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/', true, true, true);
-                            if (isset($result['result'])) {
-                                $result_network = $result['result'];
-                                foreach ($result_network as $result) {
-                                    if ($result['id'] == $host_value_mac_ID) {
-                                        log::add('Freebox_OS', 'debug', ':fg-success:'  . (__('Equipement avec déjà un paramètrage IP', __FILE__)) . ' ::/fg: ' . $result['mac']);
-                                        if ($method_value == 'POST' && $method_value != 'DELETE') {
-                                            $method_value = 'PUT';
-                                        }
-                                        break;
-                                    }
-                                }
-                            }
-                            break;
-                        case 'DELETE': // IP
-                            $update_TYPE = 'IP';
-                            break;
-                        case 'IP_DEVICE': // IP_DEVICE
-                            $update_TYPE = 'IP_DEVICE';
-                            $method_value = 'PUT';
-                            break;
-                        case 'PUT': // IP_DEVICE
-                            $update_TYPE = 'IP';
-                            break;
-                        case 'ADD_blacklist': // WIFI
-                        case 'ADD_whitelist': // WIFI
-                            $result = $Free_API->universal_get('universalAPI', null, null, 'wifi/mac_filter/' . $mac_filter_value, true, true, true);
-                            $result = $result['result'];
-                            $exist = null;
-                            $host_value_mac = $host_value_mac_ID;
-                            foreach ($result as $resultwifi) {
-                                if ($resultwifi['mac'] == $host_value_mac_ID) {
-                                    $exist = true;
-                                    $host_value_mac_ID = $resultwifi['id'];
-                                }
-                            }
-                            $update_TYPE  = 'WIFI';
-                            if ($method_value === 'ADD_blacklist') {
-                                $mac_filter_value = 'blacklist';
-                            } else {
-                                $mac_filter_value = 'whitelist';
-                            }
-                            $option = array(
-                                "comment" => $comment_value,
-                                "type" => $mac_filter_value,
-                                "mac" => $host_value_mac,
-                            );
-                            if ($exist == true) {
-                                $method_value = 'PUT';
-                            } else {
-                                $host_value_mac_ID = null;
-                                $method_value = 'POST';
-                            }
-                            break;
-                        case 'DEL_blacklist': // WIFI
-                        case 'DEL_whitelist': // WIFI
-                            $result = $Free_API->universal_get('universalAPI', null, null, 'wifi/mac_filter/' . $mac_filter_value, true, true, true);
-                            $result = $result['result'];
-                            $exist = null;
-                            $host_value_mac = $host_value_mac_ID;
-                            foreach ($result as $resultwifi) {
-                                if ($resultwifi['mac'] == $host_value_mac_ID) {
-                                    $exist = true;
-                                    $host_value_mac_ID = $resultwifi['id'];
-                                }
-                            }
-                            if ($exist == true) {
-                                $update_TYPE  = 'WIFI';
-                                if ($method_value === 'DEL_blacklist') {
-                                    $mac_filter_value = 'blacklist';
-                                } else {
-                                    $mac_filter_value = 'whitelist';
-                                }
-                                $method_value = 'DELETE';
-                                $option = array(
-                                    "mac" => $host_value_mac_ID,
-                                    "type" => $mac_filter_value,
-                                    "comment" => $comment_value
-                                );
-                            };
-                            break;
-                        case 'POST_WOL': // POST_WOL
-                            $update_TYPE  = 'POST_WOL';
-                            $method_value = 'POST';
-                            break;
-                        default:
-                            break;
-                    }
-                    $method_value_new = null;
-                    switch ($update_TYPE) {
-                        case 'IP_DEVICE':
-                        case 'DEVICE':
-                        case 'IP':
-                            $list = 'method_info,host_type_info,add_del_ip_info,comment_info,host_info,primary_name_info';
-                            if ($primary_name_value === '' || $primary_name_value === null || $host_type_value === null || $host_type_value === '' || $comment_value === null || $comment_value === '') {
-                                $result = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/' . $host_value_mac_ID, true, true, false);
-                                if (isset($result['mac'])) {
-                                    if ($primary_name_value === '' || $primary_name_value === null) { // Récupération du nom de l'équipement
-                                        $primary_name_value = $result['hostname'];
-                                        log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('Récupération du nom de l\'équipement => Pour éviter de bloquer', __FILE__)) . ' ::/fg: ' . $primary_name_value);
-                                    }
-                                    if ($host_type_value === '' || $host_type_value === null) { // Récupération du type de l'équipement
-                                        $host_type_value = $result['host']['host_type'];
-                                        log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('Récupération du type de l\'équipement => Pour éviter de bloquer', __FILE__)) . ' ::/fg: ' . $host_type_value);
-                                    }
-                                    if ($comment_value === '' || $comment_value === null) { // Récupération du commentaire
-                                        $comment_value  = $result['comment'];
-                                        log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('Récupération le commentaire de l\'équipement => Pour éviter de bloquer', __FILE__)) . ' ::/fg: ' . $comment_value);
-                                    }
-                                    if ($update_TYPE == 'IP') {
-                                        if ($add_del_ip_value == $result['ip']) {
-                                            log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà la même adresse IP affecté', __FILE__)) . ':/fg: : ' . $result['ip']);
-                                        } else {
-                                            log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà une adresse IP affecté', __FILE__)) . ':/fg: : ' . $result['ip']);
-                                        }
-                                    }
-                                } else {
-                                    if ($update_TYPE == 'IP' || $update_TYPE == 'IP_DEVICE') {
-                                        $method_value_new = 'POST';
-                                        log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement n\'a pas d\'adresse IP affecté', __FILE__)) . ':/fg: ' . $host_value_mac_ID);
-                                        $search = $Free_API->universal_get('universalAPI', null, null, 'lan/browser/pub/', true, true, true);
-                                        if (isset($search['result'])) {
-                                            foreach ($search['result'] as $searchs) {
-                                                if ($searchs['l2ident']['id'] == $host_value_mac_ID) {
-                                                    if ($primary_name_value === '' || $primary_name_value === null) { // Récupération du nom de l'équipement
-                                                        $primary_name_value = $searchs['primary_name'];
-                                                        //log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Appareil(s) avec adresse IP fixe', __FILE__)) . ' ::/fg: ' . $primary_name_value);
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            switch ($update_TYPE) {
-                                case 'DEVICE':
-                                case 'IP_DEVICE':
-                                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('du Nom ou du type d\'équipement', __FILE__)));
-                                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil/Nom', __FILE__)) . ' :/fg:' . $primary_name_value . ' -- ' . (__('Type', __FILE__)) . ' : ' . $host_type_value . ' -- ' . (__('Action à faire', __FILE__)) . ' : ' . $method_value . ' -- ' . (__('Commentaire', __FILE__)) . ' : ' . $comment_value  . ' -- ' . (__('Action', __FILE__)) . '  :  ' . $logicalId);
-                                    if ($primary_name_value === null || $host_value === null || $host_type_value === null || $primary_name_value === '' || $host_value === '') {
-                                        log::add('Freebox_OS', 'error', (__('Gestion réseau : Les données sont incomplètes', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
-                                        break;
-                                    }
-                                    $option = array(
-                                        "id" => $host_value,
-                                        "primary_name" => $primary_name_value,
-                                        'host_type'  => $host_type_value
-                                    );
-                                    if ($method_value === 'DEVICE') {
-                                        $host_value_mac_ID = null;
-                                    }
-                                    $Free_API->universal_put(null, 'universal_put', $host_value, null, 'lan/browser/pub/', 'PUT', $option);
-                                    if ($update_TYPE == 'DEVICE') {
-                                        break;
-                                    }
-                                case 'IP':
-                                case 'IP_DEVICE':
-                                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('l\'IP et du commentaires', __FILE__)));
-                                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil/Nom', __FILE__)) . ' :/fg:' . $host_value . '/' . $primary_name_value . ' -- IP : ' . $add_del_ip_value . ' -- ' . (__('Action à faire', __FILE__)) . ' : ' . $method_value . ' -- ' . (__('Commentaire', __FILE__)) . ' : ' . $comment_value . ' -- ' . (__('Action', __FILE__)) . '  :  ' . $logicalId);
-                                    if ($host_value === '0' || $host_value === null || $add_del_ip_value === null || $add_del_ip_value === '') {
-                                        log::add('Freebox_OS', 'error', (__('Gestion réseau : IP ou adresse mac vide', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
-                                        break;
-                                    }
-
-                                    $option = array(
-                                        "mac" => $host_value_mac_ID,
-                                        "ip" => $add_del_ip_value,
-                                        "comment" => $comment_value
-                                    );
-                                    if ($method_value_new === 'POST') {
-                                        $method_value = 'POST';
-                                    }
-                                    if ($method_value == 'POST') {
-                                        $host_value_mac_ID = null;
-                                    }
-                                    $Free_API->universal_put(null, 'universal_put', null, null, 'dhcp/static_lease/' . $host_value_mac_ID, $method_value, $option);
-                                    if ($update_TYPE == 'IP') {
-                                        break;
-                                    }
-                            }
-
-                            break;
-                        case 'POST_WOL':
-                            $list = 'method_info,host_info,comment_info';
-                            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil/Nom', __FILE__)) . ' :/fg:' . $host_value . '/' . $primary_name_value . ' -- ' . (__('Action à faire', __FILE__)) . ' : '  . $method_value . ' -- ' . (__('Commentaire', __FILE__)) . ' : ' . $comment_value . ' -- ' . (__('Action', __FILE__)) . '  :  ' .  $logicalId);
-                            if ($host_value === '0' || $host_value === null) {
-                                log::add('Freebox_OS', 'error', (__('Gestion réseau : Adresse mac vide', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
-                                break;
-                            }
-                            $option = array(
-                                "mac"  => $host_value_mac_ID,
-                                "password" => $comment_value
-                            );
-                            $Free_API->universal_put(null, 'universal_put', null, null, 'lan/wol/pub/', null, $option);
-                            break;
-                        case 'WIFI':
-                            $list = 'method_info,host_info,comment_info';
-                            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎  ' . (__('Appareil/Nom', __FILE__)) . ' :/fg:' . $host_value . '/' . $primary_name_value . '/' . $mac_filter_value  . ' -- ' . (__('Action à faire', __FILE__)) . ' : ' . $method_value . ' -- ' . (__('Commentaire', __FILE__)) . ' : ' . $comment_value . ' -- ' . (__('Action', __FILE__)) . '  :  ' .  $logicalId);
-                            if ($host_value === null || $add_del_ip_value === null || $mac_filter_value === null) {
-                                log::add('Freebox_OS', 'error', (__('Gestion réseau : IP ou adresse mac vide', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
-                                break;
-                            }
-                            if ($host_value_mac_ID == null) {
-                                $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/mac_filter/', $method_value, $option);
-                            } else {
-                                $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/mac_filter/' . $host_value_mac_ID, $method_value, $option);
-                            }
+                    $entry = array('id' => (string) $item['profile_id'], 'name' => $item['profile_name'] ?? $item['profile_id'], 'macs' => $macs, 'present' => $present);
+                    if ($entry['id'] === $profileId) {
+                        $target = $entry;
+                    } elseif ($present) {
+                        $others[] = $entry;
                     }
                 }
+                if (!$remove && $target === null) {
+                    log::add('Freebox_OS', 'error', (__('Gestion réseau : Profil du contrôle parental introuvable', __FILE__)) . ' : ' . $profileId);
+                    break;
+                }
+                if ($remove && empty($others)) {
+                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil associé à aucun profil', __FILE__)) . ' ::/fg: ' . $mac);
+                    break;
+                }
+                if (!$remove && $target['present']) {
+                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil déjà associé au profil', __FILE__)) . ' ::/fg: ' . $target['name']);
+                    break;
+                }
+                $changed = array();
+                // Un appareil n'appartient qu'à un profil : retrait de son profil actuel (suppression, ou avant l'ajout au nouveau profil)
+                foreach ($others as $other) {
+                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Retrait de l\'appareil du profil', __FILE__)) . ' ::/fg: ' . $other['name']);
+                    if ($setMacs($other['id'], $other['macs'])) {
+                        $changed[] = $other['id'];
+                    }
+                }
+                if (!$remove) {
+                    $target['macs'][] = $mac;
+                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Ajout de l\'appareil au profil', __FILE__)) . ' ::/fg: ' . $target['name']);
+                    if ($setMacs($target['id'], $target['macs'])) {
+                        $changed[] = $target['id'];
+                    }
+                }
+                // Équipements du contrôle parental modifiés : mis à jour avec leur widget (et celui de Gestion réseau, voir Free_Refresh::refresh_parental)
+                foreach ($changed as $changedId) {
+                    $parentalEq = eqLogic::byLogicalId('parental_' . $changedId, 'Freebox_OS');
+                    if (is_object($parentalEq)) {
+                        cache::delete('Freebox_OS::parental_refresh::' . $parentalEq->getId()); // profil modifié : relu même s'il vient d'être lu
+                        Free_Refresh::RefreshInformation($parentalEq->getId());
+                        $parentalEq->refreshWidget();
+                    }
+                }
+                break;
         }
-        return $list;
+        return null;
     }
     private static function update_network($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $network)
     {

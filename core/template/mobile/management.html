@@ -1,0 +1,386 @@
+<div class="eqLogic eqLogic-widget fbxM-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-mgt="#mgt_data#" style="#style#">
+	<style>
+		.fbxM-widget { min-width: 0; width: 100% !important; max-width: 100% !important; height: auto !important; box-sizing: border-box; }
+		/* Rien ne dépasse de l'écran : les longs libellés des listes sont coupés (…) au lieu d'élargir le widget */
+		.fbxM-widget .fbxM-body { overflow: hidden; }
+		.fbxM-widget .fbxM-body * { min-width: 0; max-width: 100%; }
+		.fbxM-widget select.form-control { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		/* Mobile : champs, boutons et couleurs sans les styles du Dashboard */
+		.fbxM-widget .form-control { -webkit-appearance: none; appearance: none; width: 100% !important; height: 36px !important; margin: 0 !important; padding: 0 8px !important; font-size: 14px !important; border-radius: 6px !important; border: 1px solid rgba(var(--contrast-color, 205, 205, 205), .2) !important; background-color: rgba(var(--contrast-color, 205, 205, 205), .05) !important; color: inherit !important; box-shadow: none !important; box-sizing: border-box; }
+		.fbxM-widget select.form-control { padding-right: 24px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='gray' stroke-width='1.5'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 8px center !important; }
+		.fbxM-widget .btn { -webkit-appearance: none; appearance: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; margin: 0 !important; padding: 0 10px; border-radius: 6px; border: 0; font-size: 14px !important; color: inherit !important; background: rgba(var(--contrast-color, 205, 205, 205), .07) !important; text-shadow: none !important; box-shadow: none !important; text-transform: none !important; }
+		.fbxM-widget .fbxM-switch { justify-content: space-between; }
+		.fbxM-widget .label { padding: 2px 8px; border-radius: 10px; font-size: 11px; background: rgb(80, 140, 220); color: #fff; white-space: nowrap; }
+		.fbxM-widget .icon_green { color: rgb(150, 201, 39); }
+		.fbxM-widget .icon_red { color: rgb(220, 70, 60); }
+		.fbxM-widget .icon_blue { color: rgb(80, 140, 220); }
+		.fbxM-widget .fbxM-body { padding: 4px 10px 10px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+		.fbxM-widget .fbxM-head { display: flex; align-items: center; gap: 10px; }
+		.fbxM-widget .fbxM-head > i { font-size: 28px; color: rgb(205, 30, 37); }
+		.fbxM-widget .fbxM-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+		.fbxM-widget .fbxM-section, .fbxM-widget .fbxM-fields, .fbxM-widget .fbxM-field { display: flex; flex-direction: column; gap: 4px; margin: 0; font-weight: normal; }
+		.fbxM-widget .fbxM-sep { border-top: 1px solid rgba(var(--contrast-color, 205, 205, 205), .16); padding-top: 8px; }
+		.fbxM-widget .fbxM-muted, .fbxM-widget .fbxM-field > span, .fbxM-widget .fbxM-hint { font-size: 11px; opacity: .7; }
+		.fbxM-widget .fbxM-value { white-space: nowrap; }
+		.fbxM-widget .fbxM-hostInfo { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; }
+		.fbxM-widget .fbxM-hostInfo i { margin-right: 3px; }
+		.fbxM-widget .fbxM-loading, .fbxM-widget .fbxM-wait { opacity: .5; }
+		.fbxM-widget .fbxM-error { border-color: rgb(220, 70, 60) !important; }
+		.fbxM-widget .fbxM-hint.fbxM-bad { color: rgb(220, 70, 60); opacity: 1; }
+		.fbxM-widget .fbxM-apply { height: 34px; border: 0; border-radius: 6px; font-size: 13px !important; font-weight: 600; background: rgb(150, 201, 39) !important; color: rgb(22, 26, 31) !important; }
+		.fbxM-widget .fbxM-apply:disabled { opacity: .6; }
+		.fbxM-widget .fbxM-switch { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+		.fbxM-widget .fbxM-switch i { font-size: 18px; }
+	</style>
+	<center class="widget-name">
+		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
+		<span>#name_display# <span class="object_name">#object_name#</span></span>
+	</center>
+	<div class="fbxM-body">
+		<div class="fbxM-head">
+			<i class="fas fa-sitemap"></i>
+			<div>
+				<b>#txt_title#</b>
+				#mgt_sub#
+			</div>
+			<span class="label label-info">#mgt_badge#</span>
+		</div>
+		<div class="fbxM-section">
+			<div class="fbxM-field"><span>#txt_device#</span>
+				<input type="search" class="form-control input-sm fbxM-search" data-role="none" autocomplete="off" placeholder="#txt_search#" aria-label="#txt_search#"/>
+				<select class="form-control input-sm fbxM-host" data-role="none" aria-label="#txt_device#"></select>
+			</div>
+			<div class="fbxM-hostInfo"></div>
+		</div>
+		<div class="fbxM-section fbxM-sep">
+			<label class="fbxM-field"><span>#txt_action#</span><select class="form-control input-sm fbxM-method" data-role="none"></select></label>
+			<div class="fbxM-fields"></div>
+			<div class="fbxM-hint" aria-live="polite"></div>
+			<button type="button" class="btn btn-success btn-sm fbxM-apply" data-role="none"><i class="fas fa-check"></i> <span class="fbxM-applyLabel">#txt_apply#</span></button>
+		</div>
+		<div class="fbxM-section fbxM-sep fbxM-dhcp">
+			<div class="fbxM-muted">#txt_dhcp#</div>
+		</div>
+	</div>
+	<script>
+		(function() {
+			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
+			if (!root) return;
+			var d = {};
+			try { d = JSON.parse(root.getAttribute('data-mgt') || '{}'); } catch (e) { return; }
+			var T = d.txt || {};
+			var q = function(sel) { return root.querySelector(sel); };
+			var host = q('.fbxM-host'), method = q('.fbxM-method'), fieldsBox = q('.fbxM-fields'), hint = q('.fbxM-hint'), info = q('.fbxM-hostInfo');
+			var apply = q('.fbxM-apply'), applyLabel = q('.fbxM-applyLabel');
+			var fill = function(select, list, empty) {
+				select.innerHTML = '';
+				if (empty) list = [{v: '', l: T.choose}].concat(list);
+				list.forEach(function(item) {
+					var option = document.createElement('option');
+					option.value = item.v;
+					option.textContent = item.l;
+					select.appendChild(option);
+				});
+			};
+			fill(host, d.hosts || [], true);
+			// Recherche : liste filtrée par nom, adresse MAC ou IP (sans tenir compte des majuscules ni des accents) ; un seul résultat : choisi d'office
+			var search = q('.fbxM-search');
+			var plain = function(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+			search.addEventListener('input', function() {
+				var words = plain(search.value).split(/\s+/).filter(Boolean);
+				var selected = host.value;
+				var list = (d.hosts || []).filter(function(item) {
+					var text = plain(item.l + ' ' + (item.mac || '') + ' ' + (item.ip || '') + ' ' + (item.lease || ''));
+					return words.every(function(word) { return text.indexOf(word) >= 0; });
+				});
+				fill(host, list, true);
+				host.options[0].textContent = words.length ? (list.length + ' / ' + (d.hosts || []).length) : T.choose;
+				if (list.length === 1) {
+					if (list[0].v !== selected) { host.value = list[0].v; host.dispatchEvent(new Event('change')); }
+					else host.value = selected;
+				} else if (list.some(function(item) { return item.v === selected; })) {
+					host.value = selected;
+				} else if (selected) {
+					host.value = '';
+					host.dispatchEvent(new Event('change'));
+				}
+			});
+			fill(method, d.methods || [], true);
+			var current = function() {
+				for (var i = 0; i < (d.hosts || []).length; i++) if (d.hosts[i].v === host.value) return d.hosts[i];
+				return null;
+			};
+			// Ancien format (noms seulement) : ids des profils retrouvés par leur nom
+			(d.hosts || []).forEach(function(h) {
+				if ((h.profiles && h.profiles.length) || !h.profileNames) return;
+				var wanted = h.profileNames.map(function(name) { return name.toLowerCase(); });
+				h.profiles = (d.profiles || []).filter(function(profile) { return wanted.indexOf(String(profile.l).toLowerCase()) >= 0; }).map(function(profile) { return profile.v; });
+			});
+			var typeLabel = function(value) {
+				for (var i = 0; i < (d.types || []).length; i++) if (d.types[i].v === value) return d.types[i].l;
+				return value;
+			};
+
+			// Champs utiles à chaque action (clés reçues par Free_Update::update_management)
+			var FIELDS = {
+				DEVICE: ['primary_name', 'host_type'],
+				LEASE: ['lease', 'add_del_ip', 'comment', 'host_type'],
+				MAC_FILTER: ['mac_filter', 'comment', 'host_type'],
+				PROFILE: ['profile_id', 'host_type'],
+				POST_WOL: ['password']
+			};
+			var inputs = {};
+			var edited = false; // champ modifié à la main : pas réécrit par la lecture en direct
+			var renderFields = function() {
+				edited = false;
+				fieldsBox.innerHTML = '';
+				inputs = {};
+				say('');
+				var h = current() || {};
+				var keys = FIELDS[method.value] || [];
+				keys.forEach(function(key) {
+					var label = document.createElement('label');
+					label.className = 'fbxM-field';
+					var title = document.createElement('span');
+					var input;
+					if (key === 'lease') {
+						// IP fixe : ajouter / modifier, ou supprimer si l'appareil en a une
+						input = document.createElement('select');
+						input.className = 'form-control input-sm';
+						fill(input, [{v: 'set', l: h.lease ? T.leaseChange : T.leaseAdd}].concat(h.lease ? [{v: 'none', l: T.leaseRemove}] : []), false);
+						title.textContent = T.leaseAction;
+					} else if (key === 'host_type' || key === 'profile_id' || key === 'mac_filter') {
+						input = document.createElement('select');
+						input.className = 'form-control input-sm';
+						var list = (key === 'host_type') ? (d.types || []) : ((key === 'profile_id') ? (d.profiles || []) : (d.macFilters || []));
+						if (key === 'mac_filter') {
+							// Autre liste (ajout ou changement) ; « Aucune liste » si l'appareil est déjà dans une liste (suppression)
+							list = list.filter(function(filter) { return filter.v !== h.macFilter && (filter.v !== 'none' || !!h.macFilter); });
+						}
+						if (key === 'profile_id') {
+							// Autres profils (ajout ou changement) ; « Aucun profil » si l'appareil est déjà dans un profil (suppression)
+							var mine = h.profiles || [];
+							list = list.filter(function(profile) { return profile.v !== 'none' && mine.indexOf(profile.v) < 0; });
+							if (mine.length) list = list.concat([{v: 'none', l: T.removeProfile}]);
+						}
+						fill(input, list, list.length !== 1);
+						if (key === 'profile_id' && !list.length) say(T.noProfileLeft);
+						if (key === 'host_type') {
+							// Type actuel de l'appareil présélectionné (ajouté à la liste s'il n'y figure pas)
+							if (h.type) {
+								if (!Array.prototype.some.call(input.options, function(option) { return option.value === h.type; })) {
+									var extra = document.createElement('option');
+									extra.value = h.type;
+									extra.textContent = h.type;
+									input.appendChild(extra);
+								}
+								input.value = h.type;
+							}
+							title.textContent = T.type;
+						} else {
+							title.textContent = (key === 'profile_id') ? T.profile : T.macFilter;
+						}
+					} else {
+						input = document.createElement('input');
+						input.type = 'text';
+						input.className = 'form-control input-sm';
+						// Commentaire : celui de la liste du filtrage MAC pour cette action, sinon celui de l'IP fixe
+						var values = {primary_name: h.name, add_del_ip: h.lease || h.ip, comment: (method.value === 'MAC_FILTER') ? h.macFilterComment : h.comment};
+						input.value = values[key] || '';
+						if (key === 'primary_name') { title.textContent = T.name; input.placeholder = T.keep; }
+						if (key === 'add_del_ip') { title.textContent = T.ip; input.placeholder = '192.168.1.x'; input.inputMode = 'decimal'; }
+						if (key === 'comment') { title.textContent = T.comment; }
+						if (key === 'password') { title.textContent = T.password; input.type = 'password'; input.autocomplete = 'off'; }
+					}
+					input.setAttribute('data-role', 'none');
+					input.addEventListener('input', function() { input.classList.remove('fbxM-error'); edited = true; });
+					input.addEventListener('change', function() { edited = true; });
+					label.appendChild(title);
+					label.appendChild(input);
+					fieldsBox.appendChild(label);
+					inputs[key] = input;
+				});
+				// Suppression de l'IP fixe : champs IP et commentaire masqués
+				if (inputs.lease) {
+					var toggleLease = function() {
+						var hide = (inputs.lease.value === 'none');
+						['add_del_ip', 'comment'].forEach(function(key) { if (inputs[key]) inputs[key].closest('.fbxM-field').style.display = hide ? 'none' : ''; });
+					};
+					inputs.lease.addEventListener('change', toggleLease);
+					toggleLease();
+				}
+				if (method.value && !keys.length) say(T.noField);
+			};
+			var say = function(text, bad) {
+				hint.textContent = text || '';
+				hint.classList.toggle('fbxM-bad', !!bad);
+			};
+			var renderInfo = function() {
+				info.innerHTML = '';
+				var h = current();
+				if (!h) return;
+				var add = function(text, icon) {
+					var span = document.createElement('span');
+					if (icon) span.innerHTML = '<i class="' + icon + '"></i>';
+					span.appendChild(document.createTextNode(text));
+					info.appendChild(span);
+					return span;
+				};
+				if (h.on !== undefined) add(h.on ? T.connected : T.disconnected, 'fas fa-circle' + (h.on ? ' icon_green' : ''));
+				if (h.mac) add(h.mac);
+				if (h.ip) add(h.ip); // IP à côté de l'adresse MAC
+				// IP fixe : coche verte et texte vert (adresse affichée seulement si elle diffère de l'IP actuelle) ; pas d'IP fixe : croix rouge
+				var lease = add(h.lease ? T.lease + ((h.lease !== h.ip) ? ' ' + h.lease : '') : T.noLease, h.lease ? 'fas fa-check-circle' : 'fas fa-times-circle icon_red');
+				if (h.lease) lease.className = 'icon_green';
+				// Contrôle parental : noms des profils de l'appareil
+				var names = (d.profiles || []).filter(function(profile) { return (h.profiles || []).indexOf(profile.v) >= 0; }).map(function(profile) { return profile.l; });
+				add(names.length ? T.inProfile + ' : ' + names.join(', ') : T.noParental, 'fas fa-shield-alt' + (names.length ? ' icon_blue' : ''));
+				// Filtrage MAC : liste de l'appareil (blanche en vert, noire en rouge)
+				var listName = '';
+				(d.macFilters || []).forEach(function(filter) { if (filter.v === h.macFilter) listName = filter.l; });
+				add(h.macFilter ? (listName || h.macFilter) : T.noMacFilter, 'fas fa-filter' + (h.macFilter ? (h.macFilter === 'blacklist' ? ' icon_red' : ' icon_green') : ''));
+			};
+			// Appareil choisi gardé quand le widget est redessiné (rafraîchissement après une action) : mémorisé pour la page
+			var kept = window.fbxMHost = window.fbxMHost || {};
+			var eqId = root.getAttribute('data-eqLogic_id');
+			// Lecture en direct de l'appareil choisi (connexion, IP, IP fixe, filtrage MAC, profil parental) : valeurs enregistrées affichées en attendant
+			var liveToken = 0;
+			var loadLive = function() {
+				var h = current();
+				if (!h || !h.cmd) return;
+				var token = ++liveToken;
+				info.classList.add('fbxM-loading');
+				fetch('plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php', {method: 'POST', credentials: 'same-origin', body: new URLSearchParams({action: 'HostInfo', id: h.cmd})})
+					.then(function(r) { return r.json(); })
+					.then(function(res) {
+						if (token !== liveToken || !res || res.state != 'ok' || !res.result) return;
+						var live = res.result;
+						h.on = live.active ? 1 : 0;
+						if (live.ipv4 && live.ipv4.length) h.ip = live.ipv4[0];
+						h.lease = live.static_lease ? live.static_lease_ip : '';
+						h.comment = live.static_lease ? live.static_lease_comment : '';
+						h.macFilter = live.whitelist ? 'whitelist' : (live.blacklist ? 'blacklist' : '');
+						h.macFilterComment = live.whitelist ? live.whitelist_comment : (live.blacklist ? live.blacklist_comment : '');
+						h.profiles = live.parental_id ? [String(live.parental_id)] : [];
+						if (live.host_type) h.type = live.host_type;
+						renderInfo();
+						if (!edited) renderFields(); // champs préremplis avec les valeurs à jour (sauf saisie en cours)
+					})
+					.catch(function() {})
+					.then(function() { if (token === liveToken) info.classList.remove('fbxM-loading'); });
+			};
+			host.addEventListener('change', function() {
+				kept[eqId] = host.value;
+				host.classList.remove('fbxM-error');
+				renderInfo();
+				renderFields();
+				loadLive();
+			});
+			if (kept[eqId]) {
+				host.value = kept[eqId];
+				if (host.value !== kept[eqId]) host.value = ''; // appareil disparu de la liste
+				renderInfo();
+				loadLive();
+			}
+			method.addEventListener('change', function() { method.classList.remove('fbxM-error'); renderFields(); });
+
+			apply.addEventListener('click', function() {
+				if (!host.value) { host.classList.add('fbxM-error'); say(T.noHost, true); return; }
+				if (!method.value) { method.classList.add('fbxM-error'); say(T.noMethod, true); return; }
+				var value = function(key) { return inputs[key] ? inputs[key].value.trim() : ''; };
+				var removeLease = !!(inputs.lease && inputs.lease.value === 'none');
+				var typeOnly = !!(inputs.host_type && value('add_del_ip') === '' && value('host_type') !== ((current() || {}).type || '')); // IP vide et type changé : seul le type est modifié
+				if (inputs.add_del_ip && !removeLease && !typeOnly && !/^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(value('add_del_ip'))) {
+					inputs.add_del_ip.classList.add('fbxM-error'); say(T.badIp, true); return;
+				}
+				if (inputs.profile_id && !value('profile_id')) { inputs.profile_id.classList.add('fbxM-error'); say(T.noProfile, true); return; }
+				if (inputs.mac_filter && !value('mac_filter')) { inputs.mac_filter.classList.add('fbxM-error'); say(T.noMacFilterChoice, true); return; }
+				var params = {
+					action: 'ManagementApply',
+					id: root.getAttribute('data-eqLogic_id'),
+					host: host.value,
+					method: method.value,
+					// Type : envoyé seulement s'il change (sauf DEVICE qui l'envoie toujours)
+					host_type: (method.value === 'DEVICE' || value('host_type') !== ((current() || {}).type || '')) ? value('host_type') : '',
+					profile_id: value('profile_id'),
+					mac_filter: value('mac_filter'),
+					add_del_ip: removeLease ? 'none' : value('add_del_ip'), // « none » : suppression de l'IP fixe
+					primary_name: value('primary_name'),
+					// Wake on LAN : le mot de passe passe par le commentaire
+					comment: inputs.password ? value('password') : value('comment')
+				};
+				var send = function() {
+					apply.disabled = true;
+					say('');
+					fetch('plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php', {method: 'POST', credentials: 'same-origin', body: new URLSearchParams(params)})
+						.then(function(r) { return r.json(); })
+						.then(function(res) {
+							if (!res || res.state != 'ok') { say((res && res.result) || '', true); return; }
+							applyLabel.textContent = T.sent;
+							setTimeout(function() { applyLabel.textContent = T.apply; }, 2000);
+						})
+						.catch(function(error) { say(String(error), true); })
+						.then(function() { apply.disabled = false; });
+				};
+				// Un appareil n'appartient qu'à un profil : confirmation s'il est déjà dans un autre profil (il en sera retiré)
+				var h = current() || {};
+				var current_profiles = (d.profiles || []).filter(function(profile) { return (h.profiles || []).indexOf(profile.v) >= 0 && profile.v !== params.profile_id; });
+				// Une seule liste du filtrage MAC par appareil : confirmation s'il est déjà dans l'autre liste
+				var currentList = '';
+				(d.macFilters || []).forEach(function(filter) { if (filter.v === h.macFilter) currentList = filter.l; });
+				var message = '';
+				if (method.value === 'PROFILE' && params.profile_id !== 'none' && current_profiles.length) {
+					message = String(T.moveConfirm).replace('%s', current_profiles.map(function(profile) { return profile.l; }).join(', '));
+				} else if (method.value === 'MAC_FILTER' && params.mac_filter !== 'none' && h.macFilter && h.macFilter !== params.mac_filter) {
+					message = String(T.moveMacConfirm).replace('%s', currentList || h.macFilter);
+				}
+				if (!message && method.value === 'LEASE' && !removeLease && h.lease && h.lease !== params.add_del_ip) {
+					message = String(T.moveLeaseConfirm).replace('%s', h.lease);
+				}
+				if (message) {
+					if (typeof jeeDialog !== 'undefined' && jeeDialog.confirm) {
+						jeeDialog.confirm(message, function(result) { if (result) send(); });
+					} else if (window.confirm(message)) {
+						send();
+					}
+					return;
+				}
+				send();
+			});
+
+			// Options DHCP : interrupteurs (commande « Basculer »), état suivi en direct par la commande info
+			var dhcpBox = q('.fbxM-dhcp');
+			if (!(d.dhcp || []).length) dhcpBox.style.display = 'none';
+			(d.dhcp || []).forEach(function(option) {
+				var button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'btn btn-default btn-sm fbxM-switch';
+				button.setAttribute('data-role', 'none');
+				button.setAttribute('role', 'switch');
+				var text = document.createElement('span');
+				text.textContent = option.label;
+				var icon = document.createElement('i');
+				button.appendChild(text);
+				button.appendChild(icon);
+				var paint = function(value) {
+					button.setAttribute('aria-checked', (value == 1) ? 'true' : 'false');
+					icon.className = (value == 1) ? 'fas fa-toggle-on icon_green' : 'fas fa-toggle-off';
+					button.classList.remove('fbxM-wait');
+				};
+				paint(option.value);
+				button.addEventListener('click', function() {
+					button.classList.add('fbxM-wait');
+					jeedom.cmd.execute({id: option.toggle, error: function(error) {
+						button.classList.remove('fbxM-wait');
+						if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
+					}});
+				});
+				jeedom.cmd.addUpdateFunction(option.state, function(_options) {
+					if (!document.body.contains(button)) return;
+					paint((_options.value !== undefined) ? _options.value : _options.display_value);
+				});
+				dhcpBox.appendChild(button);
+			});
+		})();
+	</script>
+</div>

@@ -1,0 +1,252 @@
+<div class="eqLogic eqLogic-widget fbxS-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-share="#share_data#" style="#style#">
+	<style>
+		.fbxS-widget { min-width: 0; width: 100% !important; max-width: 100% !important; height: auto !important; box-sizing: border-box; }
+		/* Rien ne dépasse de l'écran */
+		.fbxS-widget .fbxS-body { overflow: hidden; }
+		.fbxS-widget .fbxS-body * { min-width: 0; max-width: 100%; }
+		/* Mobile : boutons et couleurs sans les styles du Dashboard */
+		.fbxS-widget .form-control { -webkit-appearance: none; appearance: none; width: 100% !important; height: 40px !important; margin: 0 !important; padding: 0 24px 0 8px !important; font-size: 14px !important; border-radius: 6px !important; border: 1px solid rgba(var(--contrast-color, 205, 205, 205), .2) !important; background: rgba(var(--contrast-color, 205, 205, 205), .05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='gray' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 8px center !important; color: inherit !important; box-shadow: none !important; }
+		.fbxS-widget .btn { -webkit-appearance: none; appearance: none; display: flex; align-items: center; gap: 6px; min-height: 40px; margin: 0 !important; padding: 0 10px; border-radius: 6px; border: 0; font-size: 14px !important; color: inherit !important; background: rgba(var(--contrast-color, 205, 205, 205), .07) !important; text-shadow: none !important; box-shadow: none !important; text-transform: none !important; }
+		.fbxS-widget .label { padding: 2px 8px; border-radius: 10px; font-size: 11px; background: rgb(80, 140, 220); color: #fff; white-space: nowrap; }
+		.fbxS-widget .icon_green { color: rgb(150, 201, 39); }
+		.fbxS-widget .fbxS-body { padding: 4px 8px 8px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+		.fbxS-widget .fbxS-head { display: flex; align-items: center; gap: 8px; }
+		.fbxS-widget .fbxS-head > i { font-size: 22px; color: rgb(205, 30, 37); }
+		.fbxS-widget .fbxS-head > b { flex: 1; min-width: 0; }
+		.fbxS-widget .fbxS-section { display: flex; flex-direction: column; gap: 4px; }
+		.fbxS-widget .fbxS-sep { border-top: 1px solid rgba(var(--contrast-color, 205, 205, 205), .16); padding-top: 8px; }
+		.fbxS-widget .fbxS-title { font-weight: 600; }
+		.fbxS-widget .fbxS-muted { font-size: 11px; opacity: .7; overflow-wrap: anywhere; } /* long chemin : coupé au lieu d'élargir le widget */
+		.fbxS-widget .fbxS-field { display: flex; flex-direction: column; gap: 3px; margin: 0; font-weight: normal; }
+		.fbxS-widget .fbxS-inline { flex-direction: row; align-items: center; gap: 8px; } /* libellé et liste sur la même ligne */
+		.fbxS-widget .fbxS-inline .form-control { flex: 1; width: auto !important; }
+		.fbxS-widget .fbxS-switch { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+		.fbxS-widget .fbxS-switch > span i { width: 18px; margin-right: 6px; text-align: center; opacity: .8; }
+		.fbxS-widget .fbxS-switch > i { font-size: 18px; }
+		.fbxS-widget .fbxS-wait, .fbxS-widget .fbxS-switch:disabled { opacity: .5; }
+		/* Fenêtre accès authentifié (ajoutée à la page, hors du widget) */
+		.fbxS-modal { position: fixed; inset: 0; z-index: 1060; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .45); }
+		.fbxS-modal .fbxS-modalBox { display: flex; flex-direction: column; gap: 8px; width: 300px; max-width: 92vw; margin: 0; padding: 14px; border-radius: 8px; text-align: left; color: rgb(var(--contrast-color, 205, 205, 205)); background: var(--bg-modal-color, rgb(35, 35, 36)); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
+		.fbxS-modal .fbxS-modalField { display: flex; flex-direction: column; gap: 3px; margin: 0; font-weight: normal; font-size: 12px; }
+		.fbxS-modal .fbxS-modalError { min-height: 14px; font-size: 11px; color: rgb(220, 70, 60); }
+		.fbxS-modal .fbxS-modalButtons { display: flex; justify-content: flex-end; gap: 6px; }
+		.fbxS-modal .fbxS-apply { border: 0; border-radius: 6px; font-weight: 600; background: rgb(150, 201, 39) !important; color: rgb(22, 26, 31) !important; }
+		.fbxS-modal .form-control { width: 100% !important; height: 34px !important; padding: 0 8px !important; border-radius: 6px !important; box-sizing: border-box; font-size: 13px !important; }
+		.fbxS-modal .btn { min-height: 32px; padding: 0 12px; border-radius: 6px; }
+	</style>
+	<center class="widget-name">
+		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
+		<span>#name_display# <span class="object_name">#object_name#</span></span>
+	</center>
+	<div class="fbxS-body">
+		<div class="fbxS-head">
+			<i class="fas fa-share-alt"></i>
+			<b>#txt_title#</b>
+			<span class="label label-info fbxS-badge" title="#txt_badge#">#share_badge#</span>
+		</div>
+		<!-- Regroupement de Freebox OS : Partages Windows (groupe de travail, utilisateur), Partages Mac (icône finder, utilisateur), FTP, TFTP (chemin vers la racine) -->
+		<div class="fbxS-section fbxS-sep" data-group="windows">
+			<div class="fbxS-title">#txt_windows#</div>
+			#share_windows#
+		</div>
+		<div class="fbxS-section fbxS-sep" data-group="mac">
+			<div class="fbxS-title">#txt_mac#</div>
+			#share_mac#
+			<label class="fbxS-field fbxS-inline"><span class="fbxS-muted">#txt_finder#</span><select class="form-control input-sm fbxS-finder" data-role="none"></select></label>
+		</div>
+		<div class="fbxS-section fbxS-sep" data-group="ftp">
+			<div class="fbxS-title">#txt_ftp#</div>
+		</div>
+		<div class="fbxS-section fbxS-sep" data-group="tftp">
+			<div class="fbxS-title">#txt_tftp#</div>
+			#share_tftp#
+		</div>
+	</div>
+	<script>
+		(function() {
+			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
+			if (!root) return;
+			var d = {};
+			try { d = JSON.parse(root.getAttribute('data-share') || '{}'); } catch (e) { return; }
+			var list = d.switches || [], T = d.txt || {};
+			var byKey = {};
+			// Administrateurs seulement : les autres utilisateurs ont le widget en lecture seule
+			var admin = (d.admin == 1);
+			// Accès authentifié (Partages Windows : activation de l'authentification, Partages Mac : bouton Authentification) : fenêtre nom d'utilisateur + mot de passe
+			var logonType = {logon_enabled: 'windows'};
+			var askLogon = function(type, button) {
+				var users = d.users || {};
+				var modal = document.createElement('div');
+				modal.className = 'fbxS-modal';
+				modal.innerHTML = '<form class="fbxS-modalBox"><b></b>'
+					+ '<label class="fbxS-modalField"><span></span><input type="text" class="form-control input-sm" data-role="none" autocomplete="off" name="user"/></label>'
+					+ '<label class="fbxS-modalField"><span></span><input type="password" class="form-control input-sm" data-role="none" autocomplete="new-password" name="password"/></label>'
+					+ '<div class="fbxS-modalError"></div>'
+					+ '<div class="fbxS-modalButtons"><button type="button" class="btn btn-default btn-sm" data-role="none"></button><button type="submit" class="btn btn-success btn-sm fbxS-apply" data-role="none"><i class="fas fa-check"></i> <span></span></button></div></form>';
+				var form = modal.querySelector('form'), user = form.elements.user, password = form.elements.password, error = modal.querySelector('.fbxS-modalError');
+				var labels = modal.querySelectorAll('.fbxS-modalField span');
+				modal.querySelector('b').textContent = (type === 'windows') ? T.logonWindows : T.logonMac;
+				labels[0].textContent = T.user;
+				labels[1].textContent = T.password;
+				password.placeholder = T.keepPassword;
+				user.value = users[type] || '';
+				var cancel = modal.querySelector('.fbxS-modalButtons .btn-default'), apply = modal.querySelector('.fbxS-apply');
+				cancel.textContent = T.cancel;
+				apply.querySelector('span').textContent = T.apply;
+				var close = function() { modal.remove(); document.removeEventListener('keydown', onKey); };
+				var onKey = function(event) { if (event.key === 'Escape') close(); };
+				document.addEventListener('keydown', onKey);
+				cancel.addEventListener('click', close);
+				modal.addEventListener('click', function(event) { if (event.target === modal) close(); });
+				form.addEventListener('submit', function(event) {
+					event.preventDefault();
+					if (user.value.trim() === '') { error.textContent = T.noUser; user.focus(); return; }
+					apply.disabled = true;
+					button.classList.add('fbxS-wait');
+					fetch('plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php', {method: 'POST', credentials: 'same-origin', body: new URLSearchParams({action: 'NetshareLogon', id: root.getAttribute('data-eqLogic_id'), type: type, user: user.value.trim(), password: password.value})})
+						.then(function(r) { return r.json(); })
+						.then(function(res) {
+							if (!res || res.state != 'ok') { error.textContent = (res && res.result) || ''; apply.disabled = false; button.classList.remove('fbxS-wait'); return; }
+							users[type] = user.value.trim();
+							close();
+						})
+						.catch(function(err) { error.textContent = String(err); apply.disabled = false; button.classList.remove('fbxS-wait'); });
+				});
+				document.body.appendChild(modal);
+				user.focus();
+			};
+			// Partages actifs / partages (en-tête), mis à jour avec les interrupteurs
+			var badge = root.querySelector('.fbxS-badge');
+			var shares = list.filter(function(item) { return item.share; });
+			var count = function() {
+				badge.textContent = shares.filter(function(item) { return item.value == 1; }).length + ' / ' + shares.length;
+			};
+			// SMB2 - SMB3 activé : pas de partage d'imprimante (interrupteur grisé)
+			var printRule = function() {
+				var print = byKey.print_share_enabled, smb = byKey.smbv2_enabled;
+				if (!print || !smb) return;
+				var locked = (smb.item.value == 1);
+				print.button.disabled = locked || !admin;
+				print.button.title = locked ? T.noPrint : (admin ? '' : T.readOnly);
+			};
+			var run = function(id, button) {
+				button.classList.add('fbxS-wait');
+				jeedom.cmd.execute({id: id, error: function(error) {
+					button.classList.remove('fbxS-wait');
+					if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
+				}});
+			};
+			// Un interrupteur par réglage : clic = commande Activer ou Désactiver selon l'état actuel, état suivi en direct par la commande info
+			list.forEach(function(item) {
+				var box = root.querySelector('.fbxS-section[data-group="' + item.group + '"]');
+				if (!box) return;
+				var button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'btn btn-default btn-sm fbxS-switch';
+				button.setAttribute('data-role', 'none');
+				button.setAttribute('role', 'switch');
+				var text = document.createElement('span');
+				text.innerHTML = '<i class="' + item.icon + '"></i>';
+				text.appendChild(document.createTextNode(item.label));
+				var icon = document.createElement('i');
+				button.appendChild(text);
+				button.appendChild(icon);
+				byKey[item.key] = {item: item, button: button};
+				if (!admin) {
+					button.disabled = true;
+					button.title = T.readOnly;
+				}
+				var paint = function(value) {
+					item.value = (value == 1) ? 1 : 0;
+					button.setAttribute('aria-checked', item.value ? 'true' : 'false');
+					icon.className = item.value ? 'fas fa-toggle-on icon_green' : 'fas fa-toggle-off';
+					button.classList.remove('fbxS-wait');
+					count();
+					printRule();
+				};
+				button.addEventListener('click', function() {
+					if (!admin) return;
+					// Activation de l'accès authentifié : nom d'utilisateur et mot de passe demandés (envoyés avec l'activation)
+					if (logonType[item.key] && !item.value) {
+						askLogon(logonType[item.key], button);
+						return;
+					}
+					var print = byKey.print_share_enabled;
+					// Activation de SMB2 - SMB3 avec le partage d'imprimante actif : confirmation, imprimante désactivée d'abord
+					if (item.key === 'smbv2_enabled' && !item.value && print && print.item.value == 1) {
+						var go = function() {
+							run(print.item.off, print.button);
+							run(item.on, button);
+						};
+						if (typeof jeeDialog !== 'undefined' && jeeDialog.confirm) {
+							jeeDialog.confirm(T.smbConfirm, function(result) { if (result) go(); });
+						} else if (window.confirm(T.smbConfirm)) {
+							go();
+						}
+						return;
+					}
+					run(item.value ? item.off : item.on, button);
+				});
+				jeedom.cmd.addUpdateFunction(item.state, function(_options) {
+					if (!document.body.contains(button)) return;
+					paint((_options.value !== undefined) ? _options.value : _options.display_value);
+				});
+				box.appendChild(button);
+				paint(item.value);
+			});
+			// Partages Mac : bouton Authentification (pas d'interrupteur sur la Freebox), fenêtre nom d'utilisateur + mot de passe
+			var macBox = root.querySelector('.fbxS-section[data-group="mac"]');
+			if (macBox && macBox.querySelector('.fbxS-switch')) {
+				var macAuth = document.createElement('button');
+				macAuth.type = 'button';
+				macAuth.className = 'btn btn-default btn-sm fbxS-switch';
+				macAuth.setAttribute('data-role', 'none');
+				macAuth.innerHTML = '<span><i class="fas fa-key"></i></span><i class="fas fa-pen"></i>';
+				macAuth.querySelector('span').appendChild(document.createTextNode(T.logon));
+				if (!admin) {
+					macAuth.disabled = true;
+					macAuth.title = T.readOnly;
+				}
+				macAuth.addEventListener('click', function() {
+					if (admin) askLogon('mac', macAuth);
+				});
+				macBox.appendChild(macAuth);
+			}
+			// Icône finder (Partages Mac) : liste, envoi à la Freebox au changement, valeur suivie en direct par la commande info
+			var finder = d.finder || {}, finderSelect = root.querySelector('.fbxS-finder');
+			if (finder.id && (finder.list || []).length) {
+				finder.list.forEach(function(item) {
+					var option = document.createElement('option');
+					option.value = item.v;
+					option.textContent = item.l;
+					finderSelect.appendChild(option);
+				});
+				finderSelect.value = finder.value;
+				if (!admin) {
+					finderSelect.disabled = true;
+					finderSelect.title = T.readOnly;
+				}
+				finderSelect.addEventListener('change', function() {
+					finderSelect.classList.add('fbxS-wait');
+					jeedom.cmd.execute({id: finder.id, value: {select: finderSelect.value}, error: function(error) {
+						finderSelect.classList.remove('fbxS-wait');
+						if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
+					}});
+				});
+				if (finder.state) {
+					jeedom.cmd.addUpdateFunction(finder.state, function(_options) {
+						if (!document.body.contains(finderSelect)) return;
+						finderSelect.value = String((_options.value !== undefined) ? _options.value : _options.display_value).toLowerCase();
+						finderSelect.classList.remove('fbxS-wait');
+					});
+				}
+			} else {
+				finderSelect.closest('.fbxS-field').style.display = 'none';
+			}
+			printRule();
+			root.querySelectorAll('.fbxS-section').forEach(function(box) {
+				if (!box.querySelector('.fbxS-switch')) box.style.display = 'none'; // aucune commande dans ce groupe
+			});
+		})();
+	</script>
+</div>

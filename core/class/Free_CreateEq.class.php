@@ -637,13 +637,34 @@ class Free_CreateEq
         log::add('Freebox_OS', 'debug', '└────────────────────');
     }
 
-    private static function createEq_parental($logicalinfo, $templatecore_V4, $order = 0)
+    // $_refresh = true (createEq_management, Free_Refresh::refresh_management) : liste des profils seule, sans création d'équipement.
+    // Renvoie la liste « id|nom;id|nom » des profils, triée par nom, et met à jour la commande « Sélection du contrôle parental » de Gestion réseau si elle existe.
+    public static function createEq_parental($logicalinfo, $templatecore_V4, $order = 0, $_refresh = false)
     {
-        log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['parentalName'] . ' ──');
+        if (!$_refresh) {
+            log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['parentalName'] . ' ──');
+        } else {
+            log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . (__('Recherche des profils du contrôle parental', __FILE__)) . ':/fg:');
+        }
         $Free_API = new Free_API();
-        $result = $Free_API->universal_get('universalAPI', null, null, 'network_control', true, true, true, true);
+        $result = $Free_API->universal_get('universalAPI', null, null, 'network_control', !$_refresh, !$_refresh, true, true);
         if (isset($result['result'])) {
+            $parental_profiles = array(); // id => nom, pour la liste « Sélection du contrôle parental » de l'équipement Gestion réseau
+            $profiles_by_mac = array(); // adresse MAC => (id du profil => nom) : un appareil peut être dans plusieurs profils
             foreach ($result['result']  as $Equipement) {
+                if (isset($Equipement['profile_id'], $Equipement['profile_name'])) {
+                    $parental_profiles[$Equipement['profile_id']] = str_replace(array('|', ';'), ' ', $Equipement['profile_name']); // | et ; réservés au format de la liste
+                    // Adresses MAC du profil (chaînes ou objets selon la version de l'API)
+                    foreach ((array) ($Equipement['macs'] ?? array()) as $profileMac) {
+                        $profileMac = Free_Refresh::macKey(is_array($profileMac) ? ($profileMac['mac'] ?? ($profileMac['id'] ?? '')) : $profileMac);
+                        if ($profileMac !== '') {
+                            $profiles_by_mac[$profileMac][(string) $Equipement['profile_id']] = $Equipement['profile_name'];
+                        }
+                    }
+                }
+                if ($_refresh) {
+                    continue;
+                }
                 log::add('Freebox_OS', 'debug', '| :fg-success:───▶︎ ' . (__('Début de création des commandes spécifiques pour le contrôle parental', __FILE__)) . ' :/fg:');
                 $Templateparent = 'Freebox_OS::Parental';
                 $iconparent_allowed = 'fas fa-user-check icon_green';
@@ -668,11 +689,52 @@ class Free_CreateEq
                 $StatusParental = $parental->AddCommand(__('Vacances associées au profil', __FILE__), 'cdayranges', "info", 'string', null, null, null, 1, '', '', '', '', 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, true);
                 $StatusParental = $parental->AddCommand(__('Appareils associées au profil', __FILE__), 'macs', "info", 'string', null, null, null, 1, '', '', '', '', 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, true);
             }
+            // Équipement Gestion réseau : liste de choix des profils « id|nom;id|nom », triée par nom (ordre alphabétique, sans tenir compte des majuscules)
+            asort($parental_profiles, SORT_NATURAL | SORT_FLAG_CASE);
+            // Profils de chaque appareil des équipements réseau, recalculés en entier avec tous les profils (profils supprimés retirés)
+            // « control_parental_list » : id => nom ; « control_parental » : noms séparés par des virgules (fenêtre d'information de l'appareil)
+            $parental_changed = 0;
+            foreach (Free_Refresh::networkCmdsByMac() as $networkMac => $cmdList) {
+                $parentalList = $profiles_by_mac[$networkMac] ?? array();
+                natcasesort($parentalList);
+                $text = implode(', ', $parentalList);
+                foreach ($cmdList as $networkCmd) {
+                    if ($networkCmd->getConfiguration('control_parental_list', array()) != $parentalList || (string) $networkCmd->getConfiguration('control_parental', '') !== $text) {
+                        $networkCmd->setConfiguration('control_parental_list', $parentalList);
+                        $networkCmd->setConfiguration('control_parental', $text);
+                        $networkCmd->save(true);
+                        $parental_changed++;
+                    }
+                }
+            }
+            log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Mise à jour des profils des appareils', __FILE__)) . ' ::/fg: ' . $parental_changed);
+            // Option vide en tête : chaque choix réel déclenche l'envoi de sa valeur (la première option affichée ne peut pas être « choisie »)
+            $parental_profile_list = '|' . __('-- Choisir --', __FILE__) . ';' . implode(';', array_map(function ($id, $name) {
+                return $id . '|' . $name;
+            }, array_keys($parental_profiles), $parental_profiles)) . ';none|' . __('Aucun profil (supprimer du profil actuel)', __FILE__); // « none » : appareil retiré de son profil
+            // Mise à jour de la liste de la commande « Sélection du contrôle parental » de Gestion réseau (créée par createEq_management)
+            $EqLogic = eqLogic::byLogicalId($logicalinfo['managementID'], 'Freebox_OS');
+            $profileCmd = is_object($EqLogic) ? $EqLogic->getCmd('action', 'profile_id') : null;
+            log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Liste des profils', __FILE__)) . ' : ' . $parental_profile_list);
+            if (!is_object($profileCmd)) {
+                if (!$_refresh) {
+                    log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . (__('Commande "Sélection du contrôle parental" absente : relancer la recherche de Gestion réseau', __FILE__)) . ':/fg:');
+                }
+            } elseif ($profileCmd->getConfiguration('listValue', '') !== $parental_profile_list) {
+                $profileCmd->setConfiguration('listValue', $parental_profile_list);
+                $profileCmd->save(true);
+                log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Mise à jour de la liste des profils du contrôle parental', __FILE__)) . ':/fg:');
+            } else {
+                log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Liste des profils du contrôle parental inchangée', __FILE__)) . ':/fg:');
+            }
         } else {
+            $parental_profile_list = '';
             log::add('Freebox_OS', 'debug', ':fg-warning: ───▶︎' . (__('AUCUN CONTROLE PARENTAL', __FILE__)) . ' :/fg:──');
         }
-
-        log::add('Freebox_OS', 'debug', '└────────────────────');
+        if (!$_refresh) {
+            log::add('Freebox_OS', 'debug', '└────────────────────');
+        }
+        return $parental_profile_list;
     }
     private static function createEq_phone($logicalinfo, $templatecore_V4, $order = 0)
     {
@@ -876,9 +938,10 @@ class Free_CreateEq
         );
         return str_replace(array_keys($replace_device_type), $replace_device_type, (string) $name);
     }
+
     public static function createEq_management_types($destDir = null, $_refresh = false)
     {
-        log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . ($_refresh ? __('Recherche des types de périphériques', __FILE__) : __('Recherche des types de périphériques et icônes des équipements', __FILE__)) . ' ::/fg: ');
+        log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . ($_refresh ? __('Recherche des types de périphériques', __FILE__) : __('Recherche des types de périphériques et icônes des équipements', __FILE__)) . ':/fg:');
         $Free_API = new Free_API();
         $result = $Free_API->universal_get('universalAPI', null, null, 'lan/browser/types', !$_refresh, !$_refresh, null);
         if (!is_array($result)) {
@@ -986,6 +1049,7 @@ class Free_CreateEq
     {
         log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['managementName'] . ' ──');
         $icon_dhcp = 'fas fa-network-wired icon_blue';
+        $icon_toggle = 'fas fa-exchange-alt icon_blue'; // Basculer : inverse l'état actuel (comme un interrupteur de type toggle)
         $icon_host_type = 'fas fa-laptop icon_green';
         $icon_method = 'fas fa-list icon_orange';
         $icon_add_del_ip = 'fas fa-network-wired icon_blue';
@@ -995,49 +1059,110 @@ class Free_CreateEq
         // Pour test Visibilité
         $_IsVisible = 0;
 
+        // Création de l'équipement
         $EqLogic = Freebox_OS::AddEqLogic($logicalinfo['managementName'], $logicalinfo['managementID'], 'default', false, null, null, null, '0 0 1 1 *', null, null, 'system', true, null);
+        // Widget dédié activé par défaut (option « Widget dédié » de l'équipement)
+        if ($EqLogic->getConfiguration('widgetManagement', '') === '') {
+            $EqLogic->setConfiguration('widgetManagement', 1);
+            $EqLogic->save(true);
+        }
+        // Conversion : options DHCP pilotées par une seule commande « Basculer » (toggle)
+        // La commande On devient la commande Toggle (même id : scénarios et widgets conservés), la commande Off est supprimée
+        $dhcpToggles = array(
+            'sticky_assign'            => __('DHCP Assignation IP fixe par machine Basculer', __FILE__),
+            'always_broadcast'         => __('DHCP Forcer la réponse en brodcast Basculer', __FILE__),
+            'ignore_out_of_range_hint' => __('DHCP Ignorer les requêtes hors de la plage Basculer', __FILE__),
+        );
+        foreach ($dhcpToggles as $dhcpOption => $toggleName) {
+            $onCmd = $EqLogic->getCmd('action', $dhcpOption . 'On');
+            if (is_object($onCmd) && !is_object($EqLogic->getCmd('action', $dhcpOption . 'Toggle'))) {
+                log::add('Freebox_OS', 'debug', '| :fg-warning:───▶︎ ' . (__('Conversion de la commande', __FILE__)) . ' ::/fg: ' . $onCmd->getName() . ' ───▶︎ ' . $toggleName);
+                $onCmd->setLogicalId($dhcpOption . 'Toggle');
+                $onCmd->setName($toggleName);
+                $onCmd->save(true);
+            } elseif (is_object($onCmd)) {
+                log::add('Freebox_OS', 'debug', '| :fg-warning:───▶︎ ' . (__('Suppression de la commande', __FILE__)) . ' ::/fg: ' . $onCmd->getName() . ' (' . $dhcpOption . 'On)');
+                $onCmd->remove();
+            }
+            $offCmd = $EqLogic->getCmd('action', $dhcpOption . 'Off');
+            if (is_object($offCmd)) {
+                log::add('Freebox_OS', 'debug', '| :fg-warning:───▶︎ ' . (__('Suppression de la commande', __FILE__)) . ' ::/fg: ' . $offCmd->getName() . ' (' . $dhcpOption . 'Off)');
+                $offCmd->remove();
+            }
+        }
+        // Nettoyage : les choix sont mémorisés dans le cache (Free_Update::update_management), plus dans des commandes info
+        foreach (array('host_info', 'host_type_info', 'method_info', 'add_del_ip_info', 'primary_name_info', 'comment_info', 'profile_id_info', 'mac_filter_info') as $infoId) {
+            $infoCmd = $EqLogic->getCmd('info', $infoId);
+            if (!is_object($infoCmd)) {
+                continue;
+            }
+            // Commandes action liées à cette info : lien retiré
+            foreach ($EqLogic->getCmd('action') as $actionCmd) {
+                if ((string) $actionCmd->getValue() === (string) $infoCmd->getId()) {
+                    $actionCmd->setValue('');
+                    $actionCmd->save(true);
+                }
+            }
+            log::add('Freebox_OS', 'debug', '| :fg-warning:───▶︎ ' . (__('Suppression de la commande', __FILE__)) . ' ::/fg: ' . $infoCmd->getName() . ' (' . $infoId . ')');
+            $infoCmd->remove();
+        }
+        // Création des commandes pour le type de périphérique
         $result = self::createEq_management_types();
-        $host_type_list = $result['types'];
+        // Option vide en tête : chaque choix réel déclenche l'envoi de sa valeur
+        $host_type_list = '|' . __('-- Choisir --', __FILE__) . ';' . $result['types'];
         // $result['categories'] : liste "type|catégorie" disponible pour une autre commande select
-        $host_type = $EqLogic->AddCommand(__('Type de périphérique choisi', __FILE__), 'host_type_info', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_host_type, 0, 'default', 'default', $order, '0', false, true, null, true);
-        $EqLogic->AddCommand(__('Sélection Type de périphérique', __FILE__), 'host_type', 'action', 'select', null, null, null, $_IsVisible, $host_type, 'default', 0, $icon_host_type, 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, null, $host_type_list, null, null);
+        $EqLogic->AddCommand(__('Sélection Type de périphérique', __FILE__), 'host_type', 'action', 'select', null, null, null, $_IsVisible, 'default', 'default', 0, $icon_host_type, 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, null, $host_type_list, null, null);
 
-        // Méthode de modification
-        $method_list = "POST|" . __('Ajouter IP fixe', __FILE__) . ";DELETE|" . __('Supprimer IP Fixe', __FILE__) . ";PUT|" . __('Modifier IP Equipement', __FILE__) . ";DEVICE|" . __('Modifier le type de Périphérique', __FILE__) . ";IP_DEVICE|" . __('Modifier le type de Périphérique / IP', __FILE__) . ";ADD_blacklist|" . __('Ajouter / Modifier Liste Noire', __FILE__) . ";ADD_whitelist|" . __('Ajouter / Modifier Liste Blanche', __FILE__) . ";DEL_blacklist|" . __('Supprimer Liste Noire / Blanche', __FILE__) . ";POST_WOL|" . __('Wake on LAN', __FILE__);
-        $method = $EqLogic->AddCommand(__('Choix modification Appareil', __FILE__), 'method_info', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_method, 0, 'default', 'default', $order++, '0', false, true, null, true);
-        $EqLogic->AddCommand(__('Sélection modification Appareil', __FILE__), 'method', 'action', 'select', null, null, null, $_IsVisible, $method, 'default', 0, $icon_method, 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, null, $method_list, null, null);
+
+        // Méthode de modification : liste de choix « valeur|libellé;valeur|libellé », triée par libellé (ordre alphabétique, sans tenir compte des majuscules)
+        $methods = array(
+            'PROFILE'       => __('Profil Parental : Ajouter / Supprimer / Changer de profil', __FILE__),
+            'MAC_FILTER'    => __('Filtrage MAC : Ajouter / Supprimer / Changer de liste', __FILE__),
+            'LEASE'         => __('IP fixe : Ajouter / Supprimer / Modifier', __FILE__),
+            'DEVICE'        => __('Modifier le nom / type de l\'appareil', __FILE__),
+            'POST_WOL'      => __('Wake on LAN', __FILE__)
+        );
+        asort($methods, SORT_NATURAL | SORT_FLAG_CASE); // tri conservé pour les libellés traduits
+        $method_list = '|' . __('-- Choisir --', __FILE__) . ';' . implode(';', array_map(function ($value, $label) {
+            return $value . '|' . $label;
+        }, array_keys($methods), $methods));
+        $EqLogic->AddCommand(__('Sélection modification Appareil', __FILE__), 'method', 'action', 'select', null, null, null, $_IsVisible, 'default', 'default', 0, $icon_method, 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, null, $method_list, null, null);
 
         $config_message = array(
             'title_disable' => 1,
-            'message_placeholder' => (__('Adresse IP', __FILE__)),
+            'message_placeholder' => (__('Adresse IP (none : supprimer l\'IP fixe)', __FILE__)),
         );
 
-        $add_del_ip = $EqLogic->AddCommand(__('IP choisi', __FILE__), 'add_del_ip_info', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
-        $EqLogic->AddCommand(__('Choix IP', __FILE__), 'add_del_ip', 'action', 'message', 'default', null, null, $_IsVisible, $add_del_ip, 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, null, null, null, null, null, $config_message);
+        $EqLogic->AddCommand(__('Choix IP', __FILE__), 'add_del_ip', 'action', 'message', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, null, null, null, null, null, $config_message);
 
         $config_message = array(
             'title_disable' => 1,
             'message_placeholder' => (__('Nom Appareil', __FILE__)),
         );
-        $primary_name = $EqLogic->AddCommand('Nom choisi', 'primary_name_info', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_primary_name, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
-        $EqLogic->AddCommand('Nom Appareil', 'primary_name', 'action', 'message', 'default', null, null, $_IsVisible, $primary_name, 'default', 0, $icon_primary_name, 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, null, null, null, null, null, $config_message);
+        $EqLogic->AddCommand(__('Nom Appareil', __FILE__), 'primary_name', 'action', 'message', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_primary_name, 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, null, null, null, null, null, $config_message);
 
         //Commentaires
         $config_message = array(
             'title_disable' => 1
         );
-        $primary_name = $EqLogic->AddCommand(__('Commentaire choisi', __FILE__), 'comment_info', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_comment, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
-        $EqLogic->AddCommand(__('Commentaire', __FILE__), 'comment', 'action', 'message', 'default', null, null, $_IsVisible, $primary_name, 'default', 0, $icon_comment, 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, null, null, null, null, null, $config_message);
+        $EqLogic->AddCommand(__('Commentaire', __FILE__), 'comment', 'action', 'message', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_comment, 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, null, null, null, null, null, $config_message);
 
         // Commande Action
-        $EqLogic->AddCommand('Modifier Appareil', 'start', 'action', 'other',  'default', null, null, 0, 'default', 'default', 0, $icon_dhcp, 0, 'default', 'default',  $order++, '0', $updateWidget, false, null, true, null, null, null, null, null);
+        $EqLogic->AddCommand(__('Modifier Appareil', __FILE__), 'start', 'action', 'other',  'default', null, null, 0, 'default', 'default', 0, $icon_dhcp, 0, 'default', 'default',  $order++, '0', $updateWidget, false, null, true, null, null, null, null, null);
 
         // liste des baux statiques
         $add_del_ip = $EqLogic->AddCommand(__('Baux statiques', __FILE__), 'list_DHCP', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
         $add_del_ip = $EqLogic->AddCommand(__('Début plage adresse IP', __FILE__), 'ip_range_start', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
         $add_del_ip = $EqLogic->AddCommand(__('Fin plage adresse IP', __FILE__), 'ip_range_end', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
         $add_del_ip = $EqLogic->AddCommand(__('Gateway IP', __FILE__), 'gateway', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
-        log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('La commande "Appareil connecté choisi" sera créée par l\'équipement', __FILE__)) . ' : ' . $logicalinfo['networkName'] . ' et/ou ' . $logicalinfo['networkwifiguestName']);
+        // Contrôle parental : liste des profils (choix mémorisé par Free_Update::update_management)
+        $icon_parental = 'fas fa-user-shield icon_blue';
+        $parental_profile_list = self::createEq_parental($logicalinfo, $templatecore_V4, 0, true);
+        $EqLogic->AddCommand(__('Sélection du contrôle parental', __FILE__), 'profile_id', 'action', 'select', null, null, null, $_IsVisible, 'default', 'default', 0, $icon_parental, 0, 'default', 'default', 17, '0', false, true, null, true, null, null, null, null, null, null, null, null, $parental_profile_list, null, null);
+        // Filtrage MAC : liste choisie (une seule liste par appareil ; « none » : appareil retiré de sa liste)
+        $icon_mac_filter = 'fas fa-filter icon_blue';
+        $mac_filter_list = '|' . __('-- Choisir --', __FILE__) . ';whitelist|' . __('Liste blanche', __FILE__) . ';blacklist|' . __('Liste noire', __FILE__) . ';none|' . __('Aucune liste (supprimer du filtrage MAC)', __FILE__);
+        $EqLogic->AddCommand(__('Sélection du filtrage MAC', __FILE__), 'mac_filter', 'action', 'select', null, null, null, $_IsVisible, 'default', 'default', 0, $icon_mac_filter, 0, 'default', 'default', 18, '0', false, true, null, true, null, null, null, null, null, null, null, null, $mac_filter_list, null, null);
         log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('La commande "Sélection appareil connecté" sera créée par l\'équipement', __FILE__)) . ' : ' . $logicalinfo['networkName'] . ' et/ou ' . $logicalinfo['networkwifiguestName']);
 
 
@@ -1045,16 +1170,13 @@ class Free_CreateEq
         $order = 49;
         // Assignation IP fixe par machine
         $DHCP_action = $EqLogic->AddCommand(__('Etat DHCP Assignation IP fixe par machine', __FILE__), 'sticky_assign', "info", 'binary', null, null, 'SWITCH_STATE', 0, '', '', '', '', 0, 'default',  'default',  $order++,  'default', 'default', true);
-        $EqLogic->AddCommand(__('DHCP Assignation IP fixe par machine On', __FILE__), 'sticky_assignOn', 'action', 'other', 'default', null, 'SWITCH_ON', 1, $DHCP_action, 'default', 0, 'default', 0, 'default', 'default',  $order++, '0', false, false);
-        $EqLogic->AddCommand(__('DHCP Assignation IP fixe par machine Off', __FILE__), 'sticky_assignOff', 'action', 'other', 'default', null, 'SWITCH_OFF', 1, $DHCP_action, 'default', 0, 'default', 0, 'default', 'default', $order++, '0', false, false);
+        $EqLogic->AddCommand(__('DHCP Assignation IP fixe par machine Basculer', __FILE__), 'sticky_assignToggle', 'action', 'other', 'default', null, null, 1, $DHCP_action, 'default', 0, $icon_toggle, 0, 'default', 'default', $order++, '0', false, false);
         // Forcer la réponse en brodcast
         $DHCP_action = $EqLogic->AddCommand(__('Etat Forcer la réponse en brodcast', __FILE__), 'always_broadcast', "info", 'binary', null, null, 'SWITCH_STATE', 0, '', '', '', '', 0, 'default',  'default',  $order++,  'default', 'default', true);
-        $EqLogic->AddCommand(__('DHCP Forcer la réponse en brodcast On', __FILE__), 'always_broadcastOn', 'action', 'other', 'default', null, 'SWITCH_ON', 1, $DHCP_action, 'default', 0, 'default', 0, 'default', 'default',  $order++, '0', false, false);
-        $EqLogic->AddCommand(__('DHCP Forcer la réponse en brodcast Off', __FILE__), 'always_broadcastOff', 'action', 'other', 'default', null, 'SWITCH_OFF', 1, $DHCP_action, 'default', 0, 'default', 0, 'default', 'default', $order++, '0', false, false);
+        $EqLogic->AddCommand(__('DHCP Forcer la réponse en brodcast Basculer', __FILE__), 'always_broadcastToggle', 'action', 'other', 'default', null, null, 1, $DHCP_action, 'default', 0, $icon_toggle, 0, 'default', 'default', $order++, '0', false, false);
         // Ignorer les requêtes hors de la plage
         $DHCP_action = $EqLogic->AddCommand(__('Etat Ignorer les requêtes hors de la plage', __FILE__), 'ignore_out_of_range_hint', "info", 'binary', null, null, 'SWITCH_STATE', 0, '', '', '', '', 0, 'default',  'default',  $order++,  'default', 'default', true);
-        $EqLogic->AddCommand(__('DHCP Ignorer les requêtes hors de la plage On', __FILE__), 'ignore_out_of_range_hintOn', 'action', 'other', 'default', null, 'SWITCH_ON', 1, $DHCP_action, 'default', 0, 'default', 0, 'default', 'default',  $order++, '0', false, false);
-        $EqLogic->AddCommand(__('DHCP Ignorer les requêtes hors de la plage Off', __FILE__), 'ignore_out_of_range_hintOff', 'action', 'other', 'default', null, 'SWITCH_OFF', 1, $DHCP_action, 'default', 0, 'default', 0, 'default', 'default', $order++, '0', false, false);
+        $EqLogic->AddCommand(__('DHCP Ignorer les requêtes hors de la plage Basculer', __FILE__), 'ignore_out_of_range_hintToggle', 'action', 'other', 'default', null, null, 1, $DHCP_action, 'default', 0, $icon_toggle, 0, 'default', 'default', $order++, '0', false, false);
 
         log::add('Freebox_OS', 'debug', '└────────────────────');
     }
@@ -1087,7 +1209,12 @@ class Free_CreateEq
         $updateicon = false;
 
         $netshare = Freebox_OS::AddEqLogic($logicalinfo['netshareName'], $logicalinfo['netshareID'], 'multimedia', false, null, null, null, '5 */12 * * *', null, null, 'system', true);
-        $boucle_num = 1; // 1 = Partage Imprimante - 2 = Partage de fichiers Windows - 3 = Partage Fichier Mac - 4 = Partage Fichier FTP
+        // Widget dédié activé par défaut (option "Widget dédié" de l'équipement)
+        if ($netshare->getConfiguration('widgetNetshare', '') === '') {
+            $netshare->setConfiguration('widgetNetshare', 1);
+            $netshare->save(true);
+        }
+        $boucle_num = 1; // 1 = Partage Imprimante - 2 = Partage de fichiers Windows - 3 = Partage Fichier Mac - 4 = Partage Fichier FTP - 5 = SMB2 - 6 = Mot de passe - 7 = Accès invité
 
         while ($boucle_num <= 7) {
             if ($boucle_num == 1) {
@@ -1133,10 +1260,25 @@ class Free_CreateEq
             $netshare->AddCommand(__('Désactiver', __FILE__) . ' ' . $name, $Logical_ID  . 'Off', 'action', 'other', $template, null, 'SWITCH_OFF', 1, $netshareSTATUS, '', 0, $icon . $color_off, 0, 'default', 'default', $order++, '0', $updateicon, false);
             $boucle_num++;
         }
+        // Serveur TFTP : une seule commande "Basculer" (inverse l'état actuel) au lieu de Activer / Désactiver
+        $tftpState = $netshare->AddCommand(__('Serveur TFTP', __FILE__), 'tftp_enabled', 'info', 'binary', null, null, 'SWITCH_STATE', 0, '', '', '', 'fas fa-server', 0, 'default', 'default', '0', 8, $updateicon, true);
+        $netshare->AddCommand(__('Serveur TFTP ON OFF', __FILE__), 'tftp_enabledToggle', 'action', 'other', 'default', null, null, 1, $tftpState, 'default', 0, 'fas fa-exchange-alt icon_blue', 0, 'default', 'default', 29, '0', $updateicon, false);
+        $netshare->AddCommand(__('Chemin racine TFTP', __FILE__), 'tftp_root', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 0, 'default', 'default', 30, '0', false, false);
+        // Commandes Activer / Désactiver du serveur TFTP remplacées par "Basculer"
+        foreach (array('tftp_enabledOn', 'tftp_enabledOff') as $oldCmd) {
+            $cmd = $netshare->getCmd('action', $oldCmd);
+            if (is_object($cmd)) {
+                $cmd->remove();
+            }
+        }
         $order = 200;
         $netshare->AddCommand('Workgroup', 'workgroup', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
         $netshare->AddCommand(__('Nom Utilisateur', __FILE__), 'logon_user', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
-        $netshare->AddCommand('Icône finder', 'server_type', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
+        $finderInfo = $netshare->AddCommand(__('Icône finder', __FILE__), 'server_type', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
+        // Icône finder (type de serveur AFP, icône affichée dans le Finder de macOS) : valeurs acceptées par la Freebox
+        $finderList = 'powerbook|PowerBook;powermac|Power Mac;macmini|Mac mini;imac|iMac;macbook|MacBook;macbookpro|MacBook Pro;macbookair|MacBook Air;macpro|Mac Pro;appletv|Apple TV;airport|AirPort;xserve|XServe';
+        $netshare->AddCommand(__('Choix Icône finder', __FILE__), 'server_type_select', 'action', 'select', null, null, null, 1, $finderInfo, 'default', 0, 'fab fa-apple', 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, null, $finderList, null, null);
+        $netshare->AddCommand(__('Utilisateur Mac', __FILE__), 'login_name', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
         log::add('Freebox_OS', 'debug', '└────────────────────');
     }
     private static function createEq_network_interface($logicalinfo, $templatecore_V4, $order = 0)
@@ -1177,9 +1319,10 @@ class Free_CreateEq
         $categoryByType = self::createEq_management_types()['category_by_type'];
         $order_count_active = 100;
         $order_count_noactive = 400;
-        $network_list = null;
-        $active_list = null;
-        $noactive_list = null;
+        // Listes des appareils (id => libellé), triées par ordre alphabétique avant utilisation
+        $network_list = array();
+        $active_list = array();
+        $noactive_list = array();
 
         if (isset($result['result'])) {
             if ($EqLogic->getConfiguration('UpdateName') == 1) {
@@ -1230,35 +1373,15 @@ class Free_CreateEq
 
                     if ($result['active'] == true) {
                         $order = $order_count_active++;
-                        // Liste des actifs
-                        if ($active_list == null) {
-                            $active_list = $mac_address . '|' . $result['primary_name'] . ' ( ' . $mac_address . ')';
-                        } else {
-                            $active_list .= ';' . $mac_address . '|' . $result['primary_name'] . ' ( ' . $mac_address . ')';
-                        }
-                        // Liste des équipements 
-                        if ($network_list == null) {
-                            $network_list = $result['id'] . '|' . $result['primary_name'] . ' ( ' . $mac_address . ')';
-                        } else {
-                            $network_list .= ';' . $result['id'] . '|' . $result['primary_name'] . ' ( ' . $mac_address . ')';
-                        }
+                        $active_list[$mac_address] = $result['primary_name'] . ' ( ' . $mac_address . ')';
                         $value = true;
                     } else {
                         $order = $order_count_noactive++;
                         $value = 0;
-                        // Liste des non actifs
-                        if ($noactive_list == null) {
-                            $noactive_list = $mac_address . '|' . $result['primary_name'] . ' ( ' . $mac_address . ')';
-                        } else {
-                            $noactive_list .= ';' . $mac_address . '|' . $result['primary_name'] . ' ( ' . $mac_address . ')';
-                        }
-                        // Liste des équipements 
-                        if ($network_list == null) {
-                            $network_list = $result['id'] . '|' . $result['primary_name'] . ' ( ' . $mac_address . ')';
-                        } else {
-                            $network_list .= ';' . $result['id'] . '|' . $result['primary_name'] . ' ( ' . $mac_address . ')';
-                        }
+                        $noactive_list[$mac_address] = $result['primary_name'] . ' ( ' . $mac_address . ')';
                     }
+                    // Liste de tous les appareils (connectés ou non)
+                    $network_list[$result['id']] = $result['primary_name'] . ' ( ' . $mac_address . ')';
 
                     $Parameter = array(
                         "updatename" =>  $updatename,
@@ -1275,14 +1398,28 @@ class Free_CreateEq
                     $EqLogic->AddCommand($result['primary_name'], $result['id'], 'info', 'binary', 'Freebox_OS::Network', null, null, $_IsVisible, 'default', 'default', 0, null, 0, 'default', 'default', null, '0', $updateWidget, true, null, null, null, null, null, null, null, null, null, null, null, $Parameter, $name_connectivity_type);
                 }
             }
-            log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Appareil(s) connecté(s)', __FILE__)) . ' ::/fg: ' . $active_list);
-            log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Appareil(s) non connecté(s)', __FILE__)) . ' ::/fg: ' . $noactive_list);
+            // Commandes de l'équipement réseau triées dès la recherche (catégorie, connectés d'abord, puis nom), comme au rafraîchissement
+            Free_Refresh::sortNetworkCmds($EqLogic, array(), true, true);
+            // Tri alphabétique (chiffres dans l'ordre naturel, sans tenir compte des majuscules) puis liste « valeur|libellé;… »
+            $toList = function ($_items) {
+                asort($_items, SORT_NATURAL | SORT_FLAG_CASE);
+                return implode(';', array_map(function ($_value, $_label) {
+                    return $_value . '|' . $_label;
+                }, array_keys($_items), $_items));
+            };
+            log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Appareil(s) connecté(s)', __FILE__)) . ' ::/fg: ' . $toList($active_list));
+            log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Appareil(s) non connecté(s)', __FILE__)) . ' ::/fg: ' . $toList($noactive_list));
+            // Liste des appareils de Gestion réseau : réseau local seulement (les modifications passent par lan/browser/pub),
+            // la recherche Wi-Fi invité ne la remplace plus par ses seuls appareils
+            if ($_network != 'LAN') {
+                log::add('Freebox_OS', 'debug', '└────────────────────');
+                return;
+            }
             $_IsVisible = 0;
-            //$_networkname = $logicalinfo['managementName'];
             log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Ajout des commandes spécifiques pour l\'équipement', __FILE__)) . ' ::/fg: ' . $logicalinfo['managementName']);
             $EqLogic = Freebox_OS::AddEqLogic($logicalinfo['managementName'], $logicalinfo['managementID'], 'default', false, null, null, null, '0 0 1 1 *', null, null, 'system', true, null);
-            $host_type = $EqLogic->AddCommand(__('Appareil connecté choisi', __FILE__), 'host_info', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_network, 0, 'default', 'default', 14, '0', false, true, null, true);
-            $EqLogic->AddCommand(__('Sélection appareil connecté', __FILE__), 'host', 'action', 'select', null, null, null, $_IsVisible, $host_type, 'default', 0, $icon_network, 0, 'default', 'default', 15, '0', false, true, null, true, null, null, null, null, null, null, null, null, $network_list, null, null);
+            $network_list = '|' . __('-- Choisir --', __FILE__) . ';' . $toList($network_list); // Option vide en tête : chaque choix réel déclenche l'envoi de sa valeur
+            $EqLogic->AddCommand(__('Sélection appareil connecté', __FILE__), 'host', 'action', 'select', null, null, null, $_IsVisible, 'default', 'default', 0, $icon_network, 0, 'default', 'default', 15, '0', false, true, null, true, null, null, null, null, null, null, null, null, $network_list, null, null);
             $EqLogic->refreshWidget();
         } else {
             log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('PAS D\'APPAREIL TROUVE', __FILE__)));
