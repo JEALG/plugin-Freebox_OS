@@ -408,6 +408,7 @@ function setupCron($icon, $icon_type) {
 			// Affichage par défaut
 			$('.WS_STATUS').hide();
 			$('.IPV').hide();
+			$('.VM_CONTROL').hide();
 			$('.ADD_EQLOGIC').hide();
 			// Option "Widget dédié" : équipements avec un widget dédié
 			$('.DEDICATED_WIDGET').toggle(['management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'network', 'networkwifiguest'].includes($icon));
@@ -441,6 +442,7 @@ function setupCron($icon, $icon_type) {
 					// Équipements standards : affichage par défaut
 					break;
 				case 'VM':
+					$('.VM_CONTROL').show();
 					showWebSocketStatus('VM');
 					break;
 				default:

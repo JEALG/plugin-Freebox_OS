@@ -1557,7 +1557,7 @@ class Free_Refresh
     }
     private static function refresh_VM($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null)
     {
-        $list = 'enable_screen,disk_type,mac,memory,name,status,vcpus,bind_usb_ports,cloudinit_hostname,cloudinit_userdata';
+        $list = 'enable_screen,disk_type,mac,memory,name,status,vcpus,bind_usb_ports,cloudinit_hostname,cloudinit_userdata,os';
         $log_Erreur =  (__('VM : Impossible de récupérer l\’état de cette VM : La VM n\’existe pas', __FILE__));
         $result = $Free_API->universal_get('universalAPI', $EqLogics->getConfiguration('action'), null, 'vm', true, true, true);
         $para_resultVM = array('nb' => 0, 1 => null, 2 => null, 3 => null);
@@ -1587,6 +1587,32 @@ class Free_Refresh
                         }
                         $Value_calcul = array('bind_usb_ports' => $bind_usb_ports);
                         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultVM, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul, $Value_calcul);
+                        // cloud-init activé, chemins du disque et du CD-ROM (envoyés en base64 par la box)
+                        $EqLogics->checkAndUpdateCmd('enable_cloudinit', !empty($result['enable_cloudinit']) ? 1 : 0);
+                        $EqLogics->checkAndUpdateCmd('disk_path', !empty($result['disk_path']) ? (string) base64_decode($result['disk_path']) : '');
+                        $EqLogics->checkAndUpdateCmd('cd_path', !empty($result['cd_path']) ? (string) base64_decode($result['cd_path']) : '');
+                        // Adresse IP : appareil du réseau local ou du Wifi invité avec la même adresse MAC que la VM (méthode conseillée par l'API)
+                        $ip = '';
+                        $networkCmds = Free_Refresh::networkCmdsByMac();
+                        foreach ($networkCmds[Free_Refresh::macKey($result['mac'] ?? '')] ?? array() as $hostCmd) {
+                            if ((string) $hostCmd->getConfiguration('IPV4', '') !== '') {
+                                $ip = (string) $hostCmd->getConfiguration('IPV4');
+                                break;
+                            }
+                        }
+                        $EqLogics->checkAndUpdateCmd('ipv4', $ip);
+                        // Ressources de la box pour les VM (vm/info/) : mémoire et vCPU utilisés / total, USB déjà pris par une VM
+                        $vmInfo = $Free_API->universal_get('universalAPI', null, null, 'vm/info/', true, true, false);
+                        if (is_array($vmInfo)) {
+                            foreach (array('total_memory', 'used_memory', 'total_cpus', 'used_cpus') as $key) {
+                                if (isset($vmInfo[$key])) {
+                                    $EqLogics->checkAndUpdateCmd($key, $vmInfo[$key]);
+                                }
+                            }
+                            if (isset($vmInfo['usb_used'])) {
+                                $EqLogics->checkAndUpdateCmd('usb_used', $vmInfo['usb_used'] ? 1 : 0);
+                            }
+                        }
                     }
                 } else {
                     log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . $log_Erreur .  ':/fg: ' .  (__('VM : Impossible de faire la mise à jour', __FILE__)));

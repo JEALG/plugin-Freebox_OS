@@ -832,7 +832,7 @@ class Free_Update
     }
     private static function update_VM($logicalId, $logicalId_eq, $Free_API)
     {
-        // Démarrer / arrêter / redémarrer la VM : POST vm/<id>/<start|stop|restart>
+        // Démarrer / arrêt propre (ACPI) / arrêt forcé / redémarrer la VM : POST vm/<id>/<start|powerbutton|stop|restart>
         $Free_API->universal_put(null, 'universal_put', null, null, 'vm/' . $logicalId_eq->getConfiguration('action') . '/' . $logicalId, 'POST', null);
     }
     private static function update_wifi($logicalId, $Free_API, $_options)

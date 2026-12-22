@@ -1674,6 +1674,7 @@ class Free_CreateEq
             $VMstatus = 'fas fa-info-circle';
             $VMOn = 'fas fa-play icon_green';
             $VMOff = 'fas fa-stop icon_red';
+            $VMPower = 'fas fa-power-off icon_red';
             $VMRestart = 'fas fa-sync icon_red';
             $VMUSB = 'fab fa-usb icon_green';
             $VMstatus = 'fas fa-info-circle icon_green';
@@ -1691,7 +1692,11 @@ class Free_CreateEq
                 $_VM = Freebox_OS::AddEqLogic($VM_name, 'VM_' . $Equipement['id'], 'multimedia', true, 'VM', null, $id_vm, '*/5 * * * *', null, null, 'system', true, null, true);
                 $_VM->AddCommand(__('Status', __FILE__), 'status', 'info', 'string', $TemplateVM, null, 'default', 1, 'default', 'default', 0, $VMstatus, 0, 'default', 'default', $order++, '0', $updateicon, false, false, true, null, null, null, null, null, null, null, true);
                 $_VM->AddCommand(__('Start', __FILE__), 'start', 'action', 'other', 'default', null, 'default', 1, 'default', 'default', 0, $VMOn, 0, 'default', 'default', $order++, '0', $updateicon, false);
-                $_VM->AddCommand(__('Stop', __FILE__), 'stop', 'action', 'other', 'default', null, 'default', 1, 'default', 'default', 0, $VMOff, 0, 'default', 'default', $order++, '0', $updateicon, false);
+                // Arrêt propre : appui ACPI sur le bouton d'alimentation (POST vm/<id>/powerbutton), l'OS de la VM s'arrête lui-même ; VM en marche uniquement
+                $_VM->AddCommand(__('Arrêt propre (ACPI)', __FILE__), 'powerbutton', 'action', 'other', 'default', null, 'default', 1, 'default', 'default', 0, $VMPower, 0, 'default', 'default', $order++, '0', $updateicon, false);
+                // Arrêt forcé : coupure immédiate (POST vm/<id>/stop), pour une VM bloquée
+                $_VM->AddCommand(__('Arrêt forcé', __FILE__), 'stop', 'action', 'other', 'default', null, 'default', 1, 'default', 'default', 0, $VMOff, 0, 'default', 'default', $order++, '0', $updateicon, false);
+                // Redémarrage immédiat (POST vm/<id>/restart, "reset" de l'API) : sans arrêt propre du système de la VM
                 $_VM->AddCommand(__('Redémarrer', __FILE__), 'restart', 'action', 'other', 'default', null, 'default', 1, 'default', 'default', 0, $VMRestart, 0, 'default', 'default', $order++, '0', $updateicon, false, null, null, null, null, null, null, null, null, null, true);
                 $order = 10;
                 $_VM->AddCommand(__('CPU(s)', __FILE__), 'vcpus', 'info', 'numeric',  $templatecore_V4 . 'line', null, 'default', 1, 'default', 'default', 0, $VMCPU, 0, 'default', 'default', $order++, '0', $updateicon, false, false, true);
@@ -1704,6 +1709,18 @@ class Free_CreateEq
                 $_VM->AddCommand('OS', 'os', 'info', 'string',  null, null, 'default', 0, 'default', 'default', 0, 'default', 1, 'default', 'default', $order++, '0', $updateicon, false, false, true);
                 $_VM->AddCommand('cloudinit_hostname', 'cloudinit_hostname', 'info', 'string',  null, null, 'default', 0, 'default', 'default', 0, 'default', 1, 'default', 'default', $order++, '0', $updateicon, false, false, true);
                 $_VM->AddCommand('cloud-init_user-data', 'cloudinit_userdata', 'info', 'string',  null, null, 'default', 0, 'default', 'default', 0, 'default', 1, 'default', 'default', $order++, '0', $updateicon, false, false, true);
+                // Adresse IP de la VM : appareil du réseau avec la même adresse MAC (Free_Refresh::refresh_VM)
+                $_VM->AddCommand(__('Adresse IP', __FILE__), 'ipv4', 'info', 'string',  $templatecore_V4 . 'line', null, 'default', 1, 'default', 'default', 0, 'fas fa-network-wired', 0, 'default', 'default', $order++, '0', $updateicon, false, false, true);
+                // cloud-init activé, chemins du disque et du CD-ROM (base64 décodé par le rafraîchissement) : masqués par défaut
+                $_VM->AddCommand('cloud-init', 'enable_cloudinit', 'info', 'binary',  $templatecore_V4 . 'line', null, 'default', 0, 'default', 'default', 0, 'fas fa-cloud', 0, 'default', 'default', $order++, '0', $updateicon, false, false, true);
+                $_VM->AddCommand(__('Chemin du disque', __FILE__), 'disk_path', 'info', 'string',  null, null, 'default', 0, 'default', 'default', 0, $VMdisk, 1, 'default', 'default', $order++, '0', $updateicon, false, false, true);
+                $_VM->AddCommand(__('Chemin du CD-ROM', __FILE__), 'cd_path', 'info', 'string',  null, null, 'default', 0, 'default', 'default', 0, 'fas fa-compact-disc', 1, 'default', 'default', $order++, '0', $updateicon, false, false, true);
+                // Ressources de la box pour les VM (vm/info/, communes à toutes les VM) : mémoire et vCPU utilisés / total, USB déjà pris par une VM
+                $_VM->AddCommand(__('Mémoire utilisée (VM)', __FILE__), 'used_memory', 'info', 'numeric',  $templatecore_V4 . 'line', 'Mo', 'default', 1, 'default', 'default', 0, $VMmemory, 0, 'default', 'default', $order++, '0', $updateicon, false, false, true);
+                $_VM->AddCommand(__('Mémoire totale (VM)', __FILE__), 'total_memory', 'info', 'numeric',  $templatecore_V4 . 'line', 'Mo', 'default', 1, 'default', 'default', 0, $VMmemory, 0, 'default', 'default', $order++, '0', $updateicon, false, false, true);
+                $_VM->AddCommand(__('vCPU utilisés (VM)', __FILE__), 'used_cpus', 'info', 'numeric',  $templatecore_V4 . 'line', null, 'default', 1, 'default', 'default', 0, $VMCPU, 0, 'default', 'default', $order++, '0', $updateicon, false, false, true);
+                $_VM->AddCommand(__('vCPU au total (VM)', __FILE__), 'total_cpus', 'info', 'numeric',  $templatecore_V4 . 'line', null, 'default', 1, 'default', 'default', 0, $VMCPU, 0, 'default', 'default', $order++, '0', $updateicon, false, false, true);
+                $_VM->AddCommand(__('USB utilisé par une VM', __FILE__), 'usb_used', 'info', 'binary',  $templatecore_V4 . 'line', null, 'default', 0, 'default', 'default', 0, $VMUSB, 0, 'default', 'default', $order++, '0', $updateicon, false, false, true);
             }
         } else {
             log::add('Freebox_OS', 'debug', '|:fg-warning: ──────▶︎ ' . (__('PAS DE', __FILE__)) . ' ' . $logicalinfo['VMName'] . ' ' . (__('SUR VOTRE BOX', __FILE__)) . ':/fg:');

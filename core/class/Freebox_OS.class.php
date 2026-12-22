@@ -1363,18 +1363,33 @@ class Freebox_OS extends eqLogic
 					$info('disk_type', __('Type de disque', __FILE__), 'fas fa-hdd', array(), array('hideEmpty' => true)),
 					$info('enable_screen', __('Écran virtuel', __FILE__), 'fas fa-desktop', array('map' => $yesNo)),
 					$info('mac', __('Mac', __FILE__), 'fas fa-ethernet', array('upper' => true), array('hideEmpty' => true)),
+					$info('ipv4', __('Adresse IP', __FILE__), 'fas fa-network-wired', array(), array('hideEmpty' => true)),
 					$info('cloudinit_hostname', __('Nom d\'hôte', __FILE__), 'fas fa-tag', array(), array('hideEmpty' => true)),
 				));
+				// Ressources de la box pour les VM (communes à toutes les VM) : "utilisé / total" et barre de remplissage
+				$resources = array();
+				foreach (array(array('used_memory', 'total_memory', __('Mémoire', __FILE__), 'fas fa-memory'), array('used_cpus', 'total_cpus', __('vCPU', __FILE__), 'fas fa-microchip')) as $item) {
+					$used = $cmd('info', $item[0]);
+					$total = $cmd('info', $item[1], true);
+					if (!is_object($used) || !is_object($total)) continue;
+					$resources[] = array('type' => 'info', 'label' => $item[2], 'icon' => $item[3], 'sep' => ' / ', 'parts' => array(array('ref' => $ref($used)), array('ref' => $ref($total), 'unit' => $total->getUnite())), 'bar' => array('rate' => false, 'maxRef' => $ref($total), 'warn' => 75, 'full' => 90));
+				}
+				if (!empty($resources)) $sections[] = $section(__("Ressources de la box (toutes les VM)", __FILE__), $resources);
 				// Ports USB : texte de la box quand aucun port n'est connecté ignoré
 				$sections[] = $section('', array(
 					$list(__('Ports USB', __FILE__), 'fab fa-usb', array(array('ref' => $ref($cmd('info', 'bind_usb_ports')), 'bold' => false)), null, null, array('Aucun port USB de connecté', __('Aucun port USB de connecté', __FILE__))),
 				));
 				$sections[] = $section('', array(
 					$buttons(array(
-						// Grisés selon l'état : Démarrer si arrêtée, Arrêter et Redémarrer si en marche, tous pendant le démarrage ou l'arrêt
+						// Grisés selon l'état : Démarrer si arrêtée, Arrêter (propre, ACPI) si en marche
 						$button('start', 'fas fa-play', __('Démarrer', __FILE__), 'start', null, array('ref' => $state, 'values' => array('stopped'))),
-						$button('stop', 'fas fa-stop', __('Arrêter', __FILE__), 'danger', __('Arrêter la VM ?', __FILE__), array('ref' => $state, 'values' => array('running'))),
-						$button('restart', 'fas fa-sync', __('Redémarrer', __FILE__), 'warning', __('Redémarrer la VM ?', __FILE__), array('ref' => $state, 'values' => array('running'))),
+						$button('powerbutton', 'fas fa-power-off', __('Arrêter', __FILE__), 'danger', __('Arrêter proprement la VM ? Le système de la VM va s\'arrêter lui-même.', __FILE__), array('ref' => $state, 'values' => array('running'))),
+					)),
+					// Actions immédiates sans arrêt propre du système (API : reset et stop "without any safety") : Redémarrer si en marche,
+					// Forcer l'arrêt si en marche ou bloquée pendant l'arrêt (stopping)
+					$buttons(array(
+						$button('restart', 'fas fa-sync', __('Redémarrer', __FILE__), 'warning', __('Redémarrer la VM ? Le redémarrage est immédiat, sans arrêt propre du système de la VM : risque de perte de données.', __FILE__), array('ref' => $state, 'values' => array('running'))),
+						$button('stop', 'fas fa-stop', __('Forcer l\'arrêt', __FILE__), 'danger', __('Forcer l\'arrêt de la VM ? C\'est l\'équivalent d\'une coupure de courant : risque de perte de données.', __FILE__), array('ref' => $state, 'values' => array('running', 'stopping'))),
 					)),
 				));
 				break;
@@ -1385,7 +1400,8 @@ class Freebox_OS extends eqLogic
 			'sections' => array_values(array_filter($sections, function ($_section) {
 				return !empty($_section['items']);
 			})),
-			'admin' => isConnect('admin') ? 1 : 0,
+			// Boutons réservés aux administrateurs ; VM : option de l'équipement pour les autoriser aux autres utilisateurs
+			'admin' => (isConnect('admin') || ($_key == 'VM' && $this->getConfiguration('vmUserControl', 0) == 1)) ? 1 : 0,
 			'txt' => array(
 				'readOnly' => __('Réservé aux administrateurs', __FILE__),
 			),

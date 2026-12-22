@@ -320,6 +320,15 @@ $eqLogics = eqLogic::byType($plugin->getId());
 									</label>
 								</div>
 							</div>
+							<!-- VM : boutons du widget dédié (Démarrer, Arrêter, Redémarrer, Forcer l'arrêt) réservés aux administrateurs, sauf si l'option est cochée -->
+							<div class="form-group VM_CONTROL" style="display:none;">
+								<label class="col-sm-4 control-label">{{Contrôle de la VM}}
+									<sup><i class="fas fa-question-circle" title="{{Par défaut, seuls les administrateurs peuvent démarrer, arrêter ou redémarrer la VM depuis le widget dédié. Cochez pour autoriser aussi les autres utilisateurs.}}"></i></sup>
+								</label>
+								<div class="col-sm-6">
+									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="vmUserControl" />{{Autoriser les non-administrateurs}}</label>
+								</div>
+							</div>
 							<div class="form-group WS_STATUS" style="display:none;">
 								<label class="col-sm-4 control-label">{{WebSocket}}
 									<sup><i class="fas fa-question-circle" title="{{Mise à jour en temps réel par la Freebox (connexion / déconnexion des appareils, état des VM). Le rafraîchissement périodique reste actif en complément.}}"></i></sup>

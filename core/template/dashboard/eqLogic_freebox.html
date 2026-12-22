@@ -82,8 +82,9 @@
 				if (part.upper) value = String(value).toUpperCase();
 				return (part.prefix || '') + value + (part.unit ? ' ' + part.unit : '');
 			};
-			var join = function(parts) {
-				return (parts || []).map(text).filter(function(item) { return item !== ''; }).join(' · ');
+			// Valeurs séparées par " · " (ou par sep, ex. " / " pour "utilisé / total")
+			var join = function(parts, sep) {
+				return (parts || []).map(text).filter(function(item) { return item !== ''; }).join(sep || ' · ');
 			};
 			var showError = function(error) {
 				if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
@@ -138,7 +139,7 @@
 						box.appendChild(bar);
 					}
 					var paint = function() {
-						var content = join(item.parts);
+						var content = join(item.parts, item.sep);
 						value.textContent = content;
 						var alert = item.parts.some(function(part) { return part.alert !== undefined && get(part.ref) === String(part.alert); });
 						value.classList.toggle('fbx-alert', alert);
@@ -152,7 +153,9 @@
 							// Échelle logarithmique : un débit faible reste visible sur une ligne à plusieurs Gb/s
 							if (current !== null && max) percent = Math.log10(1 + current) / Math.log10(1 + max) * 100;
 						} else {
-							percent = number(item.parts[0].ref) / (item.bar.max || 100) * 100;
+							// Maximum fixe (max) ou lu dans une commande (maxRef, ex. mémoire totale)
+							var maximum = item.bar.maxRef ? number(item.bar.maxRef) : (item.bar.max || 100);
+							percent = maximum ? number(item.parts[0].ref) / maximum * 100 : null;
 						}
 						bar.style.display = (percent === null || hidden) ? 'none' : '';
 						if (percent === null) return;
