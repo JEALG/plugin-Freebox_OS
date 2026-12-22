@@ -1125,7 +1125,7 @@ class Freebox_OS extends eqLogic
 					$select('mode_download', 'mode', __('Mode', __FILE__), 'fas fa-rocket'),
 					$buttons(array(
 						$button('start_dl', 'fas fa-play', __('Tout reprendre', __FILE__), 'start'),
-						$button('stop_dl', 'fas fa-stop', __('Tout arrêter', __FILE__), 'stop'),
+						$button('stop_dl', 'fas fa-stop', __('Tout arrêter', __FILE__), 'danger'),
 					)),
 				));
 				break;
@@ -1232,7 +1232,7 @@ class Freebox_OS extends eqLogic
 							$wpsButtons[] = array('id' => $action->getId(), 'icon' => 'fas fa-link', 'label' => preg_match('/\((.*)\)/', $action->getName(), $match) ? $match[1] : $action->getName(), 'style' => 'start', 'confirm' => null);
 						}
 					}
-					$wpsButtons[] = $button('wifiSessionWPSOff', 'fas fa-unlink', __('Arrêter', __FILE__), 'stop');
+					$wpsButtons[] = $button('wifiSessionWPSOff', 'fas fa-unlink', __('Arrêter', __FILE__), 'danger');
 					$wpsButtons = $buttons($wpsButtons, true);
 					if ($wpsButtons !== null) {
 						$wps = array(
@@ -1370,7 +1370,7 @@ class Freebox_OS extends eqLogic
 				$sections[] = $section('', array(
 					$buttons(array(
 						$button('start', 'fas fa-play', __('Démarrer', __FILE__), 'start'),
-						$button('stop', 'fas fa-stop', __('Arrêter', __FILE__), 'stop', __('Arrêter la VM ?', __FILE__)),
+						$button('stop', 'fas fa-stop', __('Arrêter', __FILE__), 'danger', __('Arrêter la VM ?', __FILE__)),
 						$button('restart', 'fas fa-sync', __('Redémarrer', __FILE__), 'stop', __('Redémarrer la VM ?', __FILE__)),
 					)),
 				));

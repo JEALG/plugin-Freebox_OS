@@ -5,7 +5,8 @@
  *   - des fenêtres outil réseau, planning et pauses planifiées (desktop/modal/).
  * Racine du widget universel : classe fbx-widget, et fbx-mobile en version mobile.
  * Couleurs : vert rgb(150, 201, 39) = valider / actif / débit descendant, bleu rgb(80, 140, 220) = débit montant,
- * orange rgb(240, 160, 60) = attention, rouge rgb(220, 70, 60) = erreur / arrêt, rouge pâle rgb(240, 160, 155) = boutons Arrêter.
+ * orange rgb(240, 160, 60) = attention, rouge rgb(220, 70, 60) = erreur / arrêt, rouge pâle rgb(240, 160, 155) = boutons Redémarrer / Bloquer,
+ * rouge Jeedom var(--al-danger-color) = boutons Arrêter.
  * rgba(var(--contrast-color), x) : gris qui suit le thème Jeedom (clair / sombre).
  * Variables CSS :
  *   - du thème Jeedom : --contrast-color (gris clair / sombre), --logo-primary-color (couleur principale du thème, vert par défaut) ;
@@ -71,7 +72,7 @@
 .fbx-widget .fbx-slider input:disabled { cursor: default; opacity: .6; } /* lecture seule */
 .fbx-widget .fbx-slider span { min-width: 38px; text-align: right; }
 
-/* ---------- Widget universel : boutons, vert (appliquer, démarrer), rouge pâle (arrêter, redémarrer) ---------- */
+/* ---------- Widget universel : boutons, vert (appliquer, démarrer), rouge Jeedom (arrêter), rouge pâle (redémarrer, bloquer) ---------- */
 /* Groupe de boutons côte à côte (ou l'un sous l'autre : fbx-vertical), même largeur */
 .fbx-widget .fbx-buttons { display: flex; gap: 6px; }
 .fbx-widget .fbx-buttons.fbx-vertical { flex-direction: column; }
@@ -80,6 +81,8 @@
 .fbx-widget .btn.fbx-start, .fbx-widget .btn.fbx-stop, .fbx-widget .btn.fbx-apply { color: rgb(22, 26, 31) !important; }
 .fbx-widget .btn.fbx-start, .fbx-widget .btn.fbx-apply { background: rgb(150, 201, 39) !important; border-color: rgb(150, 201, 39) !important; }
 .fbx-widget .btn.fbx-stop { background: rgb(240, 160, 155) !important; border-color: rgb(240, 160, 155) !important; }
+/* Arrêter : rouge du thème Jeedom (variable --al-danger-color du core, clair ou sombre), texte blanc */
+.fbx-widget .btn.fbx-danger { background: var(--al-danger-color, rgb(190, 0, 0)) !important; border-color: var(--al-danger-color, rgb(190, 0, 0)) !important; color: rgb(255, 255, 255) !important; }
 
 /* ---------- Widget universel : listes dépliables (appareils, vacances, pauses planifiées...) ---------- */
 /* Ligne de titre : icône, libellé et flèche à gauche, nombre d'éléments à droite ; clic = déplier */
