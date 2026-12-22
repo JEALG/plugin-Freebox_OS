@@ -221,11 +221,18 @@ function updateConfig()
 	//Info version API 	
 	$FREEBOX_API = 'v16';
 	// Scans à relancer lors de la mise à jour (message si des équipements du groupe changent de version) : valeurs à changer si nécessaire
+	// $Update_EQ_VERSION_xxx à false : version des équipements du groupe (VersionLogicalID) inchangée lors de la mise à jour
 	$Search_standard = true;
 	$widget_eq_standard = true;
+	$Update_EQ_VERSION_standard = true;
+
 	$Search_titles = false;
+	$Search_titles_eqlogic = false;
+	$Update_EQ_VERSION_titles = false;
+
 	$Search_parental = true;
 	$widget_eq_parental = true;
+	$Update_EQ_VERSION_parental = true;
 	$EQ_VERSION = '2.4';
 
 	// Version des équipements (VersionLogicalID) : écrite à la création et à chaque recherche, comparée par updateLogicalID lors de la mise à jour du plugin
@@ -281,5 +288,5 @@ function updateConfig()
 		config::save('FREEBOX_CONFIG_V', $version, 'Freebox_OS');
 	}
 	// Template de widget coché lors de la mise à jour si le scan du groupe est demandé et que son widget l'est aussi
-	return array('standard' => $Search_standard, 'titles' => $Search_titles, 'parental' => $Search_parental, 'widget_standard' => $Search_standard && $widget_eq_standard, 'widget_parental' => $Search_parental && $widget_eq_parental);
+	return array('standard' => $Search_standard, 'titles' => $Search_titles, 'parental' => $Search_parental, 'widget_standard' => $Search_standard && $widget_eq_standard, 'widget_parental' => $Search_parental && $widget_eq_parental, 'version_standard' => $Update_EQ_VERSION_standard, 'version_titles' => $Update_EQ_VERSION_titles, 'version_parental' => $Update_EQ_VERSION_parental);
 }

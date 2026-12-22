@@ -2090,6 +2090,10 @@ class Freebox_OS extends eqLogic
 			}
 			$oldVersion = $eqLogic->getConfiguration('VersionLogicalID', 0);
 			if ($oldVersion == $eq_version) continue;
+			// Version inchangée pour les groupes dont $Update_EQ_VERSION_xxx vaut false dans updateConfig (install.php)
+			foreach ($scans as $key => $info) {
+				if (isset($_search['version_' . $key]) && !$_search['version_' . $key] && in_array($eqLogic->getConfiguration('eq_group'), $info['groups'], true)) continue 2;
+			}
 
 			log::add('Freebox_OS', 'debug', '│ Fonction updateLogicalID : Update eqLogic : ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
 			switch ($type_eq) {
