@@ -308,13 +308,13 @@ $eqLogics = eqLogic::byType($plugin->getId());
 									</div>
 								</div>
 							</div>
-							<!-- Toujours juste sous le cron : Widget dédié, avec sur la même ligne (équipements réseau, classe IPV) Afficher uniquement les connectés -->
+							<!-- Toujours juste sous le cron : Template de widget (la même case que dans la configuration avancée du core), avec sur la même ligne (équipements réseau, classe IPV) Afficher uniquement les connectés -->
 							<div class="form-group DEDICATED_WIDGET">
-								<label class="col-sm-4 control-label">{{Widget dédié}}
-									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget dédié de l'équipement sur le Dashboard et le mobile.}}"></i></sup>
+								<label class="col-sm-4 control-label">{{Template de widget}}
+									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget dédié de l'équipement sur le Dashboard et le mobile. Même option que la case Template de widget de la configuration avancée de l'équipement.}}"></i></sup>
 								</label>
 								<div class="col-sm-6">
-									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="dedicatedWidget" />{{Activer}}</label>
+									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="display" data-l2key="widgetTmpl" />{{Activer}}</label>
 									<label class="checkbox-inline IPV"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="UpdateVisible" />{{Afficher uniquement les connectés}}
 										<sup><i class="fas fa-question-circle" title="{{Cette option permet d'afficher uniquement les équipements connectés sur le Dashboard}}"></i></sup>
 									</label>

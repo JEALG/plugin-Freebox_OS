@@ -482,7 +482,7 @@ class Freebox_OS extends eqLogic
 			log::add('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('SUPPRESSION CRON GLOBAL TITLES', __FILE__))  . ':/fg:');
 		}
 	}
-	public static function AddEqLogic($Name, $_logicalId, $category = null, $tiles = false, $eq_type = null, $eq_action = null, $logicalID_equip = null, $_autorefresh = null, $_Room = null, $Player = null, $eq_group = 'system', $type_save = false, $Player_CONFIG = null, $dedicatedWidget = false)
+	public static function AddEqLogic($Name, $_logicalId, $category = null, $tiles = false, $eq_type = null, $eq_action = null, $logicalID_equip = null, $_autorefresh = null, $_Room = null, $Player = null, $eq_group = 'system', $type_save = false, $Player_CONFIG = null, $widgetTmpl = false)
 	{
 		$EqLogic = self::byLogicalId($_logicalId, 'Freebox_OS');
 		log::add('Freebox_OS', 'debug', ':fg-info:| ' . (__('Création Équipement', __FILE__)) . ' : :/fg:' . $Name . ' ── LogicalID : ' . $_logicalId . ' ── ' . (__('Catégorie', __FILE__)) . ' : ' . $category . ' ── ' . (__('Équipement Type', __FILE__)) . ' : ' . $eq_type . ' ── Logical ID Equip : ' . $logicalID_equip . ' ── Cron : ' . $_autorefresh . ' ── ' . (__('Objet', __FILE__)) . ' : ' . $_Room . ' ── ' . (__('Regroupement', __FILE__)) . ' : ' . $eq_group);
@@ -579,9 +579,10 @@ class Freebox_OS extends eqLogic
 				log::add('Freebox_OS', 'debug', ':fg-info:| ───▶︎ ' . (__('Configuration spécifique pour les players', __FILE__)) .  ' : :/fg:' . $Player_CONFIG['player_ID_MAC'] . ' / ' . $Player_CONFIG['player_API_VERSION']);
 			}
 		}
-		// Équipement avec un widget dédié : option "Widget dédié" activée par défaut
-		if ($dedicatedWidget && $EqLogic->getConfiguration('dedicatedWidget', '') === '') {
-			$EqLogic->setConfiguration('dedicatedWidget', 1);
+		// Équipement avec un widget dédié : option "Template de widget" activée par défaut
+		// (même valeur que la case de la configuration avancée du core : display widgetTmpl)
+		if ($widgetTmpl && $EqLogic->getDisplay('widgetTmpl', '') === '') {
+			$EqLogic->setDisplay('widgetTmpl', 1);
 		}
 		if ($type_save == false) {
 			$EqLogic->save();
@@ -1410,10 +1411,10 @@ class Freebox_OS extends eqLogic
 
 	public function toHtml($_version = 'dashboard')
 	{
-		// Widget dédié sur le Dashboard et le mobile, s'il est activé sur l'équipement (option "Widget dédié")
+		// Widget dédié sur le Dashboard et le mobile, s'il est activé sur l'équipement (option "Template de widget", la même que dans la configuration avancée du core : display widgetTmpl)
 		// Profils du contrôle parental et VM : un équipement par profil / VM (logicalId "parental_<id>" / "VM_<id>"), même widget pour tous
 		$logicalId = in_array($this->getConfiguration('type'), array('parental', 'VM'), true) ? $this->getConfiguration('type') : $this->getLogicalId();
-		if (!in_array($logicalId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'network', 'networkwifiguest'), true) || $this->getConfiguration('dedicatedWidget', 1) != 1 || !in_array(jeedom::versionAlias($_version), array('dashboard', 'mobile'), true)) {
+		if (!in_array($logicalId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'network', 'networkwifiguest'), true) || $this->getDisplay('widgetTmpl', 1) != 1 || !in_array(jeedom::versionAlias($_version), array('dashboard', 'mobile'), true)) {
 			return parent::toHtml($_version);
 		}
 		$replace = $this->preToHtml($_version);
@@ -1887,7 +1888,7 @@ class Freebox_OS extends eqLogic
 		}
 		$this->_oldUpdateVisible = null;
 		// Widget redessiné : cache du widget vidé (commandes enregistrées en direct avec save(true)) puis affichage rafraîchi,
-		// options de l'équipement (Widget dédié, affichage IP, Afficher uniquement les connectés...) prises en compte sans recharger la page
+		// options de l'équipement (Template de widget, affichage IP, Afficher uniquement les connectés...) prises en compte sans recharger la page
 		$this->emptyCacheWidget();
 		$this->refreshWidget();
 	}
@@ -2214,12 +2215,12 @@ class Freebox_OS extends eqLogic
 			}
 			if ($scan !== null) {
 				$eqLogic->setConfiguration('VersionLogicalID', $oldVersion);
-				// Widget dédié coché si demandé pour ce scan ($Search_xxx et $widget_eq_xxx à true dans updateConfig), pour les équipements qui en ont un
+				// Template de widget coché si demandé pour ce scan ($Search_xxx et $widget_eq_xxx à true dans updateConfig), pour les équipements qui en ont un
 				// et seulement si la case n'a jamais été enregistrée (un choix de l'utilisateur, coché ou décoché, est conservé)
 				$widgetId = in_array($eqLogic->getConfiguration('type'), array('parental', 'VM'), true) ? $eqLogic->getConfiguration('type') : $eqLogic->getLogicalId();
-				if (!empty($_search['widget_' . $scan]) && $eqLogic->getConfiguration('dedicatedWidget', '') === '' && in_array($widgetId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM'), true)) {
-					$eqLogic->setConfiguration('dedicatedWidget', 1);
-					log::add('Freebox_OS', 'debug', '│ ' . (__('Widget dédié activé', __FILE__)) . ' - ' . (__('Pour', __FILE__)) . ' : ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
+				if (!empty($_search['widget_' . $scan]) && $eqLogic->getDisplay('widgetTmpl', '') === '' && in_array($widgetId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM'), true)) {
+					$eqLogic->setDisplay('widgetTmpl', 1);
+					log::add('Freebox_OS', 'debug', '│ ' . (__('Template de widget activé', __FILE__)) . ' - ' . (__('Pour', __FILE__)) . ' : ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
 				}
 			}
 			$eqLogic->save(true);

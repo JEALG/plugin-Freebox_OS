@@ -136,6 +136,15 @@ function Freebox_OS_update()
 			UpdateLogicalId($eqLogic, 'wifiPlanningOff', 'use_planningOff', null, null);
 			UpdateLogicalId($eqLogic, 'wifiOn', 'wifiStatutOn', null, null);
 			UpdateLogicalId($eqLogic, 'wifiOff', 'wifiStatutOff', null, null);
+			// Option "Widget dédié" (configuration dedicatedWidget) remplacée par la case "Template de widget" du core (display widgetTmpl)
+			if ($eqLogic->getConfiguration('dedicatedWidget', '') !== '') {
+				if ($eqLogic->getDisplay('widgetTmpl', '') === '') {
+					$eqLogic->setDisplay('widgetTmpl', ($eqLogic->getConfiguration('dedicatedWidget') == 1) ? 1 : 0);
+				}
+				$eqLogic->setConfiguration('dedicatedWidget', null);
+				$eqLogic->save(true);
+				log::add('Freebox_OS', 'debug', '│ ' . __('Template de widget', __FILE__) . ' : ' . $eqLogic->getName() . ' ───▶︎ ' . $eqLogic->getDisplay('widgetTmpl'));
+			}
 		}
 		$eq_version = config::byKey('FREEBOX_EQ_VERSION', 'Freebox_OS');
 		Freebox_OS::updateLogicalID($eq_version, $search);
@@ -271,6 +280,6 @@ function updateConfig()
 		Freebox_OS::resetConfig();
 		config::save('FREEBOX_CONFIG_V', $version, 'Freebox_OS');
 	}
-	// Widget dédié coché lors de la mise à jour si le scan du groupe est demandé et que son widget l'est aussi
+	// Template de widget coché lors de la mise à jour si le scan du groupe est demandé et que son widget l'est aussi
 	return array('standard' => $Search_standard, 'titles' => $Search_titles, 'parental' => $Search_parental, 'widget_standard' => $Search_standard && $widget_eq_standard, 'widget_parental' => $Search_parental && $widget_eq_parental);
 }
