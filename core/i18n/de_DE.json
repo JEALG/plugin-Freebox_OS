@@ -1471,7 +1471,7 @@
     },
     "plugins\/Freebox_OS\/desktop\/modal\/planning.php": {
         "401 - Accès non autorisé": "401 - Nicht autorisierter Zugriff",
-        "Annuler les modifications": "Änderungen verwerfen",
+        "Annuler": "Abbrechen",
         "Appliquer": "Anwenden",
         "Chargement...": "Wird geladen ...",
         "Choisissez un état dans la légende puis cliquez ou glissez sur la grille. Le planning peut être modifié même s\\'il n\\'est pas activé.": "Wählen Sie einen Status aus der Legende aus und klicken oder ziehen Sie dann auf das Raster. Der Zeitplan kann auch dann geändert werden, wenn er nicht aktiviert ist.",

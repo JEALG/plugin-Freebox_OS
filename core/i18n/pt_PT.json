@@ -1471,7 +1471,7 @@
     },
     "plugins\/Freebox_OS\/desktop\/modal\/planning.php": {
         "401 - Accès non autorisé": "401 - Acesso não autorizado",
-        "Annuler les modifications": "Anular as alterações",
+        "Annuler": "Cancelar",
         "Appliquer": "Aplicar",
         "Chargement...": "A carregar...",
         "Choisissez un état dans la légende puis cliquez ou glissez sur la grille. Le planning peut être modifié même s\\'il n\\'est pas activé.": "Escolha um estado na legenda e, em seguida, clique ou arraste na grelha. O horário pode ser alterado mesmo que não esteja ativado.",
