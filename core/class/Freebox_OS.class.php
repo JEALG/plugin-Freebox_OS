@@ -23,12 +23,18 @@ require_once dirname(__FILE__) . '/../../core/php/Freebox_OS.inc.php';
 class Freebox_OS extends eqLogic
 {
 	/*     * *************************Attributs****************************** */
-	// Valeur de « Afficher uniquement les connectés » avant l'enregistrement depuis la page (préfixe _ : non enregistré en base)
+	// Valeur de "Afficher uniquement les connectés" avant l'enregistrement, lue en base dans preSave (préfixe _ : non enregistré en base)
 	private $_oldUpdateVisible = null;
-	// Enregistrement depuis la page de l'équipement : rafraîchissement fait une seule fois dans postAjax (pas à chaque save)
-	private $_ajaxSave = false;
 
 	/*     * ***********************Methode static*************************** */
+	// Dossiers exclus de la sauvegarde Jeedom : icônes des appareils réseau, téléchargées depuis la box à chaque scan
+	public static function backupExclude()
+	{
+		return [
+			'data/img/icons'
+		];
+	}
+
 	public static function deadCmd()
 	{
 		$return = array();
@@ -241,88 +247,64 @@ class Freebox_OS extends eqLogic
 		}
 		return $cron;
 	}
-	/**
-	 * Active et lance le cron démon $_function du plugin (créé s'il n'existe pas).
-	 */
-	public static function cronStart($_function)
+
+	public static function cronDaemon($_function, $_action)
 	{
-		cache::delete('Freebox_OS::cronStop::' . $_function); // demande d'arrêt précédente effacée
-		$cron = self::cronCreate($_function);
-		$cron->setEnable(1);
-		$cron->save();
-		$cron->run();
-	}
-	/**
-	 * Arrêt demandé pour le cron $_function (lu par les boucles bloquantes, ex. Free_WS::run, pour s'arrêter d'elles-mêmes).
-	 */
-	public static function cronStopRequested($_function)
-	{
-		return cache::byKey('Freebox_OS::cronStop::' . $_function)->getValue(0) == 1;
-	}
-	/**
-	 * À appeler par les fonctions des crons démons : si l'arrêt est demandé, le processus se termine de lui-même
-	 * (le démon Jeedom rappelle la fonction en boucle : sans cela, seul un kill l'arrête).
-	 */
-	public static function cronExitIfStopRequested($_function)
-	{
-		if (self::cronStopRequested($_function)) {
-			log::add('Freebox_OS', 'debug', ' OK  ' . __('Arrêt du cron', __FILE__) . ' ' . $_function);
-			exit(0);
+		$stopKey = 'Freebox_OS::cronStop::' . $_function;
+		switch ($_action) {
+			case 'start':
+				cache::delete($stopKey); // demande d'arrêt précédente effacée
+				$cron = self::cronCreate($_function);
+				$cron->setEnable(1);
+				$cron->save();
+				$cron->run();
+				return true;
+			case 'stopRequested':
+				return cache::byKey($stopKey)->getValue(0) == 1;
+			case 'exitIfStopRequested':
+				if (cache::byKey($stopKey)->getValue(0) == 1) {
+					log::add('Freebox_OS', 'debug', ' OK  ' . __('Arrêt du cron', __FILE__) . ' ' . $_function);
+					exit(0);
+				}
+				return false;
 		}
-	}
-	/**
-	 * Arrête le cron $_function du plugin s'il existe (arrêt forcé s'il tourne encore après 3 s).
-	 */
-	public static function cronStop($_function)
-	{
+		// stop / remove
 		$cron = cron::byClassAndFunction('Freebox_OS', $_function);
 		if (!is_object($cron)) {
-			return;
+			return false;
 		}
 		if ($cron->running()) {
-			// 1. Demande d'arrêt : la fonction du démon termine elle-même son processus (cronExitIfStopRequested).
+			// 1. Demande d'arrêt : la fonction du démon termine elle-même son processus (exitIfStopRequested).
 			//    Le cron reste activé pendant l'attente, sinon Jeedom ne rappelle plus la fonction et la demande n'est jamais lue.
-			cache::set('Freebox_OS::cronStop::' . $_function, 1);
+			cache::set($stopKey, 1);
 			$pid = (int) $cron->getPID();
+			// Le processus existe-t-il encore (Linux : /proc/<pid>) ?
+			$alive = function () use ($pid) {
+				return $pid > 0 && file_exists('/proc/' . $pid);
+			};
 			// 2. Attente de la fin du processus (15 s au plus : Free_WS::run lit la demande toutes les 5 s)
-			for ($i = 0; $i < 30 && self::cronProcessAlive($pid); $i++) {
+			for ($i = 0; $i < 30 && $alive(); $i++) {
 				usleep(500000);
 			}
-			if (self::cronProcessAlive($pid)) {
+			if ($alive()) {
 				log::add('Freebox_OS', 'debug', ' KO  ' . __('Arrêt forcé du cron', __FILE__) . ' ' . $_function);
 				$cron->halt();
 			} else {
-				// Processus terminé de lui-même : cron marqué arrêté, sans kill (« kill: No such process »)
+				// Processus terminé de lui-même : cron marqué arrêté, sans kill ("kill: No such process")
 				log::add('Freebox_OS', 'debug', ' OK  ' . __('Cron arrêté', __FILE__) . ' ' . $_function);
 				$cron->setState('stop');
 				$cron->setPID();
 			}
 		}
-		// 3. Désactivé : Jeedom ne le relance pas (réactivé par cronStart)
-		if ($cron->getEnable() != 0) {
+		if ($_action == 'remove') {
+			// 3. Suppression du cron
+			$cron->remove();
+			cache::delete($stopKey);
+		} elseif ($cron->getEnable() != 0) {
+			// 3. Désactivé : Jeedom ne le relance pas (réactivé par start)
 			$cron->setEnable(0);
 			$cron->save();
 		}
-	}
-	/**
-	 * Le processus $_pid existe-t-il encore (Linux : /proc/<pid>) ?
-	 */
-	private static function cronProcessAlive($_pid)
-	{
-		return $_pid > 0 && file_exists('/proc/' . $_pid);
-	}
-	/**
-	 * Arrête et supprime le cron $_function du plugin. Retourne true si un cron a été supprimé.
-	 */
-	public static function cronRemove($_function)
-	{
-		$cron = cron::byClassAndFunction('Freebox_OS', $_function);
-		if (!is_object($cron)) {
-			return false;
-		}
-		self::cronStop($_function); // arrêt seulement s'il tourne
-		$cron->remove();
-		cache::delete('Freebox_OS::cronStop::' . $_function);
 		return true;
 	}
 
@@ -335,35 +317,35 @@ class Freebox_OS extends eqLogic
 		// Arrêt des anciennes tâches et fermeture de la session.
 		self::deamon_stop();
 		// Démarrage du cron FreeboxPUT (envoi des actions vers la box).
-		self::cronStart('FreeboxPUT');
+		self::cronDaemon('FreeboxPUT', 'start');
 
 		// Démarrage du cron Freebox_WebSocket (événements WebSocket).
 		if (self::isWebSocketCompatible()) {
-			self::cronStart('Freebox_WebSocket');
-		} elseif (self::cronRemove('Freebox_WebSocket')) {
+			self::cronDaemon('Freebox_WebSocket', 'start');
+		} elseif (self::cronDaemon('Freebox_WebSocket', 'remove')) {
 			// Box non compatible (plus en mode routeur et sans VM) : suppression du cron s'il existe
 			log::add('Freebox_OS', 'debug', ' OK  ' . __('Suppression du cron Freebox_WebSocket (box non compatible)', __FILE__));
 		}
 		// Démarrage conditionnel du cron FreeboxGET (domotique).
 		if (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK' && config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == '1') {
-			self::cronStart('FreeboxGET');
+			self::cronDaemon('FreeboxGET', 'start');
 		}
 	}
 
 	public static function deamon_stop()
 	{
-		self::cronStop('FreeboxPUT');
+		self::cronDaemon('FreeboxPUT', 'stop');
 		cache::delete("Freebox_OS::actionlist");
-		self::cronStop('Freebox_WebSocket');
+		self::cronDaemon('Freebox_WebSocket', 'stop');
 		// Toujours arrêté s'il existe (même si l'option domotique a été désactivée entre-temps)
-		self::cronStop('FreeboxGET');
+		self::cronDaemon('FreeboxGET', 'stop');
 		$Free_API = new Free_API();
 		$Free_API->close_session();
 	}
 
 	public static function FreeboxPUT()
 	{
-		self::cronExitIfStopRequested('FreeboxPUT');
+		self::cronDaemon('FreeboxPUT', 'exitIfStopRequested');
 		$action = cache::byKey("Freebox_OS::actionlist")->getValue();
 		if (!is_array($action)) {
 			return;
@@ -377,9 +359,12 @@ class Freebox_OS extends eqLogic
 		$value_log = ' ';
 		if ($action[0]['LogicalIdEqLogic'] == 'management') {
 			switch ($action[0]['LogicalId']) {
-				case "sticky_assignToggle":
-				case "always_broadcastToggle":
-				case "ignore_out_of_range_hintToggle":
+				case "sticky_assignOn":
+				case "sticky_assignOff":
+				case "always_broadcastOn":
+				case "always_broadcastOff":
+				case "ignore_out_of_range_hintOn":
+				case "ignore_out_of_range_hintOff":
 					break;
 				case 'host':
 				case 'host_mac':
@@ -399,7 +384,7 @@ class Freebox_OS extends eqLogic
 		}
 
 		log::add('Freebox_OS', 'debug', ':fg-info:' . (__('Action pour l\'action', __FILE__))  . ' : ' . ':/fg:' . $action[0]['Name'] . ' (' . $action[0]['LogicalId'] . ')' . $value_log . 'de l\'équipement : ' . $action[0]['NameEqLogic']);
-		Free_Update::UpdateAction($action[0]['LogicalId'], $action[0]['SubType'], $action[0]['Name'], $action[0]['Value'], $action[0]['Config'], $action[0]['EqLogic'], $action[0]['Options'], $action[0]['This']);
+		Free_Update::UpdateAction($action[0]['LogicalId'], $action[0]['SubType'], $action[0]['Config'], $action[0]['EqLogic'], $action[0]['Options'], $action[0]['This']);
 		$action = cache::byKey("Freebox_OS::actionlist")->getValue();
 		array_shift($action);
 		cache::set("Freebox_OS::actionlist", $action);
@@ -409,10 +394,7 @@ class Freebox_OS extends eqLogic
 		// Écoute des événements WebSocket ; rend la main à la déconnexion, le cron relance ensuite (reconnexion).
 		Free_WS::run();
 	}
-	/**
-	 * Types WebSocket gérés par la box : array('LAN'), array('VM'), array('LAN', 'VM') ou array().
-	 * Lus dans WEBSOCKET_TYPE, rempli par le scan (Free_CreateEq::createEq_Type_Box), obligatoire après la mise à jour.
-	 */
+
 	public static function getWebSocketTypes()
 	{
 		$websocket_type = config::byKey('WEBSOCKET_TYPE', 'Freebox_OS', '');
@@ -421,10 +403,7 @@ class Freebox_OS extends eqLogic
 		}
 		return array_map('trim', explode('+', $websocket_type));
 	}
-	/**
-	 * État du WebSocket pour un type (LAN ou VM), affiché sur la page des équipements concernés.
-	 * status : incompatible (box non compatible pour ce type), stopped (démon / tâche arrêtés), disconnected, connected.
-	 */
+
 	public static function getWebSocketStatus($_type = 'LAN')
 	{
 		$result = array('status' => 'incompatible', 'since' => null, 'last' => null, 'reason' => '');
@@ -450,57 +429,6 @@ class Freebox_OS extends eqLogic
 		}
 		return $result;
 	}
-	/** Rafraîchissement des équipements réseau quand le WebSocket LAN est disponible (2 fois par heure) */
-	const NETWORK_CRON_WEBSOCKET = '*/30 * * * *';
-	// Version des équipements (VersionLogicalID) : mise à la création, comparée par updateLogicalID lors de la mise à jour du plugin
-	const EQ_VERSION = '2.2';
-
-	/**
-	 * Cron de rafraîchissement par défaut des équipements réseau : espacé si le WebSocket LAN met déjà à jour en temps réel.
-	 */
-	public static function networkDefaultCron()
-	{
-		return in_array('LAN', self::getWebSocketTypes()) ? self::NETWORK_CRON_WEBSOCKET : '*/5 * * * *';
-	}
-
-	/**
-	 * Mise à jour du plugin : cron des équipements réseau ramené à 2 fois par heure maximum si le WebSocket LAN est disponible
-	 * (un cron déjà moins fréquent, choisi par l'utilisateur, est conservé).
-	 */
-	public static function updateNetworkCron()
-	{
-		if (!in_array('LAN', self::getWebSocketTypes())) {
-			return;
-		}
-		$logicalinfo = self::getlogicalinfo();
-		foreach (array($logicalinfo['networkID'], $logicalinfo['networkwifiguestID']) as $logicalId) {
-			$eqLogic = eqLogic::byLogicalId($logicalId, 'Freebox_OS');
-			if (!is_object($eqLogic)) {
-				continue;
-			}
-			$autorefresh = $eqLogic->getConfiguration('autorefresh', '*/5 * * * *');
-			// Nombre d'exécutions sur une heure
-			$runs = 0;
-			try {
-				$cron = new Cron\CronExpression($autorefresh, new Cron\FieldFactory);
-				$date = new DateTime('today 00:00');
-				for ($i = 0; $i < 60; $i++) {
-					if ($cron->isDue($date)) {
-						$runs++;
-					}
-					$date->modify('+1 minute');
-				}
-			} catch (Exception $e) {
-				$runs = 60; // expression invalide : remplacée
-			}
-			if ($runs > 2) {
-				$eqLogic->setConfiguration('autorefresh', self::NETWORK_CRON_WEBSOCKET);
-				$eqLogic->save(true);
-				log::add('Freebox_OS', 'debug', '│ ' . __('WebSocket actif : rafraîchissement espacé pour', __FILE__) . ' ' . $eqLogic->getName() . ' : ' . $autorefresh . ' ───▶︎ ' . self::NETWORK_CRON_WEBSOCKET);
-			}
-		}
-	}
-
 	/**
 	 * La box peut-elle utiliser le WebSocket (au moins un type LAN ou VM).
 	 * Utilisé par install.php (mise à jour) et deamon_start pour créer ou supprimer le cron Freebox_WebSocket.
@@ -511,13 +439,13 @@ class Freebox_OS extends eqLogic
 	}
 	public static function FreeboxGET()
 	{
-		self::cronExitIfStopRequested('FreeboxGET');
+		self::cronDaemon('FreeboxGET', 'exitIfStopRequested');
 		try {
 			Free_Refresh::RefreshInformation('Tiles_global');
 			// Pause de 15 s entre deux mises à jour, par pas d'1 s : une demande d'arrêt est prise en compte aussitôt
 			for ($i = 0; $i < 15; $i++) {
 				sleep(1);
-				self::cronExitIfStopRequested('FreeboxGET');
+				self::cronDaemon('FreeboxGET', 'exitIfStopRequested');
 			}
 		} catch (Exception $exc) {
 			log::add('Freebox_OS', 'error', '[CRITICAL] - ' . __('ERREUR CRON UPDATE TILES/NODE ', __FILE__));
@@ -540,27 +468,18 @@ class Freebox_OS extends eqLogic
 		config::save('TYPE_FREEBOX_TILES', "", 'Freebox_OS');
 		log::add('Freebox_OS', 'debug', 'RESET [  OK  ]');
 	}
-	public static function EqLogic_ID($Name, $_logicalId)
-	{
-		$EqLogic = self::byLogicalId($_logicalId, 'Freebox_OS');
-		log::add('Freebox_OS', 'debug', '───▶︎ Name : ' . $Name . ' -- LogicalID : ' . $_logicalId);
-		return $EqLogic;
-	}
+	/**
+	 * Désactive l'équipement $EqLogic (s'il est donné) et, avec $TILES, supprime le cron global de la domotique (FreeboxGET).
+	 */
 	public static function DisableEqLogic($EqLogic, $TILES = false)
 	{
-		$logicalinfo = Freebox_OS::getlogicalinfo();
-		if ($EqLogic != null) {
+		if (is_object($EqLogic)) {
 			log::add('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('DESACTIVATION DE', __FILE__)) . ' : ' . $EqLogic->getname() . ':/fg:');
-			if (!is_object($EqLogic->getLogicalId())) {
-				$EqLogic->setIsEnable(0);
-				$EqLogic->save(true);
-				//log::add('Freebox_OS', 'debug', '[  OK  ] - FIN DE DESACTIVATION DE : ' . $EqLogic->getname());
-			}
+			$EqLogic->setIsEnable(0);
+			$EqLogic->save(true);
 		}
-		if ($TILES == true) {
-			if (self::cronRemove('FreeboxGET')) {
-				log::add('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('SUPPRESSION CRON GLOBAL TITLES', __FILE__))  . ':/fg:');
-			}
+		if ($TILES == true && self::cronDaemon('FreeboxGET', 'remove')) {
+			log::add('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('SUPPRESSION CRON GLOBAL TITLES', __FILE__))  . ':/fg:');
 		}
 	}
 	public static function AddEqLogic($Name, $_logicalId, $category = null, $tiles = false, $eq_type = null, $eq_action = null, $logicalID_equip = null, $_autorefresh = null, $_Room = null, $Player = null, $eq_group = 'system', $type_save = false, $Player_CONFIG = null, $dedicatedWidget = false)
@@ -616,7 +535,7 @@ class Freebox_OS extends eqLogic
 		}
 		$EqLogic->setConfiguration('logicalID', $_logicalId);
 		// Version de l'équipement écrite pour tous les équipements, à la création comme à chaque recherche
-		$EqLogic->setConfiguration('VersionLogicalID', self::EQ_VERSION);
+		$EqLogic->setConfiguration('VersionLogicalID', config::byKey('FREEBOX_EQ_VERSION', 'Freebox_OS'));
 		$_autorefresh_actuel = $EqLogic->getConfiguration('autorefresh');
 
 		if ($tiles === true) {
@@ -1012,7 +931,7 @@ class Freebox_OS extends eqLogic
 	public function postInsert() {}
 
 	/**
-	 * Widget universel (template "freebox") : description de l'équipement, dessinée par le template.
+	 * Widget universel (template "eqLogic_freebox") : description de l'équipement, dessinée par le template.
 	 * En-tête (icône ou image, titre, sous-titre, badge) puis parties, chacune avec des éléments :
 	 * info (une ou plusieurs valeurs, barre facultative), toggle, select, slider, buttons, list (liste dépliable).
 	 * Valeurs : {id, value} de la commande info, suivies en direct par le template.
@@ -1133,15 +1052,19 @@ class Freebox_OS extends eqLogic
 						($r = $ref($cmd('info', 'accepted_new'))) ? array('ref' => $r) : null,
 						($r = $ref($cmd('info', 'voicemail_list_new'))) ? array('ref' => $r, 'lines' => true) : null,
 					))),
-					'color' => 'danger', 'hideZero' => true, 'title' => __('Nouveaux appels et messages non lus', __FILE__),
+					'color' => 'danger',
+					'hideZero' => true,
+					'title' => __('Nouveaux appels et messages non lus', __FILE__),
 				));
 				// Groupes d'appels : nombre (déjà vus + nouveaux), lignes nouvelles en gras
 				$calls = array();
-				foreach (array(
-					'missed' => array(__('Manqués', __FILE__), 'icon techno-phone1 icon_red'),
-					'accepted' => array(__('Reçus', __FILE__), 'icon techno-phone3 icon_blue'),
-					'outgoing' => array(__('Émis', __FILE__), 'icon techno-phone2 icon_green'),
-				) as $type => $group) {
+				foreach (
+					array(
+						'missed' => array(__('Manqués', __FILE__), 'icon techno-phone1 icon_red'),
+						'accepted' => array(__('Reçus', __FILE__), 'icon techno-phone3 icon_blue'),
+						'outgoing' => array(__('Émis', __FILE__), 'icon techno-phone2 icon_green'),
+					) as $type => $group
+				) {
 					$lines = array(array('ref' => $ref($cmd('info', 'list' . $type)), 'bold' => false));
 					$counts = array($ref($cmd('info', $type)));
 					if ($type != 'outgoing') {
@@ -1168,23 +1091,29 @@ class Freebox_OS extends eqLogic
 					array('ref' => $ref($cmd('info', 'conn_ready')), 'map' => array('1' => __('Connexion prête', __FILE__), '0' => __('Connexion indisponible', __FILE__))),
 					array('ref' => $ref($cmd('info', 'throttling_is_scheduled')), 'map' => array('1' => __('Planning actif', __FILE__), '0' => '')),
 				), 'badge' => ($downloading !== null) ? array('sum' => array(array('ref' => $downloading)), 'color' => 'info', 'hideZero' => true, 'title' => __('Téléchargements en cours', __FILE__)) : null);
-				$sections[] = $section(__('Vitesses', __FILE__), array(
-					$info('rx_rate', __('Réception', __FILE__), 'fas fa-arrow-down icon_green'),
-					$info('tx_rate', __('Émission', __FILE__), 'fas fa-arrow-up icon_blue'),
-				));
+				// Vitesses : barre de remplissage par rapport au débit max de la ligne (équipement Connexion)
+				$connexion = eqLogic::byLogicalId('connexion', 'Freebox_OS');
+				$speeds = array();
+				foreach (array('rx_rate' => array('bandwidth_down', __('Réception', __FILE__), 'fas fa-arrow-down icon_green', false), 'tx_rate' => array('bandwidth_up', __('Émission', __FILE__), 'fas fa-arrow-up icon_blue', true)) as $rate => $item) {
+					$max = is_object($connexion) ? $connexion->getCmd('info', $item[0]) : null;
+					$speeds[] = $info($rate, $item[1], $item[2], array(), is_object($max) ? array('bar' => array('rate' => true, 'up' => $item[3], 'maxRef' => $ref($max), 'maxUnit' => $max->getUnite())) : array());
+				}
+				$sections[] = $section(__('Vitesses', __FILE__), $speeds);
 				// Tâches : le total toujours affiché, les autres lignes seulement si elles ne sont pas à 0
 				$tasks = array($info('nb_tasks', __('Total', __FILE__)));
-				foreach (array(
-					'nb_tasks_active' => __('Actives', __FILE__),
-					'nb_tasks_downloading' => __('En cours', __FILE__),
-					'nb_tasks_queued' => __('En attente', __FILE__),
-					'nb_tasks_checking' => __('En vérification', __FILE__),
-					'nb_tasks_extracting' => __('En extraction', __FILE__),
-					'nb_tasks_repairing' => __('En réparation', __FILE__),
-					'nb_tasks_stopped' => __('Stoppées', __FILE__),
-					'nb_tasks_error' => __('En erreur', __FILE__),
-					'nb_tasks_done' => __('Terminées', __FILE__),
-				) as $task => $label) {
+				foreach (
+					array(
+						'nb_tasks_active' => __('Actives', __FILE__),
+						'nb_tasks_downloading' => __('En cours', __FILE__),
+						'nb_tasks_queued' => __('En attente', __FILE__),
+						'nb_tasks_checking' => __('En vérification', __FILE__),
+						'nb_tasks_extracting' => __('En extraction', __FILE__),
+						'nb_tasks_repairing' => __('En réparation', __FILE__),
+						'nb_tasks_stopped' => __('Stoppées', __FILE__),
+						'nb_tasks_error' => __('En erreur', __FILE__),
+						'nb_tasks_done' => __('Terminées', __FILE__),
+					) as $task => $label
+				) {
 					$tasks[] = $info($task, $label, '', array(), array('hideZero' => true));
 				}
 				$sections[] = $section(__('Tâches', __FILE__), $tasks);
@@ -1281,12 +1210,16 @@ class Freebox_OS extends eqLogic
 				$head = array('icon' => 'fas fa-wifi', 'title' => __('Wifi', __FILE__), 'sub' => array(), 'badge' => empty($devices) ? null : array('sum' => $devices, 'color' => 'info', 'title' => __('Appareils connectés', __FILE__)));
 				$sections[] = $section('', array(
 					$toggle('wifiStatut', 'wifiStatutOn', 'wifiStatutOff', __('Wifi', __FILE__), 'fas fa-wifi'),
-					$toggle('use_planning', 'use_planningOn', 'use_planningOff', __('Planification', __FILE__), 'fas fa-calendar-alt'),
 					$toggle('power_saving', 'power_savingOn', 'power_savingOff', __('Mode Éco-WiFi', __FILE__), 'fas fa-leaf'),
 				));
+				// Planification : interrupteur et type de mise en veille (modifiable même si la planification est désactivée)
+				$planning = $toggle('use_planning', 'use_planningOn', 'use_planningOff', __('Planification', __FILE__), 'fas fa-calendar-alt');
+				$standby = $select('mode_planning', 'planning_mode', __('Type de mise en veille', __FILE__), 'fas fa-moon');
+				// Outil : fenêtre du planning Wifi en grille (desktop/modal/planning.php), avec les mêmes réglages
+				$planningTool = array('icon' => 'fas fa-calendar-alt', 'label' => __('Planning Wifi', __FILE__), 'modal' => 'planning&type=wifi&id=' . $this->getId(), 'width' => 900, 'height' => 560);
+				$sections[] = $section(__('Planification', __FILE__), array($planning, $standby), array($planningTool));
 				$sections[] = $section(__('Cartes Wifi', __FILE__), $cards);
 				$sections[] = $section('', array(
-					$select('mode_planning', 'planning_mode', __('Veille planifiée', __FILE__), 'fas fa-moon'),
 					$select('mode_steering_level', 'steering_level', __('Steering', __FILE__), 'fas fa-random'),
 				));
 				// WPS : état, une commande de démarrage par réseau (vert), arrêt de toutes les sessions (rouge pâle)
@@ -1385,17 +1318,28 @@ class Freebox_OS extends eqLogic
 						'webonly' => array(__('Navigation web uniquement', __FILE__), 'warning'),
 					));
 				}
-				$sections[] = $section('', array(
-					$buttons(array(
-						$button('allowed', 'fas fa-user-check', __('Autoriser', __FILE__), 'start'),
-						$button('denied', 'fas fa-user-lock', __('Bloquer', __FILE__), 'stop'),
-					)),
-					$select('tempDenied', null, __('Autoriser / bloquer pendant', __FILE__), 'fas fa-user-clock', __('-- Choisir --', __FILE__)),
-				));
+				// Durée choisie dans le widget (sans envoi), puis Autoriser / Bloquer : mode temporaire de cette durée, sans durée : mode permanent
+				$duration = $select('tempDenied', null, __('Durée', __FILE__), 'fas fa-user-clock', __('Sans limite', __FILE__));
+				$allowed = $button('allowed', 'fas fa-user-check', __('Autoriser', __FILE__), 'start');
+				$denied = $button('denied', 'fas fa-user-lock', __('Bloquer', __FILE__), 'stop');
+				if ($duration !== null) {
+					$duration['local'] = 'duration';
+					if ($allowed !== null) $allowed['temp'] = array('id' => $duration['id'], 'input' => 'duration', 'mode' => 'allowed');
+					if ($denied !== null) $denied['temp'] = array('id' => $duration['id'], 'input' => 'duration', 'mode' => 'denied');
+				}
+				// Bouton "Pauses planifiées" : fenêtre des pauses du profil (desktop/modal/planning.parental.php), lecture seule pour les non-administrateurs
+				$planning = array('icon' => 'fas fa-calendar-alt', 'label' => __('Pauses planifiées', __FILE__), 'modal' => 'planning.parental&id=' . $this->getId(), 'width' => 780, 'height' => 720);
+				$sections[] = $section(__('Accès', __FILE__), array($duration, $buttons(array($allowed, $denied))), array($planning));
+				// Chrono de l'autorisation / du blocage temporaire (commande masquée, affichée seulement pendant le mode temporaire)
+				$until = $cmd('info', 'override_until', true);
+				if (is_object($until)) {
+					$sections[count($sections) - 1]['items'][] = array('type' => 'info', 'label' => __('Temps restant', __FILE__), 'icon' => 'fas fa-hourglass-half', 'parts' => array(array('ref' => $ref($until), 'countdown' => true)), 'hideEmpty' => true);
+				}
 				// Texte de la Freebox quand la liste est vide : ligne ignorée
 				$sections[] = $section('', array(
 					$list(__('Appareils', __FILE__), 'fas fa-laptop', array(array('ref' => $ref($cmd('info', 'macs')), 'bold' => false)), null, null, array('Aucun appareil associé au profil', __('Aucun appareil associé au profil', __FILE__))),
 					$list(__('Vacances', __FILE__), 'fas fa-umbrella-beach', array(array('ref' => $ref($cmd('info', 'cdayranges')), 'bold' => false)), null, null, array('Aucune période de Vacances associées au profil', __('Aucune période de Vacances associées au profil', __FILE__))),
+					$list(__('Pauses planifiées', __FILE__), 'fas fa-calendar-alt', array(array('ref' => $ref($cmd('info', 'rules')), 'bold' => false, 'flag' => array('off' => array_values(array_unique(array(' - désactivée', ' - ' . __('désactivée', __FILE__)))), 'iconOff' => 'fas fa-times icon_red', 'iconOn' => 'fas fa-check fbx-ok'))), null, null, array('Aucune pause planifiée', __('Aucune pause planifiée', __FILE__))),
 				));
 				break;
 
@@ -1469,11 +1413,11 @@ class Freebox_OS extends eqLogic
 			return (is_object($cmd) && $cmd->getIsVisible() == 1) ? $cmd : null;
 		};
 
-		// Widget universel (template "freebox") : Système, Téléphone, Téléchargements, Freebox débits, Wifi, Afficheur LCD, Disques, Contrôle parental, VM
+		// Widget universel (template "eqLogic_freebox") : Système, Téléphone, Téléchargements, Freebox débits, Wifi, Afficheur LCD, Disques, Contrôle parental, VM
 		if (in_array($logicalId, array('system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM'), true)) {
 			$data = $this->widgetDescription($logicalId);
 			$replace['#fbx_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
-			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'freebox', 'Freebox_OS')));
+			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'eqLogic_freebox', 'Freebox_OS')));
 		}
 
 		// Partages réseau, regroupés comme dans Freebox OS (Partages Windows, Partages Mac, FTP) : un interrupteur par réglage (commande info + commandes Activer / Désactiver)
@@ -1481,25 +1425,21 @@ class Freebox_OS extends eqLogic
 			$switches = array();
 			$active = 0;
 			$shares = 0;
-			foreach (array(
-				'file_share_enabled' => array('windows', true, 'fas fa-folder-open', __('Partage de fichiers', __FILE__)),
-				'print_share_enabled' => array('windows', true, 'fas fa-print', __('Partage d\'imprimante', __FILE__)),
-				'smbv2_enabled' => array('windows', false, 'fab fa-creative-commons-share', __('SMB2 - SMB3', __FILE__)),
-				'logon_enabled' => array('windows', false, 'fas fa-key', __('Authentification', __FILE__)),
-				'mac_share_enabled' => array('mac', true, 'fas fa-folder-open', __('Partage de fichiers', __FILE__)),
-				'guest_allow' => array('mac', false, 'fab fa-slideshare', __('Accès invité', __FILE__)),
-				'FTP_enabled' => array('ftp', true, 'fas fa-handshake', __('Serveur FTP', __FILE__)),
-				'tftp_enabled' => array('tftp', true, 'fas fa-server', __('Serveur TFTP', __FILE__)),
-			) as $option => $item) {
+			foreach (
+				array(
+					'file_share_enabled' => array('windows', true, 'fas fa-folder-open', __('Partage de fichiers', __FILE__)),
+					'print_share_enabled' => array('windows', true, 'fas fa-print', __('Partage d\'imprimante', __FILE__)),
+					'smbv2_enabled' => array('windows', false, 'fab fa-creative-commons-share', __('SMB2 - SMB3', __FILE__)),
+					'logon_enabled' => array('windows', false, 'fas fa-key', __('Authentification', __FILE__)),
+					'mac_share_enabled' => array('mac', true, 'fas fa-folder-open', __('Partage de fichiers', __FILE__)),
+					'guest_allow' => array('mac', false, 'fab fa-slideshare', __('Accès invité', __FILE__)),
+					'FTP_enabled' => array('ftp', true, 'fas fa-handshake', __('Serveur FTP', __FILE__)),
+					'tftp_enabled' => array('tftp', true, 'fas fa-server', __('Serveur TFTP', __FILE__)),
+				) as $option => $item
+			) {
 				$state = $this->getCmd('info', $option);
 				$on = $visibleCmd('action', $option . 'On');
 				$off = $visibleCmd('action', $option . 'Off');
-				// Une seule commande "Basculer" (Serveur TFTP) : utilisée pour activer et désactiver
-				$toggle = $visibleCmd('action', $option . 'Toggle');
-				if (is_object($toggle)) {
-					$on = $toggle;
-					$off = $toggle;
-				}
 				if (!is_object($state) || !is_object($on) || !is_object($off)) {
 					continue;
 				}
@@ -1526,10 +1466,12 @@ class Freebox_OS extends eqLogic
 				}
 			}
 			// Infos sous le titre : Partages Windows (groupe de travail, utilisateur), Partages Mac (utilisateur)
-			foreach (array(
-				'windows' => array('workgroup' => __('Groupe de travail', __FILE__), 'logon_user' => __('Utilisateur', __FILE__)),
-				'mac' => array('login_name' => __('Utilisateur', __FILE__)),
-			) as $group => $infos) {
+			foreach (
+				array(
+					'windows' => array('workgroup' => __('Groupe de travail', __FILE__), 'logon_user' => __('Utilisateur', __FILE__)),
+					'mac' => array('login_name' => __('Utilisateur', __FILE__)),
+				) as $group => $infos
+			) {
 				// Toutes les infos du groupe sur une seule ligne
 				$parts = array();
 				foreach ($infos as $info => $label) {
@@ -1543,15 +1485,17 @@ class Freebox_OS extends eqLogic
 			}
 			// Partages actifs / partages (en-tête)
 			$replace['#share_badge#'] = $esc($active . ' / ' . $shares);
-			foreach (array(
-				'title' => __('Partages réseau', __FILE__),
-				'badge' => __('Partages actifs', __FILE__),
-				'windows' => __('Partages Windows', __FILE__),
-				'mac' => __('Partages Mac', __FILE__),
-				'finder' => __('Icône finder', __FILE__),
-				'ftp' => __('FTP', __FILE__),
-				'tftp' => __('TFTP', __FILE__),
-			) as $key => $text) {
+			foreach (
+				array(
+					'title' => __('Partages réseau', __FILE__),
+					'badge' => __('Partages actifs', __FILE__),
+					'windows' => __('Partages Windows', __FILE__),
+					'mac' => __('Partages Mac', __FILE__),
+					'finder' => __('Icône finder', __FILE__),
+					'ftp' => __('FTP', __FILE__),
+					'tftp' => __('TFTP', __FILE__),
+				) as $key => $text
+			) {
 				$replace['#txt_' . $key . '#'] = $esc($text);
 			}
 			$text = array(
@@ -1575,7 +1519,7 @@ class Freebox_OS extends eqLogic
 				$users[$group] = is_object($cmd) ? trim((string) $cmd->execCmd()) : '';
 			}
 			$replace['#share_data#'] = $esc(str_replace('#', '\\u0023', json_encode(array('switches' => $switches, 'finder' => $finder, 'users' => $users, 'admin' => isConnect('admin') ? 1 : 0, 'txt' => $text), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
-			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'netshare', 'Freebox_OS')));
+			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'eqLogic_netshare', 'Freebox_OS')));
 		}
 		// Largeur automatique de Jeedom trop étroite pour le widget
 		if ($replace['#width#'] == '230px') {
@@ -1661,17 +1605,20 @@ class Freebox_OS extends eqLogic
 		}
 		unset($item);
 
-		// Options DHCP : état (info binaire) et commande « Basculer »
+		// Options DHCP : état (info binaire) et commandes On / Off
 		$dhcp = array();
-		foreach (array(
-			'sticky_assign' => __('Assignation IP fixe par machine', __FILE__),
-			'always_broadcast' => __('Forcer la réponse en broadcast', __FILE__),
-			'ignore_out_of_range_hint' => __('Ignorer les requêtes hors de la plage', __FILE__),
-		) as $option => $label) {
+		foreach (
+			array(
+				'sticky_assign' => __('Assignation IP fixe par machine', __FILE__),
+				'always_broadcast' => __('Forcer la réponse en broadcast', __FILE__),
+				'ignore_out_of_range_hint' => __('Ignorer les requêtes hors de la plage', __FILE__),
+			) as $option => $label
+		) {
 			$state = $cmdId('info', $option);
-			$toggle = is_object($visibleCmd('action', $option . 'Toggle')) ? $cmdId('action', $option . 'Toggle') : '';
-			if ($state !== '' && $toggle !== '') {
-				$dhcp[] = array('state' => $state, 'toggle' => $toggle, 'value' => ($cmdValue($option) == 1) ? 1 : 0, 'label' => $label);
+			$on = is_object($visibleCmd('action', $option . 'On')) ? $cmdId('action', $option . 'On') : '';
+			$off = is_object($visibleCmd('action', $option . 'Off')) ? $cmdId('action', $option . 'Off') : '';
+			if ($state !== '' && $on !== '' && $off !== '') {
+				$dhcp[] = array('state' => $state, 'on' => $on, 'off' => $off, 'value' => ($cmdValue($option) == 1) ? 1 : 0, 'label' => $label);
 			}
 		}
 		$leasesCmd = $visibleCmd('info', 'list_DHCP');
@@ -1737,19 +1684,21 @@ class Freebox_OS extends eqLogic
 			$replace['#mgt_sub#'] .= '<span class="fbxM-muted">' . $esc($label) . ' : <span class="fbxM-value">' . $esc($value) . '</span></span>';
 		}
 		$replace['#mgt_badge#'] = is_object($leasesCmd) ? '<span class="label label-info">' . $esc(sprintf(__('%d IP fixes', __FILE__), ($leases === '') ? 0 : count(explode('|', $leases)))) . '</span>' : '';
-		foreach (array(
-			'title' => __('Gestion réseau', __FILE__),
-			'device' => __('Appareil', __FILE__),
-			'search' => __('Rechercher : nom, adresse MAC ou IP', __FILE__),
-			'action' => __('Action', __FILE__),
-			'apply' => __('Appliquer', __FILE__),
-			'dhcp' => __('Options DHCP', __FILE__),
-		) as $key => $text) {
+		foreach (
+			array(
+				'title' => __('Gestion réseau', __FILE__),
+				'device' => __('Appareil', __FILE__),
+				'search' => __('Rechercher : nom, adresse MAC ou IP', __FILE__),
+				'action' => __('Action', __FILE__),
+				'apply' => __('Appliquer', __FILE__),
+				'dhcp' => __('Options DHCP', __FILE__),
+			) as $key => $text
+		) {
 			$replace['#txt_' . $key . '#'] = $esc($text);
 		}
 		// Pas de # dans les valeurs : template_replace remplacerait ce qui ressemble à une clé
 		$replace['#mgt_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
-		return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'management', 'Freebox_OS')));
+		return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'eqLogic_management', 'Freebox_OS')));
 	}
 
 	public function preSave()
@@ -1760,6 +1709,12 @@ class Freebox_OS extends eqLogic
 				$parametre["enabled"] = $this->getIsEnable();
 				$parametre["password"] = $this->getConfiguration('password');
 				$Free_API->airmedia('config', $parametre, null);
+				break;
+			case 'network':
+			case 'networkwifiguest':
+				// Ancienne valeur de "Afficher uniquement les connectés" (comparée dans postSave)
+				$old = self::byId($this->getId());
+				$this->_oldUpdateVisible = is_object($old) ? (bool) $old->getConfiguration('UpdateVisible') : null;
 				break;
 		}
 	}
@@ -1802,9 +1757,10 @@ class Freebox_OS extends eqLogic
 			}
 		}
 
-		// Depuis la page de l'équipement, le core peut enregistrer plusieurs fois : rafraîchissement unique dans postAjax
-		if (!$this->_ajaxSave) {
-			$this->refreshAfterSave();
+		// Rafraîchissement après enregistrement (équipement désactivé : RefreshInformation ne le met pas à jour), sauf tiles gérés par le cron global
+		if (!(($this->getConfiguration('eq_group') == 'nodes' || $this->getConfiguration('eq_group') == 'tiles') && (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK' && config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == 1))) {
+			Free_Refresh::RefreshInformation($this->getId());
+			log::add('Freebox_OS', 'debug', '───────────────────────────────────────────');
 		}
 
 		$createRefreshCmd = true;
@@ -1827,6 +1783,27 @@ class Freebox_OS extends eqLogic
 			$refresh->setEqLogic_id($this->getId());
 			$refresh->save();
 		}
+
+		// Équipements réseau : option "Afficher uniquement les connectés" modifiée
+		$updateVisible = (bool) $this->getConfiguration('UpdateVisible');
+		if (($this->getLogicalId() == 'network' || $this->getLogicalId() == 'networkwifiguest') && $this->_oldUpdateVisible !== null && $this->_oldUpdateVisible !== $updateVisible) {
+			// Option cochée : seuls les appareils connectés restent visibles ; décochée : tous les appareils redeviennent visibles
+			$changed = 0;
+			foreach ($this->getCmd('info') as $cmd) {
+				if ((string) $cmd->getConfiguration('host_type', '') === '' && (string) $cmd->getConfiguration('mac_address', '') === '') {
+					continue; // pas une commande d'appareil
+				}
+				$visible = $updateVisible ? (((int) $cmd->execCmd() === 1) ? 1 : 0) : 1;
+				if ((int) $cmd->getIsVisible() !== $visible) {
+					$cmd->setIsVisible($visible);
+					$cmd->save(true);
+					$changed++;
+				}
+			}
+			log::add('Freebox_OS', 'debug', '───▶︎ ' . __('Afficher uniquement les connectés', __FILE__) . ' : ' . ($updateVisible ? __('actif', __FILE__) : __('non actif', __FILE__)) . ' - ' . __('commandes modifiées', __FILE__) . ' : ' . $changed);
+			$this->refreshWidget();
+		}
+		$this->_oldUpdateVisible = null;
 	}
 
 	public function preUpdate()
@@ -1843,56 +1820,6 @@ class Freebox_OS extends eqLogic
 	}
 
 	public function postUpdate() {}
-
-	// Appelé par le core avant l'application des valeurs de la page : mémorise l'ancienne valeur de l'option
-	public function preAjax()
-	{
-		$this->_oldUpdateVisible = (bool) $this->getConfiguration('UpdateVisible');
-		$this->_ajaxSave = true;
-	}
-
-	// Rafraîchissement après enregistrement (sauf tiles gérés par le cron global)
-	private function refreshAfterSave()
-	{
-		if (!$this->getIsEnable()) {
-			return;
-		}
-		if (($this->getConfiguration('eq_group') == 'nodes' || $this->getConfiguration('eq_group') == 'tiles') && (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK' && config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == 1)) {
-			return;
-		}
-		Free_Refresh::RefreshInformation($this->getId());
-		log::add('Freebox_OS', 'debug', '───────────────────────────────────────────');
-	}
-
-	// Appelé par le core après l'enregistrement de l'équipement et de ses commandes
-	public function postAjax()
-	{
-		// Un seul rafraîchissement pour l'enregistrement depuis la page (postSave l'a laissé passer)
-		$this->_ajaxSave = false;
-		$this->refreshAfterSave();
-		if ($this->getLogicalId() != 'network' && $this->getLogicalId() != 'networkwifiguest') {
-			return;
-		}
-		$updateVisible = (bool) $this->getConfiguration('UpdateVisible');
-		if ($this->_oldUpdateVisible === null || $this->_oldUpdateVisible === $updateVisible) {
-			return;
-		}
-		// Option cochée : seuls les appareils connectés restent visibles ; décochée : tous les appareils redeviennent visibles
-		$changed = 0;
-		foreach ($this->getCmd('info') as $cmd) {
-			if ((string) $cmd->getConfiguration('host_type', '') === '' && (string) $cmd->getConfiguration('mac_address', '') === '') {
-				continue; // pas une commande d'appareil
-			}
-			$visible = $updateVisible ? (((int) $cmd->execCmd() === 1) ? 1 : 0) : 1;
-			if ((int) $cmd->getIsVisible() !== $visible) {
-				$cmd->setIsVisible($visible);
-				$cmd->save(true);
-				$changed++;
-			}
-		}
-		log::add('Freebox_OS', 'debug', '───▶︎ ' . __('Afficher uniquement les connectés', __FILE__) . ' : ' . ($updateVisible ? __('actif', __FILE__) : __('non actif', __FILE__)) . ' - ' . __('commandes modifiées', __FILE__) . ' : ' . $changed);
-		$this->refreshWidget();
-	}
 
 	public function preRemove() {}
 
@@ -2033,12 +1960,18 @@ class Freebox_OS extends eqLogic
 		}
 		return $API_version;
 	}
-	public static function updateLogicalID($eq_version, $_update = false)
+	public static function updateLogicalID($eq_version, $_search = array())
 	{
 		$eqLogics = eqLogic::byType('Freebox_OS');
 		$logicalinfo = Freebox_OS::getlogicalinfo();
-		$parentalMessage = false; // message "relancer la recherche du contrôle parental" ajouté une seule fois
-		$standardMessage = false; // message "relancer le scan des équipements standards" ajouté une seule fois
+		// Scans demandés dans updateConfig (install.php) : les équipements de ces groupes gardent leur version jusqu'au scan
+		// (AddEqLogic écrit alors la nouvelle version) et un seul message par scan est ajouté
+		$scans = array(
+			'standard' => array('groups' => array('system'), 'message' => __('Équipements standards : relancer le scan des équipements standards pour créer les nouvelles commandes et mettre à jour les équipements', __FILE__)),
+			'parental' => array('groups' => array('parental_controls'), 'message' => __('Contrôle parental : relancer le scan du contrôle parental pour mettre à jour les équipements', __FILE__)),
+			'titles' => array('groups' => array('tiles', 'tiles_SP', 'nodes'), 'message' => __('Équipements Tiles : relancer le scan des Tiles pour créer les nouvelles commandes et mettre à jour les équipements', __FILE__)),
+		);
+		$messages = array();
 		if ($eq_version == 2) {
 			if (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK') {
 				if (!is_object(config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS'))) {
@@ -2063,7 +1996,8 @@ class Freebox_OS extends eqLogic
 			} else {
 				$type_eq = $eqLogic->getLogicalId();
 			}
-			if ($eqLogic->getConfiguration('VersionLogicalID', 0) == $eq_version) continue;
+			$oldVersion = $eqLogic->getConfiguration('VersionLogicalID', 0);
+			if ($oldVersion == $eq_version) continue;
 
 			log::add('Freebox_OS', 'debug', '│ Fonction updateLogicalID : Update eqLogic : ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
 			switch ($type_eq) {
@@ -2115,11 +2049,6 @@ class Freebox_OS extends eqLogic
 				case 'parental_controls':
 					//Pour les contrôles parentaux
 					$eqLogic->setConfiguration('VersionLogicalID', $eq_version);
-					// Un seul message pour tous les profils
-					if (!$parentalMessage) {
-						$parentalMessage = true;
-						message::add('Freebox_OS', __('Contrôle parental : relancer le scan du contrôle parental pour mettre à jour les équipements', __FILE__));
-					}
 					$eqLogic->setConfiguration('eq_group', 'parental_controls');
 					break;
 				case 'phone':
@@ -2184,13 +2113,34 @@ class Freebox_OS extends eqLogic
 					$eqLogic->setConfiguration('VersionLogicalID', $eq_version);
 					break;
 			}
-			$eqLogic->save(true);
-			// Équipements standards (groupe "system", hors players et VM) : un seul message pour relancer leur scan (nouvelles commandes et widgets)
-			if (!$standardMessage && $eqLogic->getConfiguration('eq_group') == 'system' && !in_array($type_eq, array('player', 'VM'), true)) {
-				$standardMessage = true;
-				message::add('Freebox_OS', __('Équipements standards : relancer le scan des équipements standards pour créer les nouvelles commandes et mettre à jour les équipements', __FILE__));
+			// Scan demandé pour le groupe de l'équipement (players et VM compris dans "system") : version inchangée, message à l'utilisateur
+			$scan = null;
+			foreach ($scans as $key => $info) {
+				if (!empty($_search[$key]) && in_array($eqLogic->getConfiguration('eq_group'), $info['groups'], true)) {
+					$scan = $key;
+					break;
+				}
 			}
-			log::add('Freebox_OS', 'debug', '│ ' . (__('Fonction passe en version en', __FILE__)) . ' V' . $eq_version  . ' - ' . (__('Pour', __FILE__)) . ' : ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
+			if ($scan !== null) {
+				$eqLogic->setConfiguration('VersionLogicalID', $oldVersion);
+				// Widget dédié coché si demandé pour ce scan ($Search_xxx et $widget_eq_xxx à true dans updateConfig), pour les équipements qui en ont un
+				// et seulement si la case n'a jamais été enregistrée (un choix de l'utilisateur, coché ou décoché, est conservé)
+				$widgetId = in_array($eqLogic->getConfiguration('type'), array('parental', 'VM'), true) ? $eqLogic->getConfiguration('type') : $eqLogic->getLogicalId();
+				if (!empty($_search['widget_' . $scan]) && $eqLogic->getConfiguration('dedicatedWidget', '') === '' && in_array($widgetId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM'), true)) {
+					$eqLogic->setConfiguration('dedicatedWidget', 1);
+					log::add('Freebox_OS', 'debug', '│ ' . (__('Widget dédié activé', __FILE__)) . ' - ' . (__('Pour', __FILE__)) . ' : ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
+				}
+			}
+			$eqLogic->save(true);
+			if ($scan !== null) {
+				if (!isset($messages[$scan])) {
+					$messages[$scan] = true;
+					message::add('Freebox_OS', $scans[$scan]['message']);
+				}
+				log::add('Freebox_OS', 'debug', '│ ' . (__('Version conservée en attente du scan', __FILE__)) . ' V' . $oldVersion . ' - ' . (__('Pour', __FILE__)) . ' : ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
+			} else {
+				log::add('Freebox_OS', 'debug', '│ ' . (__('Fonction passe en version en', __FILE__)) . ' V' . $eq_version  . ' - ' . (__('Pour', __FILE__)) . ' : ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
+			}
 			//if (!$_update) $eqLogic->setName($eqName);
 
 		}
@@ -2218,7 +2168,6 @@ class Freebox_OSCmd extends cmd
 			'LogicalId' => $this->getLogicalId(),
 			'SubType' => $this->getSubType(),
 			'Name' => $this->getName(),
-			'Value' => $this->getvalue(),
 			'Config' => $this->getConfiguration('logicalId'),
 			'EqLogic' => $this->getEqLogic(),
 			'NameEqLogic' => $this->getEqLogic()->getName(),

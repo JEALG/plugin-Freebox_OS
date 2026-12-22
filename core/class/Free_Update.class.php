@@ -20,14 +20,14 @@ require_once __DIR__  . '/../../../../core/php/core.inc.php';
 
 class Free_Update
 {
-    public static function UpdateAction($logicalId, $logicalId_type, $logicalId_name, $logicalId_value, $logicalId_conf, $logicalId_eq, $_options, $_cmd)
+    public static function UpdateAction($logicalId, $logicalId_type, $logicalId_conf, $logicalId_eq, $_options, $_cmd)
     {
         if ($logicalId != 'refresh') {
             //log::add('Freebox_OS', 'debug', '┌───────── Update commande ');
             //log::add('Freebox_OS', 'debug', '│ Connexion sur la freebox pour mise à jour de : ' . $logicalId_name);
         }
         $Free_API = new Free_API();
-        $API_version = config::byKey('FREEBOX_API', 'Freebox_OS');
+        $updated = null; // retour de la box pour 'planning' (fenêtre planning), null sinon
 
         if ($logicalId_eq->getconfiguration('type') == 'parental' || $logicalId_eq->getConfiguration('type') == 'player'  || $logicalId_eq->getConfiguration('type') == 'freeplug' || $logicalId_eq->getConfiguration('type') == 'VM') {
             $update = $logicalId_eq->getconfiguration('type');
@@ -37,7 +37,7 @@ class Free_Update
         switch ($update) {
             case 'airmedia':
                 if ($logicalId != 'refresh') {
-                    Free_Update::update_airmedia($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $_cmd, $logicalId_value);
+                    Free_Update::update_airmedia($logicalId, $logicalId_eq, $Free_API, $_options);
                 }
                 if ($logicalId != 'media' && $logicalId != 'password') {
                     Free_Refresh::RefreshInformation($logicalId_eq->getId());
@@ -51,46 +51,46 @@ class Free_Update
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'downloads':
-                Free_Update::update_download($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options);
+                $updated = Free_Update::update_download($logicalId, $Free_API, $_options);
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'freeplug':
                 if ($logicalId != 'refresh') {
-                    Free_Update::update_freeplug($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $_cmd, $update);
+                    Free_Update::update_freeplug($logicalId, $logicalId_eq, $Free_API);
                 }
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'LCD':
                 if ($logicalId != 'refresh') {
-                    Free_Update::update_LCD($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $_cmd);
+                    Free_Update::update_LCD($logicalId, $Free_API, $_options);
                 }
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'homeadapters':
                 if ($logicalId != 'refresh') {
-                    Free_Update::update_homeadapters($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $_cmd, $update);
+                    Free_Update::update_homeadapters($logicalId, $Free_API);
                 }
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'parental':
                 if ($logicalId != 'refresh') {
-                    Free_Update::update_parental($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $_cmd, $update);
+                    $updated = Free_Update::update_parental($logicalId, $logicalId_eq, $Free_API, $_options, $_cmd);
                 }
                 cache::delete('Freebox_OS::parental_refresh::' . $logicalId_eq->getId()); // action ou « Rafraîchir » : profil relu
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'phone':
-                Free_Update::update_phone($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options);
+                Free_Update::update_phone($logicalId, $Free_API);
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'player':
                 if ($logicalId != 'refresh') {
-                    Free_Update::update_player($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $_cmd, $update);
+                    Free_Update::update_player($logicalId, $logicalId_eq, $Free_API, $_options);
                 }
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'management':
-                $typerefresh = Free_Update::update_management($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options);
+                $typerefresh = Free_Update::update_management($logicalId, $logicalId_eq, $Free_API, $_options);
                 if ($logicalId == 'start' || $logicalId == 'refresh') {
                     // « Modifier Appareil » ou « Rafraîchir » : listes, IP fixes et profils parentaux relus, widget redessiné
                     Free_Refresh::RefreshInformation($logicalId_eq->getId(), $typerefresh);
@@ -101,31 +101,31 @@ class Free_Update
                 }
                 break;
             case 'netshare':
-                Free_Update::update_netshare($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options);
+                Free_Update::update_netshare($logicalId, $logicalId_eq, $Free_API, $_options);
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'network':
             case 'networkwifiguest':
                 if ($logicalId != 'refresh') {
-                    Free_Update::update_network($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $update);
+                    Free_Update::update_network($logicalId, $logicalId_eq, $update);
                 }
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'system':
-                Free_Update::update_system($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options);
+                Free_Update::update_system($logicalId, $Free_API, $_options);
                 if ($logicalId != 'reboot') {
                     Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 }
                 break;
             case 'VM':
                 if ($logicalId != 'refresh') {
-                    Free_Update::update_VM($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $update);
+                    Free_Update::update_VM($logicalId, $logicalId_eq, $Free_API);
                 }
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'wifi':
                 if ($logicalId != 'refresh') {
-                    Free_Update::update_wifi($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options);
+                    $updated = Free_Update::update_wifi($logicalId, $Free_API, $_options);
                 }
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
@@ -136,9 +136,10 @@ class Free_Update
                 //}
                 break;
         }
+        return $updated;
     }
 
-    private static function update_airmedia($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $_cmd, $logicalId_value)
+    private static function update_airmedia($logicalId, $logicalId_eq, $Free_API, $_options)
     {
         $logicalinfo = Freebox_OS::getlogicalinfo();
         //$result = $Free_API->universal_get('universalAPI', null, null, 'airmedia/receivers', true, true, null);
@@ -190,16 +191,16 @@ class Free_Update
         }
     }
 
-    private static function update_download($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options)
+    private static function update_download($logicalId, $Free_API, $_options)
     {
         $result = $Free_API->universal_get('universalAPI', null, null, 'downloads/stats');
         if ($result != false) {
             switch ($logicalId) {
                 case "stop_dl":
-                    $Free_API->downloads_put(0);
+                    $Free_API->universal_put(null, 'universal_put', null, null, 'downloads/', 'PUT', array('status' => 'stopped'));
                     break;
                 case "start_dl":
-                    $Free_API->downloads_put(1);
+                    $Free_API->universal_put(null, 'universal_put', null, null, 'downloads/', 'PUT', array('status' => 'downloading'));
                     break;
             }
         }
@@ -217,10 +218,20 @@ class Free_Update
                     );
                     $Free_API->universal_put($_options['select'], 'universal_put', null, null, 'downloads/throttling', 'PUT', $option);
                     break;
+                case 'planning':
+                    // Fenêtre planning : configuration du bridage complète renvoyée, seul le planning (168 créneaux d'une heure) change
+                    $config = $Free_API->universal_get('universalAPI', null, null, 'downloads/config', true, true, false);
+                    if (!is_array($config) || !isset($config['throttling'])) {
+                        return false;
+                    }
+                    $throttling = $config['throttling'];
+                    $throttling['schedule'] = $_options['mapping'];
+                    return $Free_API->universal_put(null, 'universal_put', null, null, 'downloads/config/', 'PUT', array('throttling' => $throttling));
             }
         }
+        return null;
     }
-    private static function update_homeadapters($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options)
+    private static function update_homeadapters($logicalId, $Free_API)
     {
         if (stripos($logicalId, 'PB_On')  !== false) {
             $parametre = 'active';
@@ -235,11 +246,11 @@ class Free_Update
         log::add('Freebox_OS', 'debug', '│ ' . (__('Récupération ID', __FILE__)) . ' : ' . $ID_logicalID);
         $Free_API->universal_put('default', 'universal_put', $ID_logicalID, null, 'home/adapters/', 'PUT', $option);
     }
-    private static function update_freeplug($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options)
+    private static function update_freeplug($logicalId, $logicalId_eq, $Free_API)
     {
         $Free_API->universal_put(null, 'universal_put', null, null, 'freeplug/' . $logicalId_eq->getLogicalId() . '/' . $logicalId, 'POST', null);
     }
-    private static function update_LCD($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $_cmd)
+    private static function update_LCD($logicalId, $Free_API, $_options)
     {
         $_enabled = true;
         $_OFF = substr($logicalId, -3);
@@ -283,7 +294,7 @@ class Free_Update
                 break;
         }
     }
-    private static function update_netshare($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options)
+    private static function update_netshare($logicalId, $logicalId_eq, $Free_API, $_options)
     {
         $_enabled = true;
         $_OFF = substr($logicalId, -3);
@@ -325,10 +336,9 @@ class Free_Update
             case "smbv2_enabledOff":
                 $Free_API->universal_put($_enabled, 'universalAPI', null, null, 'smbv2_enabled', null, 'netshare/samba');
                 break;
-            case 'tftp_enabledToggle':
-                // Serveur TFTP : "ON OFF" envoie l'inverse de l'état actuel (PUT tftp/config {"enabled": true|false})
-                $stateCmd = $logicalId_eq->getCmd('info', 'tftp_enabled');
-                $_enabled = !(is_object($stateCmd) && (bool) $stateCmd->execCmd());
+            case 'tftp_enabledOn':
+            case 'tftp_enabledOff':
+                // Serveur TFTP : PUT tftp/config {"enabled": true|false}
                 $Free_API->universal_put($_enabled, 'universalAPI', null, null, 'enabled', null, 'tftp/config');
                 break;
             case 'server_type_select': // Icône finder (type de serveur AFP)
@@ -338,15 +348,13 @@ class Free_Update
                 break;
         }
     }
-    private static function update_management($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options)
+    private static function update_management($logicalId, $logicalId_eq, $Free_API, $_options)
     {
-        // Options DHCP : « Basculer » envoie l'inverse de l'état actuel (sticky_assign, always_broadcast, ignore_out_of_range_hint)
-        if (substr($logicalId, -6) === 'Toggle') {
-            $dhcpOption = substr($logicalId, 0, -6);
-            $stateCmd = $logicalId_eq->getCmd('info', $dhcpOption);
-            $enabled = !(is_object($stateCmd) && (bool) $stateCmd->execCmd());
-            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Basculer', __FILE__)) . ' ::/fg: ' . $dhcpOption . ' ───▶︎ ' . ($enabled ? 1 : 0));
-            $Free_API->universal_put($enabled, 'universalAPI', null, null, $dhcpOption, null, 'dhcp/config/');
+        // Options DHCP : commande On / Off (sticky_assign, always_broadcast, ignore_out_of_range_hint)
+        if (preg_match('/^(sticky_assign|always_broadcast|ignore_out_of_range_hint)(On|Off)$/', $logicalId, $dhcpMatch)) {
+            $enabled = ($dhcpMatch[2] === 'On');
+            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Option DHCP', __FILE__)) . ' ::/fg: ' . $dhcpMatch[1] . ' ───▶︎ ' . ($enabled ? 1 : 0));
+            $Free_API->universal_put($enabled, 'universalAPI', null, null, $dhcpMatch[1], null, 'dhcp/config/');
             return '_UPDATE';
         }
 
@@ -617,25 +625,83 @@ class Free_Update
         }
         return null;
     }
-    private static function update_network($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $network)
+    public static function update_network($logicalId, $logicalId_eq, $network)
     {
         switch ($logicalId) {
             case "search":
                 Free_CreateEq::createEq($network, true);
                 break;
+            case "updateCron":
+                // Recherche des équipements : cron ramené à 2 fois par heure maximum si le WebSocket LAN est disponible
+                // (un cron déjà moins fréquent, choisi par l'utilisateur, est conservé)
+                if (!in_array('LAN', Freebox_OS::getWebSocketTypes())) {
+                    break;
+                }
+                $autorefresh = $logicalId_eq->getConfiguration('autorefresh', '*/5 * * * *');
+                // Nombre d'exécutions sur une heure
+                $runs = 0;
+                try {
+                    $cron = new Cron\CronExpression($autorefresh, new Cron\FieldFactory);
+                    $date = new DateTime('today 00:00');
+                    for ($i = 0; $i < 60; $i++) {
+                        if ($cron->isDue($date)) {
+                            $runs++;
+                        }
+                        $date->modify('+1 minute');
+                    }
+                } catch (Exception $e) {
+                    $runs = 60; // expression invalide : remplacée
+                }
+                if ($runs > 2) {
+                    $logicalId_eq->setConfiguration('autorefresh', '*/30 * * * *');
+                    $logicalId_eq->save(true);
+                    log::add('Freebox_OS', 'debug', '│ ' . __('WebSocket actif : rafraîchissement espacé pour', __FILE__) . ' ' . $logicalId_eq->getName() . ' : ' . $autorefresh . ' ───▶︎ ' . '*/30 * * * *');
+                }
+                break;
         }
     }
-    private static function update_parental($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $_cmd, $update)
+    private static function update_parental($logicalId, $logicalId_eq, $Free_API, $_options, $_cmd)
     {
-        $cmd = cmd::byid($_cmd->getvalue());
-
-        if ($cmd !== false) {
-            $_status = $cmd->execCmd();
+        $profileId = $logicalId_eq->getConfiguration('action');
+        // Fenêtre des pauses planifiées (planning.parental.php) : données déjà contrôlées par l'ajax, retour de la box renvoyé
+        switch ($logicalId) {
+            case 'holidays':
+                // Profil complet avec les nouveaux jours particuliers (vacances scolaires)
+                return $Free_API->universal_put(null, 'universal_put', $profileId, null, 'network_control/', 'PUT', $_options['control']);
+            case 'rule_add':
+                return $Free_API->universal_put(null, 'universal_put', null, null, 'network_control/' . $profileId . '/rules/', 'POST', $_options['rule']);
+            case 'rule_update':
+                return $Free_API->universal_put(null, 'universal_put', $_options['rule_id'], null, 'network_control/' . $profileId . '/rules/', 'PUT', $_options['rule']);
+            case 'rule_delete':
+                return $Free_API->universal_put(null, 'universal_put', $_options['rule_id'], null, 'network_control/' . $profileId . '/rules/', 'DELETE', null);
         }
-        $Free_API->universal_put($logicalId, $update, $logicalId_eq->getConfiguration('action'), null, $_options, $_status);
+        // Mode actuel du profil (commande info liée)
+        $cmd = cmd::byid($_cmd->getvalue());
+        $_status = is_object($cmd) ? $cmd->execCmd() : null;
+        // Lecture du profil, modification du mode, puis renvoi du profil complet (la Freebox refuse un envoi partiel)
+        $profile = $Free_API->universal_get('universalAPI', null, null, 'network_control/' . $profileId, true, true, false);
+        if (is_array($profile) && isset($profile['profile_id'])) {
+            if ($logicalId == 'denied') {
+                $profile['override_until'] = 0;
+                $profile['override'] = true;
+                $profile['override_mode'] = 'denied';
+            } elseif ($logicalId == 'tempDenied') {
+                // Mode temporaire pendant la durée choisie : mode demandé par le widget (Autoriser / Bloquer), sinon inverse du mode actuel (scénarios)
+                $mode = $_options['mode'] ?? '';
+                $profile['override_until'] = time() + $_options['select'];
+                $profile['override'] = true;
+                $profile['override_mode'] = in_array($mode, array('allowed', 'denied'), true) ? $mode : (($_status == 'denied') ? 'allowed' : 'denied');
+            } else {
+                $profile['override'] = false;
+            }
+            $Free_API->universal_put(null, 'universal_put', $profileId, null, 'network_control/', 'PUT', $profile);
+            // Chrono du widget : remis à zéro à chaque changement de mode, nouvelle heure de fin pour un mode temporaire
+            $logicalId_eq->checkAndUpdateCmd('override_until', ($logicalId == 'tempDenied') ? $profile['override_until'] : 0);
+        }
         Free_Refresh::RefreshInformation($logicalId_eq->getId());
+        return null;
     }
-    private static function update_player($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $_cmd, $update)
+    private static function update_player($logicalId, $logicalId_eq, $Free_API, $_options)
     {
         $ID_Player = $logicalId_eq->getlogicalId();
         $ID_Player = str_replace('player_', '', $ID_Player);
@@ -707,7 +773,7 @@ class Free_Update
                 break;
         }
     }
-    private static function update_phone($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options)
+    private static function update_phone($logicalId, $Free_API)
     {
         switch ($logicalId) {
             case "phone_dell_call":
@@ -744,7 +810,7 @@ class Free_Update
                 break;
         }
     }
-    private static function update_system($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options)
+    private static function update_system($logicalId, $Free_API, $_options)
     {
         $_enabled = true;
         $_OFF = substr($logicalId, -3);
@@ -753,7 +819,7 @@ class Free_Update
         }
         switch ($logicalId) {
             case "reboot":
-                $Free_API->universal_put(null, 'reboot', null, null, null);
+                $Free_API->universal_put(null, 'universal_put', null, null, 'system/reboot/', 'POST', null);
                 break;
             case '4GOn':
             case '4GOff':
@@ -764,34 +830,50 @@ class Free_Update
                 break;
         }
     }
-    private static function update_VM($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $update)
+    private static function update_VM($logicalId, $logicalId_eq, $Free_API)
     {
-        $Free_API->universal_put(null, $logicalId_eq->getconfiguration('type'), $logicalId_eq->getConfiguration('action'), null, null, null, $logicalId);
+        // Démarrer / arrêter / redémarrer la VM : POST vm/<id>/<start|stop|restart>
+        $Free_API->universal_put(null, 'universal_put', null, null, 'vm/' . $logicalId_eq->getConfiguration('action') . '/' . $logicalId, 'POST', null);
     }
-    private static function update_wifi($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options)
+    private static function update_wifi($logicalId, $Free_API, $_options)
     {
         $value = false;
         if ($logicalId != 'refresh') {
             switch ($logicalId) {
                 case 'mac_filter_state':
-                    $Free_API->universal_put($_options['select'], 'wifi', null, null, 'config', null, 'mac_filter_state');
+                    $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/config', 'PUT', array('mac_filter_state' => $_options['select']));
                     break;
                 case 'mode_planning':
-                    $result = $Free_API->universal_get('universalAPI', null, null, 'standby/config', true, true, true);
-                    if ($_options['select'] === 'off') {
-                        $use_planning = false;
-                        $planning_mode = $result['result']['planning_mode'];
-                    } else {
-                        $planning_mode = $_options['select'];
-                        $use_planning = true;
+                case 'use_planningOn':
+                case 'use_planningOff':
+                case 'planning':
+                    // Planification (standby/config, celle de Freebox OS) : configuration complète relue puis renvoyée, seul le réglage demandé change
+                    // Type de mise en veille modifiable même si la planification est désactivée ; "off" de la liste = désactiver la planification
+                    $config = $Free_API->universal_get('universalAPI', null, null, 'standby/config', true, true, false);
+                    if (is_array($config) && isset($config['mapping'])) {
+                        if ($logicalId == 'mode_planning') {
+                            if ($_options['select'] === 'off') {
+                                $config['use_planning'] = false;
+                            } else {
+                                $config['planning_mode'] = $_options['select'];
+                            }
+                        } elseif ($logicalId == 'planning') {
+                            // Grille de la fenêtre ("on" = Wifi actif, "off" = en veille) : true = planification en vigueur (veille)
+                            $config['mapping'] = array_map(function ($_slot) {
+                                return $_slot === 'off';
+                            }, $_options['mapping']);
+                        } else {
+                            $config['use_planning'] = ($logicalId == 'use_planningOn');
+                        }
+                        return $Free_API->universal_put(null, 'universal_put', null, null, 'standby/config/', 'PUT', $config);
                     }
-                    $option = array(
-                        'use_planning' => $use_planning,
-                        'planning_mode' => $planning_mode,
-                        'mapping' => $result['result']['mapping'],
-                        'resolution' => $result['result']['resolution']
-                    );
-                    $Free_API->universal_put(1, 'universal_put', null, null, 'standby/config', 'PUT', $option);
+                    // Ancienne API wifi/planning (pas de mode de veille)
+                    if ($logicalId == 'planning') {
+                        return $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/planning/', 'PUT', array('mapping' => $_options['mapping']));
+                    }
+                    if ($logicalId != 'mode_planning') {
+                        return $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/planning/', 'PUT', array('use_planning' => ($logicalId == 'use_planningOn')));
+                    }
                     break;
                 case 'wifiStatutOn':
                 case 'wifiStatutOff':
@@ -810,20 +892,9 @@ class Free_Update
                     );
                     $Free_API->universal_put(1, 'universal_put', null, null, 'wifi/config', 'PUT', $option);
                     break;
-                case 'use_planningOn':
-                case 'use_planningOff':
-                    if ($logicalId == 'use_planningOn') {
-                        $value = true;
-                    }
-                    $option = array(
-                        "use_planning" =>  $value
-                    );
-                    $Free_API->universal_put(1, 'universal_put', null, null, 'wifi/planning', 'PUT', $option);
-                    break;
                 case 'wifiSessionWPSOff':
                 case 'wifiWPSOff':
-                    $parametre = 1;
-                    $Free_API->universal_put($parametre, 'wifi', null, null, 'wps/stop', null, null);
+                    $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/wps/stop/', 'POST', array('session_id' => 1));
                     break;
                 case 'mode_steering_level':
                     $option = array(
@@ -832,10 +903,11 @@ class Free_Update
                     $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/steering/config', 'PUT', $option);
                     break;
                 default:
-                    $Free_API->universal_put($logicalId, 'wifi', null, null, 'wps/start', null, null);
+                    $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/wps/start/', 'POST', array('bssid' => $logicalId));
                     break;
             }
         }
+        return null;
     }
 
     private static function update_default($logicalId, $logicalId_type, $logicalId_eq, $Free_API, $_options, $_cmd, $logicalId_conf)

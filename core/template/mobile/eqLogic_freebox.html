@@ -1,19 +1,18 @@
-<div class="eqLogic eqLogic-widget allowResize fbx-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-fbx="#fbx_data#" style="width:#width#;height:#height#;#style#">
+<div class="eqLogic eqLogic-widget fbx-widget fbx-mobile #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-fbx="#fbx_data#" style="#style#">
 	<center class="widget-name">
 		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
 		<span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
-		<span class="reportModeVisible">#name_display# <span class="object_name">#object_name#</span></span>
-		<a href="#eqLink#" class="reportModeHidden">#name_display# <span class="object_name">#object_name#</span></a>
+		<span>#name_display# <span class="object_name">#object_name#</span></span>
 	</center>
 	<div class="fbx-body"></div>
 	<script>
 		(function() {
-			// Styles communs des widgets (desktop/css/widget.css), chargés une seule fois par page
+			// Styles communs des widgets (desktop/css/Freebox_OS.css), chargés une seule fois par page
 			if (!document.getElementById('fbx-widget-css')) {
 				var fbxCss = document.createElement('link');
 				fbxCss.id = 'fbx-widget-css';
 				fbxCss.rel = 'stylesheet';
-				fbxCss.href = 'plugins/Freebox_OS/desktop/css/widget.css';
+				fbxCss.href = 'plugins/Freebox_OS/desktop/css/Freebox_OS.css';
 				document.head.appendChild(fbxCss);
 			}
 			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
@@ -42,6 +41,8 @@
 			};
 			// Valeurs : une seule fonction de mise à jour par commande info, qui redessine tout ce qui l'utilise
 			var val = {}, painters = {};
+			// Choix locaux (sans envoi), lus par les boutons : ex. durée du contrôle parental
+			var inputs = {};
 			var watch = function(ref, paint) {
 				if (!ref) return;
 				if (!(ref.id in val)) val[ref.id] = ref.value;
@@ -67,6 +68,13 @@
 			var text = function(part) {
 				if (part.text !== undefined) return part.text;
 				var value = get(part.ref);
+				// Chrono : temps restant jusqu'au timestamp (h:mm:ss), vide une fois l'heure passée
+				if (part.countdown) {
+					var left = Math.floor((parseInt(value, 10) || 0) - Date.now() / 1000);
+					if (left <= 0) return '';
+					var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+					return Math.floor(left / 3600) + ':' + pad(Math.floor(left / 60) % 60) + ':' + pad(left % 60);
+				}
 				if (part.map && value in part.map) return part.map[value];
 				if (value === '') return '';
 				if (part.round) value = Math.round(parseFloat(value) || 0);
@@ -139,8 +147,9 @@
 						var percent = null;
 						if (item.bar.rate) {
 							var current = toMbps(get(item.parts[0].ref), item.parts[0].unit);
-							var max = item.parts[1] ? toMbps(get(item.parts[1].ref), item.parts[1].unit) : null;
-							if (current !== null && max) percent = current / max * 100;
+							var max = item.bar.maxRef ? toMbps(get(item.bar.maxRef), item.bar.maxUnit) : (item.parts[1] ? toMbps(get(item.parts[1].ref), item.parts[1].unit) : null);
+							// Échelle logarithmique : un débit faible reste visible sur une ligne à plusieurs Gb/s
+							if (current !== null && max) percent = Math.log10(1 + current) / Math.log10(1 + max) * 100;
 						} else {
 							percent = number(item.parts[0].ref) / (item.bar.max || 100) * 100;
 						}
@@ -152,6 +161,14 @@
 					};
 					paint();
 					item.parts.forEach(function(part) { watch(part.ref, paint); });
+					if (item.bar && item.bar.maxRef) watch(item.bar.maxRef, paint);
+					// Chrono : redessiné chaque seconde tant que le widget est affiché
+					if (item.parts.some(function(part) { return part.countdown; })) {
+						var timer = setInterval(function() {
+							if (!document.body.contains(root)) return clearInterval(timer);
+							paint();
+						}, 1000);
+					}
 				},
 				// Interrupteur : commande On ou Off selon l'état
 				toggle: function(item, box) {
@@ -195,6 +212,13 @@
 					row.appendChild(select);
 					var paint = function() {
 						select.classList.remove('fbx-wait');
+						// Option enabledBy : liste bloquée tant que l'info liée ne vaut pas 1 (ex. type de mise en veille sans planification)
+						if (item.enabledBy) {
+							var off = !['1', 'true', 'on'].includes(get(item.enabledBy).toLowerCase());
+							select.disabled = !admin || off;
+							select.title = !admin ? T.readOnly : (off ? (item.disabledTitle || '') : '');
+							row.classList.toggle('fbx-locked', off);
+						}
 						if (!item.ref) return;
 						var value = get(item.ref).toLowerCase();
 						item.list.forEach(function(entry) {
@@ -203,8 +227,15 @@
 					};
 					paint();
 					lock(select);
+					if (item.local) {
+						// Choix local : gardé pour les boutons, rien n'est envoyé
+						inputs[item.local] = select;
+						box.appendChild(row);
+						return;
+					}
+					if (item.enabledBy) watch(item.enabledBy, paint);
 					select.addEventListener('change', function() {
-						if (!admin || select.value === '') return;
+						if (!admin || select.value === '' || select.disabled) return;
 						var value = select.value;
 						if (item.placeholder) select.value = '';
 						run(item.id, select, {select: value}, paint);
@@ -227,7 +258,12 @@
 					holder.appendChild(input);
 					holder.appendChild(shown);
 					row.appendChild(holder);
-					var show = function(value) { shown.textContent = Math.round(value) + (item.unit ? ' ' + item.unit : ''); };
+					// Valeur affichée et partie remplie de la piste (variable --fbx-pct du style)
+					var show = function(value) {
+						shown.textContent = Math.round(value) + (item.unit ? ' ' + item.unit : '');
+						var range = (parseFloat(input.max) - parseFloat(input.min)) || 1;
+						input.style.setProperty('--fbx-pct', Math.max(0, Math.min(100, (parseFloat(value) - parseFloat(input.min)) / range * 100)) + '%');
+					};
 					var paint = function() {
 						if (document.activeElement === input) return;
 						input.value = number(item.ref);
@@ -256,7 +292,18 @@
 						button.appendChild(document.createTextNode(entry.label));
 						lock(button);
 						button.addEventListener('click', function() {
-							if (admin) confirmThen(entry.confirm, function() { run(entry.id, button); });
+							if (!admin) return;
+							confirmThen(entry.confirm, function() {
+								// Bouton lié à un choix local (ex. durée) : commande temporaire avec ce choix, sinon commande du bouton
+								var input = entry.temp ? inputs[entry.temp.input] : null;
+								if (input && input.value !== '') {
+									var value = input.value;
+									input.value = '';
+									run(entry.temp.id, button, {select: value, mode: entry.temp.mode});
+								} else {
+									run(entry.id, button);
+								}
+							});
 						});
 						row.appendChild(button);
 					});
@@ -280,6 +327,13 @@
 							lines(source.ref, item.empty).forEach(function(entry) {
 								var span = el('span', '', entry);
 								if (source.bold === true || (fresh && fresh.indexOf(entry) !== -1)) span.className = 'fbx-new';
+								// Option flag : icône devant la ligne selon sa fin (ex. " - désactivée" : croix rouge, texte retiré ; sinon coche verte)
+								if (source.flag) {
+									var suffix = (source.flag.off || []).find(function(end) { return entry.slice(-end.length) === end; });
+									span.textContent = suffix ? entry.slice(0, -suffix.length) : entry;
+									var icon = el('i', (suffix ? source.flag.iconOff : source.flag.iconOn) + ' fbx-flag');
+									span.insertBefore(icon, span.firstChild);
+								}
 								list.appendChild(span);
 							});
 						});
@@ -367,6 +421,7 @@
 					title.appendChild(el('span', 'fbx-muted', section.title || ''));
 					var tools = el('span');
 					(section.tools || []).forEach(function(tool) {
+						if (tool.modal) return; // fenêtres du plugin (planning) : Dashboard uniquement
 						var button = el('button', 'btn btn-default btn-xs fbx-tool');
 						button.type = 'button';
 						button.setAttribute('data-role', 'none');

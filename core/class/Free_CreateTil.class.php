@@ -23,6 +23,8 @@ class Free_CreateTil
 
     public static function createTil($create = 'default')
     {
+        // Préfixe des templates du core, transmis à toutes les fonctions de création : seul endroit à modifier
+        $templatecore_V4 = 'core::';
         $date = time();
         $date = date("d/m/Y H:i:s", $date);
         if (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') === null) {
@@ -33,13 +35,12 @@ class Free_CreateTil
         $Free_API = new Free_API();
         if ($Type_box == 'OK' || $create == "box") {
             $logicalinfo = Freebox_OS::getlogicalinfo();
-            $templatecore_V4  = 'core::';
             switch ($create) {
                 case 'box':
                     Free_CreateEq::createEq('box');
                     break;
                 case 'camera':
-                    Free_CreateTil::createTil_Camera();
+                    Free_CreateTil::createTil_Camera($templatecore_V4);
                     break;
                 case 'homeadapters':
                     Free_CreateTil::createTil_homeadapters($Free_API, $logicalinfo, $templatecore_V4);
@@ -48,13 +49,13 @@ class Free_CreateTil
                     Free_CreateTil::createTil_homeadapters_SP($Free_API, $logicalinfo, $templatecore_V4);
                     break;
                 case 'SetSettingTiles':
-                    Free_CreateTil::createTil_SettingTiles($Type_box);
+                    Free_CreateTil::createTil_SettingTiles($Type_box, $templatecore_V4);
                     break;
                 case 'Tiles_debug':
                     Free_CreateTil::createTil_debug($Free_API, $logicalinfo, $templatecore_V4);
                     break;
                 case 'Tiles_group':
-                    $result = Free_CreateTil::createTil_Group();
+                    $result = Free_CreateTil::createTil_Group($templatecore_V4);
                     break;
                 default:
                     Freebox_OS::FreeboxAPI();
@@ -81,7 +82,7 @@ class Free_CreateTil
             return;
         }
     }
-    private static function createTil_SettingTiles($Type_box)
+    private static function createTil_SettingTiles($Type_box, $templatecore_V4)
     {
         if (config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == 1) {
             if ($Type_box == 'OK') {
@@ -90,10 +91,10 @@ class Free_CreateTil
             Freebox_OS::deamon_stop();
             Freebox_OS::deamon_start();
         } else {
-            Freebox_OS::cronRemove('FreeboxGET');
+            Freebox_OS::cronDaemon('FreeboxGET', 'remove');
         }
     }
-    public static function createTil_Camera()
+    public static function createTil_Camera($templatecore_V4)
     {
         $EqLogic = eqLogic::byLogicalId(init('id'), 'camera');
         if (!is_object($EqLogic)) {
@@ -160,7 +161,7 @@ class Free_CreateTil
         log::add('Freebox_OS', 'debug', '└────────────────────');
     }
 
-    public static function createTil_Group()
+    public static function createTil_Group($templatecore_V4)
     {
         $Free_API = new Free_API();
         $tiles  = $Free_API->universal_get('universalAPI', null, null, 'home/tileset/all', false, false);
@@ -408,7 +409,7 @@ class Free_CreateTil
                                     $name = $Command['name'];
                                     $link_logicalId = 'default';
                                     //foreach (str_split($Command['ui']['access'], 2) as $access) {
-                                    $setting = Free_CreateTil::search_setting_int($_eq_action, $Command['ui']['access'], $Command['name'], $_eq_type, $Command['label'],  $eq_group, $_cmd_ep_id, $name, $Setting_mouv_sensor, $Command);
+                                    $setting = Free_CreateTil::search_setting_int($_eq_action, $Command['ui']['access'], $Command['name'], $_eq_type, $Command['label'],  $eq_group, $_cmd_ep_id, $Setting_mouv_sensor, $Command, $templatecore_V4);
                                     $Templatecore = $setting['Templatecore'];
                                     $Templatecore_I = $setting['Templatecore_I'];
                                     if ($setting['CreateCMD'] == 1) {
@@ -555,7 +556,7 @@ class Free_CreateTil
                                     break;
                                 case "string":
                                     //foreach (str_split($Command['ui']['access'], 2) as $access) {
-                                    $setting = Free_CreateTil::search_setting_string($_eq_action, $Command['ui']['access'], $Command['name'], $_eq_type, $Command['label'], $eq_group, $_cmd_ep_id);
+                                    $setting = Free_CreateTil::search_setting_string($_eq_action, $Command['ui']['access'], $Command['name'], $_eq_type, $Command['label'], $eq_group, $_cmd_ep_id, $templatecore_V4);
                                     //$IsVisible = 1;
                                     //$generic_type = null;
                                     if ($setting['CreateCMD'] == 1) {
@@ -628,7 +629,7 @@ class Free_CreateTil
         return $result;
     }
 
-    private static function search_setting_string($_Eq_action, $Access, $Name, $_Eq_type = null, $Label_O = null, $eq_group = null, $_Cmd_ep_id = null)
+    private static function search_setting_string($_Eq_action, $Access, $Name, $_Eq_type = null, $Label_O = null, $eq_group = null, $_Cmd_ep_id = null, $templatecore_V4 = null)
     {
         $Setting1 = $_Eq_type;
         $Setting2 = $Name;
@@ -721,7 +722,7 @@ class Free_CreateTil
         );
         return $Setting;
     }
-    private static function search_setting_void($_Eq_action, $Access, $Name, $_Eq_type = null, $Label_O = null, $eq_group = null, $_Cmd_ep_id = null)
+    private static function search_setting_void($_Eq_action, $Access, $Name, $_Eq_type = null, $Label_O = null, $eq_group = null, $_Cmd_ep_id = null, $templatecore_V4 = null)
     {
         $Setting1 = $_Eq_type;
         $Setting2 = $Name;
@@ -858,7 +859,7 @@ class Free_CreateTil
         );
         return $Setting;
     }
-    private static function search_setting_int($_Eq_action, $Access, $Name, $_Eq_type, $Label_O, $eq_group = null, $_Cmd_ep_id = null,  $Setting_mouv_sensor = null, $Command = null)
+    private static function search_setting_int($_Eq_action, $Access, $Name, $_Eq_type, $Label_O, $eq_group = null, $_Cmd_ep_id = null,  $Setting_mouv_sensor = null, $Command = null, $templatecore_V4 = null)
     {
         $Setting1 = $_Eq_type;
         $Setting2 = $Name;
@@ -1103,7 +1104,7 @@ class Free_CreateTil
         );
         return $Setting;
     }
-    private static function search_setting_bool($_Eq_action, $Access, $Name, $_Eq_type, $Label_O = null, $eq_group = null, $_Cmd_ep_id = null, $Templatecore_V4 = null)
+    private static function search_setting_bool($_Eq_action, $Access, $Name, $_Eq_type, $Label_O = null, $eq_group = null, $_Cmd_ep_id = null, $templatecore_V4 = null)
     {
         $Setting1 = $_Eq_type;
         $Setting2 = $Name;
@@ -1190,8 +1191,8 @@ class Free_CreateTil
                 $Generic_typeOFF = 'LIGHT_OFF';
                 $TypeCMD_BOOL = 'PB_SP';
                 $Templatecore = 'default';
-                $TemplatecoreON = $Templatecore_V4 . 'binarySwitch';
-                $TemplatecoreOFF = $Templatecore_V4 . 'binarySwitch';
+                $TemplatecoreON = $templatecore_V4 . 'binarySwitch';
+                $TemplatecoreOFF = $templatecore_V4 . 'binarySwitch';
                 $eq_group = 'nodes';
                 $IsVisible = '0';
                 $IsVisible_PB = 1;
@@ -1322,7 +1323,7 @@ class Free_CreateTil
                 $Icon = 'far fa-lightbulb';
                 $IconON = 'far fa-lightbulb icon_yellow';
                 $IconOFF = 'far fa-lightbulb icon_red';
-                $Templatecore = $Templatecore_V4 . 'light';
+                $Templatecore = $templatecore_V4 . 'light';
                 $TemplatecoreON = $Templatecore;
                 $TemplatecoreOFF = $TemplatecoreON;
                 $Order = 1;
@@ -1343,7 +1344,7 @@ class Free_CreateTil
                 $Icon = 'fas fa-plug';
                 $IconON = 'fas fa-plug icon_green';
                 $IconOFF = 'fas fa-plug icon_red';
-                $Templatecore = $Templatecore_V4 . 'prise';
+                $Templatecore = $templatecore_V4 . 'prise';
                 $TemplatecoreON = $Templatecore;
                 $TemplatecoreOFF = $TemplatecoreON;
                 $Order = 1;
@@ -1364,11 +1365,11 @@ class Free_CreateTil
                 break;
             case 'alarm_sensor_trigger_r_tiles':
                 $Generic_type = 'OPENING';
-                $Templatecore = $Templatecore_V4 . 'door';
+                $Templatecore = $templatecore_V4 . 'door';
                 break;
             case 'alarm_sensor_trigger_mouv_sensor_r_tiles':
                 $Generic_type = 'PRESENCE';
-                $Templatecore = $Templatecore_V4 . 'presence';
+                $Templatecore = $templatecore_V4 . 'presence';
                 $_Home_config_eq = 'mouv_sensor';
                 $InvertBinary_display = 1;
                 $InvertBinary_config = 1;

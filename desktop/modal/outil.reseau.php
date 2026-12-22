@@ -75,12 +75,12 @@ $readOnly = !isConnect('admin');
 
 
 <script>
-    // Styles communs des widgets et de cette fenêtre (desktop/css/widget.css), chargés une seule fois par page
+    // Styles communs des widgets et de cette fenêtre (desktop/css/Freebox_OS.css), chargés une seule fois par page
     if (!document.getElementById('fbx-widget-css')) {
         var fbxCss = document.createElement('link');
         fbxCss.id = 'fbx-widget-css';
         fbxCss.rel = 'stylesheet';
-        fbxCss.href = 'plugins/Freebox_OS/desktop/css/widget.css';
+        fbxCss.href = 'plugins/Freebox_OS/desktop/css/Freebox_OS.css';
         document.head.appendChild(fbxCss);
     }
     // Utilisateur non administrateur : affichage seul (aucune modification possible, refusée aussi côté serveur)

@@ -20,6 +20,7 @@ require_once __DIR__  . '/../../../../core/php/core.inc.php';
 
 class Free_Refresh
 {
+    // $typerefresh : 'rules' pour un profil du contrôle parental = pauses planifiées lues aussi et renvoyées (fenêtre des pauses planifiées)
     public static function RefreshInformation($_freeboxID, $typerefresh = null)
     {
         $Free_API = new Free_API();
@@ -63,8 +64,8 @@ class Free_Refresh
                     Free_Refresh::refresh_disk($EqLogics, $Free_API);
                     break;
                 case 'downloads':
-                    Free_Refresh::refresh_download($EqLogics, $Free_API);
-                    break;
+                    // 'planning' : renvoie aussi la configuration lue (fenêtre planning)
+                    return Free_Refresh::refresh_download($EqLogics, $Free_API, null, null, null, null, null, null, $typerefresh === 'planning');
                 case 'freeplug':
                     Free_Refresh::refresh_freeplug($EqLogics, $Free_API);
                     break;
@@ -93,16 +94,15 @@ class Free_Refresh
                     }
                     break;
                 case 'parental':
-                    // Doublons : profil déjà lu il y a moins de 5 s, demande ignorée
+                    // Doublons : profil déjà lu il y a moins de 5 s, demande ignorée (sauf lecture des pauses planifiées)
                     // Après une modification (Free_Update), le délai est effacé pour relire le profil tout de suite
                     $guardKey = 'Freebox_OS::parental_refresh::' . $EqLogics->getId();
                     $last = (float) cache::byKey($guardKey)->getValue(0);
-                    if ($last > 0 && microtime(true) - $last < 5) {
+                    if ($typerefresh !== 'rules' && $last > 0 && microtime(true) - $last < 5) {
                         break;
                     }
                     cache::set($guardKey, microtime(true), 60);
-                    Free_Refresh::refresh_parental($EqLogics, $Free_API);
-                    break;
+                    return Free_Refresh::refresh_parental($EqLogics, $Free_API, null, null, null, null, null, null, $typerefresh === 'rules');
                 case 'phone':
                     Free_Refresh::refresh_phone($EqLogics, $Free_API);
                     break;
@@ -125,8 +125,8 @@ class Free_Refresh
                     Free_Refresh::refresh_VM($EqLogics, $Free_API);
                     break;
                 case 'wifi':
-                    Free_Refresh::refresh_wifi($EqLogics, $Free_API);
-                    break;
+                    // 'planning' : renvoie aussi le planning lu (fenêtre planning)
+                    return Free_Refresh::refresh_wifi($EqLogics, $Free_API, null, null, null, null, null, null, $typerefresh === 'planning');
                 default:
                     if ($TYPE_FREEBOX_TILES == 'OK') {
                         Free_Refresh::refresh_titles($EqLogics, $Free_API);
@@ -159,7 +159,7 @@ class Free_Refresh
             }
         }
         // Mise à jour de la liste « Sélection du contrôle parental » (sans création d'équipement)
-        Free_CreateEq::createEq_parental(Freebox_OS::getlogicalinfo(), null, 0, true);
+        Free_CreateEq::createEq_parental(Freebox_OS::getlogicalinfo(), null, 0, true); // actualisation de la liste des profils : aucune commande créée, pas de template
         $search = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/', true, true, true);
         $DHCP_list = null;
         $staticLeases = array(); // Adresses MAC avec une IP fixe
@@ -254,9 +254,51 @@ class Free_Refresh
         }
         return $networkCmds;
     }
-    private static function refresh_parental($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null,  $para_Value_calcul = null, $para_Config_eq = null)
+    // $_rules : pauses planifiées (network_control/{id}/rules) lues aussi ; renvoie alors array('control' => profil, 'rules' => pauses triées par heure de début), sinon null
+    private static function refresh_parental($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null,  $para_Value_calcul = null, $para_Config_eq = null, $_rules = false)
     {
         $result = $Free_API->universal_get('universalAPI', null, null, 'network_control/' . $EqLogics->getConfiguration('action'), true, true, true);
+        $return = null;
+        if (isset($result['result']['profile_id'])) {
+            $rules = $Free_API->universal_get('universalAPI', null, null, 'network_control/' . $EqLogics->getConfiguration('action') . '/rules', true, true, false);
+            if ($rules !== false) {
+                // Profil sans pause : réponse sans "result"
+                $rules = is_array($rules) ? $rules : array();
+                usort($rules, function ($a, $b) {
+                    return ((int) ($a['start_time'] ?? 0)) - ((int) ($b['start_time'] ?? 0));
+                });
+                if ($_rules) {
+                    $return = array('control' => $result['result'], 'rules' => $rules);
+                }
+                // Commande "Pauses planifiées" : une ligne par pause (nom : horaires, jours), "(désactivée)" si besoin
+                $days = array(__('lun', __FILE__), __('mar', __FILE__), __('mer', __FILE__), __('jeu', __FILE__), __('ven', __FILE__), __('sam', __FILE__), __('dim', __FILE__));
+                $hour = function ($_seconds) {
+                    $minutes = intdiv(((int) $_seconds) % 86400, 60);
+                    return intdiv($minutes, 60) . 'h' . str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT);
+                };
+                $lines = array();
+                foreach ($rules as $rule) {
+                    $weekdays = array_slice(array_pad((array) ($rule['weekdays'] ?? array()), 8, false), 0, 8);
+                    $selected = array_keys(array_filter(array_slice($weekdays, 0, 7)));
+                    if (count($selected) == 7) {
+                        $text = __('tous les jours', __FILE__);
+                    } elseif ($selected == array(0, 1, 2, 3, 4)) {
+                        $text = __('du lundi au vendredi', __FILE__);
+                    } elseif ($selected == array(5, 6)) {
+                        $text = __('le week-end', __FILE__);
+                    } else {
+                        $text = implode(', ', array_map(function ($_day) use ($days) {
+                            return $days[$_day];
+                        }, $selected));
+                    }
+                    if (!empty($weekdays[7])) {
+                        $text .= ($text !== '' ? ' + ' : '') . __('vacances scolaires', __FILE__);
+                    }
+                    $lines[] = ($rule['name'] ?? '') . ' : ' . $hour($rule['start_time'] ?? 0) . ' - ' . $hour($rule['end_time'] ?? 0) . ' (' . $text . ')' . (empty($rule['enabled']) ? ' - ' . __('désactivée', __FILE__) : '');
+                }
+                $EqLogics->checkAndUpdateCmd('rules', empty($lines) ? __('Aucune pause planifiée', __FILE__) : implode('<br>', $lines));
+            }
+        }
         if (isset($result['result']['profile_id'])) {
             // Image du profil (profile_icon fourni par network_control) : mise à jour si elle a changé sur la box (fichier déjà téléchargé réutilisé sans nouvel appel)
             if (!empty($result['result']['profile_icon'])) {
@@ -273,6 +315,9 @@ class Free_Refresh
             $para_result = array('nb' => 1, 1 => 'result', 2 => null, 3 => null);
             Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_result, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
             $para_Value = null;
+            // Autorisation / blocage temporaire en cours : heure de fin (timestamp), sinon 0 (chrono du widget)
+            $overrideUntil = (int) ($result['result']['override_until'] ?? 0);
+            $EqLogics->checkAndUpdateCmd('override_until', (!empty($result['result']['override']) && $overrideUntil > time()) ? $overrideUntil : 0);
             //_________
             //Export des données Macs et Vacances
             $resultPA = $result['result'];
@@ -367,6 +412,7 @@ class Free_Refresh
         } else {
             Freebox_OS::DisableEqLogic($EqLogics, false);
         }
+        return $return;
     }
     private static function refresh_airmedia($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null,  $para_Value_calcul = null, $para_Config_eq = null)
     {
@@ -567,11 +613,12 @@ class Free_Refresh
         }
     }
 
-    private static function refresh_download($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null)
+    private static function refresh_download($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null, $_planning = false)
     {
         log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('de la configuration', __FILE__)));
         $list = 'mode';
         $result = $Free_API->universal_get('universalAPI', null, null, 'downloads/config', true, true, true);
+        $config = $result['result'] ?? null; // configuration complète (planning du bridage compris), renvoyée si $_planning
         $para_resultDO = array('nb' => 2, 1 => 'result', 2 => 'throttling', 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultDO, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
 
@@ -582,6 +629,7 @@ class Free_Refresh
         $para_resultDO = array('nb' => 1, 1 => 'result', 2 => null, 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultDO, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
         $para_Value_calcul = null;
+        return $_planning ? $config : null;
     }
     private static function refresh_LCD($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null)
     {
@@ -594,17 +642,90 @@ class Free_Refresh
 
     private static function refresh_phone($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null,  $para_Value_calcul = null, $para_Config_eq = null)
     {
-        $log_Erreur = (__('AUCUN APPEL', __FILE__));
-        $list = 'missed,listmissed,missed_new,listmissed_new,accepted,listaccepted,accepted_new,listaccepted_new,outgoing,listoutgoing';
-        $result = $Free_API->nb_appel_absence();
-        $para_resultPH = array('nb' => 0, 1 => null, 2 => null, 3 => null);
-        Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultPH, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
+        // Durée d'un appel / message : "1h 2min 3s"
+        $fmtDuree = function ($_duree) {
+            $duree = (int) $_duree;
+            if ($duree <= 0) {
+                return '0s';
+            }
+            $h = intdiv($duree, 3600);
+            $m = intdiv($duree % 3600, 60);
+            $s = $duree % 60;
+            $fmt = '';
+            if ($h > 0) $fmt .= $h . 'h ';
+            if ($m > 0) $fmt .= $m . 'min ';
+            if ($s > 0) $fmt .= $s . 's';
+            return trim($fmt);
+        };
+        // Appels du jour (call/log) puis messages vocaux (call/voicemail) : nombres et listes (une ligne par appel / message, séparées par <br>), false en cas d'erreur
+        foreach (array('call' => 'missed,listmissed,missed_new,listmissed_new,accepted,listaccepted,accepted_new,listaccepted_new,outgoing,listoutgoing', 'voicemail' => 'voicemail_nb,voicemail_list,voicemail_list_new') as $_type => $list) {
+            $voicemail = ($_type == 'voicemail');
+            $log_Erreur = $voicemail ? __('AUCUN MESSAGE VOCAL', __FILE__) : __('AUCUN APPEL', __FILE__);
+            $result = $Free_API->universal_get('universalAPI', null, null, $voicemail ? 'call/voicemail/' : 'call/log/', true, true, true);
+            if ($voicemail) {
+                $retourFbx = array('voicemail_nb' => 0, 'voicemail_list' => "", 'voicemail_list_new' => "");
+            } else {
+                $retourFbx = array('missed' => 0, 'listmissed' => "", 'missed_new' => 0, 'listmissed_new' => "", 'accepted' => 0, 'listaccepted' => "", 'accepted_new' => 0, 'listaccepted_new' => "", 'outgoing' => 0, 'listoutgoing' => "", 'listoutgoing_new' => "");
+            }
 
-        $log_Erreur = (__('AUCUN MESSAGE VOCAL', __FILE__));
-        $list = 'voicemail_nb,voicemail_list,voicemail_list_new';
-        $result = $Free_API->nb_voicemail();
-        $para_resultPH = array('nb' => 0, 1 => null, 2 => null, 3 => null);
-        Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultPH, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
+            // Erreur (false, 'service_down', success à false...) ou liste vide (pas de clé success ou pas de result) :
+            // commandes non mises à jour, refresh_VALUE écrit seulement "AUCUN APPEL" / "AUCUN MESSAGE VOCAL" dans le log
+            if (!is_array($result) || empty($result['success']) || !isset($result['result']) || !is_array($result['result'])) {
+                $retourFbx = false;
+            } else {
+                $timestampToday = mktime(0, 0, 0, date('n'), date('j'), date('Y'));
+                log::add('Freebox_OS', 'debug', '──────────▶︎:fg-success: ' . (__('Date et heure du jour', __FILE__)) . ' ::/fg: ' . date('d/m/Y', $timestampToday) . ' ' . date('H:i', $timestampToday) . ' (' . $timestampToday . ')');
+                // Ajout d'une ligne à une liste
+                $add = function ($_key, $_ligne) use (&$retourFbx) {
+                    $retourFbx[$_key] .= ($retourFbx[$_key] === '' ? '' : '<br>') . $_ligne;
+                };
+
+                foreach ($result['result'] as $item) {
+                    $jour = $voicemail ? $item['date'] : $item['datetime'];
+                    $date = date('d/m/Y', $jour);
+                    $time = date('H:i', $jour);
+                    if ($voicemail) {
+                        // Messages vocaux : tous, et les non lus à part
+                        $name = "+" . ($item['country_code'] ?? '') . ($item['phone_number'] ?? '');
+                        $id = $item['id'] ?? '';
+                        $ligne = $name . ' ' . (__('à', __FILE__)) . ' ' . $time . ' ' . (__('de', __FILE__)) . ' ' . $fmtDuree($item['duration'] ?? 0);
+                        $retourFbx['voicemail_nb']++;
+                        if (($item['read'] ?? null) === false) {
+                            $add('voicemail_list_new', $ligne);
+                            log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure du message vocal non lu', __FILE__)) . ':/fg: :fg-warning:' . $name . $id . ')::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')');
+                        }
+                        $add('voicemail_list', $ligne);
+                        log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure du message vocal', __FILE__)) . ':/fg: :fg-warning:' . $name . $id . ')::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')');
+                        continue;
+                    }
+                    // Appels : uniquement ceux du jour
+                    if ($jour < $timestampToday) {
+                        log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure d\'appel avec l\'ID', __FILE__)) . ' ' . $item['id'] . '::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')' . ' :fg-warning:' . (__('cet appel est exclu de la liste', __FILE__)) . ':/fg:');
+                        continue;
+                    }
+                    log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure d\'appel avec l\'ID', __FILE__)) . ' ' . $item['id'] . '::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')');
+                    $name = (($item['name'] ?? null) == null) ? ($item['number'] ?? '') : $item['name'];
+                    $isNew = (($item['new'] ?? false) == true);
+                    $ligne = $name . ' ' . (__('à', __FILE__)) . ' ' . $time . ' ' . (__('de', __FILE__)) . ' ' . $fmtDuree($item['duration'] ?? 0);
+                    $type = $item['type'] ?? '';
+                    if ($type == 'missed' || $type == 'accepted') {
+                        // Manqués / reçus : nouveaux appels d'un côté, les autres de l'autre
+                        $key = $type . ($isNew ? '_new' : '');
+                        $retourFbx[$key]++;
+                        $add('list' . $key, $ligne);
+                    } elseif ($type == 'outgoing') {
+                        // Émis : tous, et les nouveaux à part
+                        $retourFbx['outgoing']++;
+                        $add('listoutgoing', $ligne);
+                        if ($isNew) {
+                            $add('listoutgoing_new', $ligne);
+                        }
+                    }
+                }
+            }
+            $para_resultPH = array('nb' => 0, 1 => null, 2 => null, 3 => null);
+            Free_Refresh::refresh_VALUE($EqLogics, $retourFbx, $list, $para_resultPH, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
+        }
     }
     private static function refresh_network_global($EqLogics, $Free_API, $_network = 'LAN')
     {
@@ -1473,10 +1594,37 @@ class Free_Refresh
 
         $log_Erreur = null;
     }
-    private static function refresh_wifi($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null)
+    private static function refresh_wifi($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null, $_planning = false)
     {
         log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('Liste Noire / Blanche', __FILE__)));
-        $result = $Free_API->mac_filter_list();
+        // Filtrage MAC du Wifi : listes blanche / noire (nom de l'appareil et commentaire, séparés par <br>) et liste brute (entries)
+        // Requête commune ; null = succès sans "result" (aucun filtre MAC défini)
+        $result = $Free_API->universal_get('universalAPI', null, null, 'wifi/mac_filter/', true, true, true);
+        if ($result === null) {
+            $result = array('success' => true);
+        }
+        if (!is_array($result) || empty($result['success'])) {
+            // Erreur ou retour inattendu (false, chaîne d'erreur, 'service_down'...)
+            $result = false;
+        } elseif (isset($result['result']) && is_array($result['result'])) {
+            $lists = array('whitelist' => '', 'blacklist' => '');
+            $entries = array(); // array('mac' => ..., 'type' => whitelist|blacklist, 'comment' => ...)
+            foreach ($result['result'] as $mac) {
+                $type = $mac['type'] ?? '';
+                if (!isset($lists[$type])) {
+                    continue;
+                }
+                $comment = (string) ($mac['comment'] ?? '');
+                if (!empty($mac['mac'])) {
+                    $entries[] = array('mac' => $mac['mac'], 'type' => $type, 'comment' => $comment);
+                }
+                $lists[$type] .= ($lists[$type] === '' ? '' : '<br>') . ($mac['hostname'] ?? '') . (($comment !== '') ? ' - ' . $comment : '');
+            }
+            $result = $lists + array('entries' => $entries);
+        } else {
+            $empty = __('Vide', __FILE__);
+            $result = array('blacklist' => $empty, 'whitelist' => $empty, 'entries' => array());
+        }
         $list = 'blacklist,whitelist';
         $para_resultWI = array('nb' => 0, 1 => null, 2 => null, 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultWI, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
@@ -1518,19 +1666,26 @@ class Free_Refresh
         $para_resultWI = array('nb' => 1, 1 => 'model_info', 2 => null, 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultWI, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
 
-        log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('Planning Mode', __FILE__)));
-        $list = 'planning_mode';
-        $para_Value = array('planning_mode__suspend' => __('Veille totale', __FILE__), 'planning_mode__wifi_off' => __('Veille WiFi', __FILE__));
-        $result = $Free_API->universal_get('universalAPI', null, null, 'standby/status', true, true, true);
+
+        // Planification du Wifi : standby/config (celle de Freebox OS : activation, mode de veille, grille vrai / faux),
+        // sinon ancienne API wifi/planning (activation, grille "on" / "off") ; planning complet renvoyé si $_planning (source = standby ou wifi)
+        log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('Planning', __FILE__)));
+        $list = 'use_planning,planning_mode';
+        $para_Value = array('planning_mode__suspend' => __('Veille totale', __FILE__), 'planning_mode__standby' => __('Veille totale', __FILE__), 'planning_mode__wifi_off' => __('Veille Wifi', __FILE__));
+        $result = $Free_API->universal_get('universalAPI', null, null, 'standby/config', true, true, true);
+        $source = 'standby';
+        if (!is_array($result) || !isset($result['result']['mapping'])) {
+            $list = 'use_planning';
+            $result = $Free_API->universal_get('universalAPI', null, null, 'wifi/planning', true, true, true);
+            $source = 'wifi';
+        }
+        $planning = $result['result'] ?? null;
+        if (is_array($planning)) {
+            $planning['source'] = $source;
+        }
         $para_resultWI = array('nb' => 1, 1 => 'result', 2 => null, 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultWI, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
         $para_Value = null;
-
-        log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('Planning', __FILE__)));
-        $list = 'use_planning';
-        $result = $Free_API->universal_get('universalAPI', null, null, 'wifi/planning', true, true, true);
-        $para_resultWI = array('nb' => 1, 1 => 'result', 2 => null, 3 => null);
-        Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultWI, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
 
         log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('Configuration', __FILE__)));
         $list = 'mac_filter_state,enabled,power_saving';
@@ -1598,6 +1753,7 @@ class Free_Refresh
                 }
             }
         }
+        return $_planning ? $planning : null;
     }
     private  static function refresh_VALUE($EqLogics, $result, $list, $para_result = null, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $Value_calcul = null, $para_Config_eq = null)
     {

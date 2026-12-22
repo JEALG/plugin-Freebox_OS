@@ -51,7 +51,7 @@ class Free_WS
 
     public static function run()
     {
-        Freebox_OS::cronExitIfStopRequested('Freebox_WebSocket'); // arrêt en cours : pas de nouvelle connexion
+        Freebox_OS::cronDaemon('Freebox_WebSocket', 'exitIfStopRequested'); // arrêt en cours : pas de nouvelle connexion
         $ws = new Free_WS();
         try {
             $events = self::getEvents();
@@ -73,8 +73,8 @@ class Free_WS
 
             $lastPing = time();
             while (true) {
-                // Arrêt demandé par Freebox_OS::cronStop : sortie propre (sans kill du processus)
-                if (Freebox_OS::cronStopRequested('Freebox_WebSocket')) {
+                // Arrêt demandé par Freebox_OS::cronDaemon (stop) : sortie propre (sans kill du processus)
+                if (Freebox_OS::cronDaemon('Freebox_WebSocket', 'stopRequested')) {
                     log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Arrêt demandé', __FILE__));
                     break;
                 }
@@ -114,7 +114,7 @@ class Free_WS
         }
         $ws->close();
         // Sortie de la boucle sur demande d'arrêt : fin du processus (sinon le démon Jeedom rappellerait run())
-        Freebox_OS::cronExitIfStopRequested('Freebox_WebSocket');
+        Freebox_OS::cronDaemon('Freebox_WebSocket', 'exitIfStopRequested');
     }
 
     /**

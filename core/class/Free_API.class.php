@@ -638,18 +638,11 @@ class Free_API
             } elseif ($active == 3) {
                 return $this->universal_put(null, 'universal_put', $id, null, 'fw/redir/', 'DELETE', null) === true;
             }
+        } elseif ($fonction == "POST") {
+            // Création d'une redirection, $fields : enabled, comment, lan_port, wan_port_start, wan_port_end, lan_ip, ip_proto, src_ip
+            return $this->universal_put(null, 'universal_put', null, null, 'fw/redir/', 'POST', $fields) === true;
         }
         return false;
-    }
-    /**
-     * Crée une redirection de port (POST fw/redir/).
-     *
-     * @param array $redir enabled, comment, lan_port, wan_port_start, wan_port_end, lan_ip, ip_proto, src_ip
-     * @return bool true si la Freebox a accepté la redirection
-     */
-    public function PortForwardingAdd($redir)
-    {
-        return $this->universal_put(null, 'universal_put', null, null, 'fw/redir/', 'POST', $redir) === true;
     }
     public function universal_get($update = 'wifi', $id = null, $boucle = 4, $update_type = 'config', $log_request = true, $log_result = true, $_onlyresult = false)
     {
@@ -704,29 +697,7 @@ class Free_API
         // Réponse sans « success » : renvoyée telle quelle pour network_ID et api_version, sinon échec
         return ($update == "network_ID" || $update_type == "api_version") ? $result : false;
     }
-    public function downloads_put($Etat)
-    {
-        // $Etat : 0 = arrêter, 1 = reprendre tous les téléchargements
-        $status = array(0 => 'stopped', 1 => 'downloading');
-        if (!isset($status[$Etat])) {
-            return false;
-        }
-        // Liste des téléchargements (requête commune ; null = aucun téléchargement)
-        $list = $this->universal_get('universalAPI', null, null, 'downloads/');
-        if (!is_array($list)) {
-            return false;
-        }
-        $success = false;
-        foreach ($list as $download) {
-            if (!isset($download['id'])) {
-                continue;
-            }
-            $success = $this->universal_put(null, 'universal_put', $download['id'], null, 'downloads/', 'PUT', array('status' => $status[$Etat]));
-        }
-        // Résultat de la dernière mise à jour (comme avant)
-        return ($success === true);
-    }
-    public function universal_put($parametre, $update = 'wifi', $id = null, $nodeId = null, $_options = null, $_status_cmd = null, $_options_2 = null)
+    public function universal_put($parametre, $update = 'universal_put', $id = null, $nodeId = null, $_options = null, $_status_cmd = null, $_options_2 = null)
     {
         $API_version = $this->API_version;
         $fonction = "PUT";
@@ -738,36 +709,27 @@ class Free_API
         }
         $Type_log = array("log_request" => true, "log_result" => true);
         switch ($update) {
-            case 'parental':
-                // Lecture du profil, modification du mode, puis renvoi du profil complet
-                $config = 'api/' . $API_version . '/network_control/' . $id;
-                $profile = $this->fetch('/' . $config);
-                if (!is_array($profile) || !isset($profile['result']) || !is_array($profile['result'])) {
-                    return false;
-                }
-                $profile = $profile['result'];
-                if ($parametre == "denied") {
-                    $profile['override_until'] = 0;
-                    $profile['override'] = true;
-                    $profile['override_mode'] = "denied";
-                } else if ($parametre == "tempDenied") {
-                    $profile['override_until'] = time() + $_options['select'];
-                    $profile['override'] = true;
-                    $profile['override_mode'] = ($_status_cmd == 'denied') ? "allowed" : "denied";
-                } else {
-                    $profile['override'] = false;
-                }
-                return $this->fetch('/' . $config, $profile, $fonction, $Type_log);
-            case 'reboot':
-                $config = 'api/' . $API_version . '/system/reboot';
-                $fonction = "POST";
-                break;
             case 'universalAPI':
                 $config = 'api/' . $API_version . '/' . $_options_2;
                 $cmd_config = $_options;
                 break;
             case 'universal_put':
                 // $_status_cmd : méthode HTTP (DELETE / PUT / device : avec l'id), sinon POST ; $_options_2 : données envoyées
+                // Téléchargements sans id : modification appliquée à chaque téléchargement (ex. tout arrêter / tout reprendre avec status)
+                if ($_options == 'downloads/' && $id == null && $_status_cmd == 'PUT') {
+                    $list = $this->universal_get('universalAPI', null, null, 'downloads/');
+                    if (!is_array($list)) {
+                        return false; // erreur ou aucun téléchargement
+                    }
+                    $success = false;
+                    foreach ($list as $download) {
+                        if (isset($download['id'])) {
+                            $success = $this->universal_put(null, 'universal_put', $download['id'], null, 'downloads/', 'PUT', $_options_2);
+                        }
+                    }
+                    // Résultat de la dernière mise à jour
+                    return ($success === true);
+                }
                 if ($_status_cmd == "DELETE" || $_status_cmd == "PUT" || $_status_cmd == "device") {
                     $config = 'api/' . $API_version . '/' . $_options . $id;
                     $fonction = $_status_cmd;
@@ -778,38 +740,6 @@ class Free_API
                 log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Type de requête', __FILE__)) . ' ::/fg: ' . $fonction);
                 $return = $this->fetch('/' . $config, $_options_2, $fonction, $Type_log);
                 return (is_array($return) && isset($return['success'])) ? $return['success'] : $return;
-            case 'VM':
-                return $this->fetch('/api/' . $API_version . '/vm/' . $id . $_options_2, $parametre, "POST", $Type_log);
-            case 'wifi':
-                $config = 'api/' . $API_version . '/wifi/' . $_options;
-                if ($_options == 'mac_filter') {
-                    // Ajout (POST) ou modification / suppression d'une entrée du filtrage MAC
-                    $fonction = $_options_2['function'];
-                    log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Fonction', __FILE__)) . ' : ' . $fonction);
-                    if ($fonction != 'POST') {
-                        $id = $_options_2['mac_address'] . '-' . $_options_2['filter'];
-                        $data = null;
-                    } else {
-                        $id = null;
-                        $data = array("mac" => $_options_2['mac_address'], "type" => $_options_2['filter'], "comment" => $_options_2['comment']);
-                    }
-                    return $this->fetch('/' . $config . '/' . $id, $data, $fonction, $Type_log);
-                }
-                if ($_options == 'wps/start') {
-                    $fonction = "POST";
-                    $cmd_config = 'bssid';
-                } else if ($_options == 'wps/stop') {
-                    $fonction = "POST";
-                    $cmd_config = 'session_id';
-                } else if ($_options == 'config' && $_options_2 == 'mac_filter_state') {
-                    $cmd_config = 'mac_filter_state';
-                } else {
-                    $cmd_config = 'enabled';
-                }
-                if ($_options == 'wifi') {
-                    $config_log = (__('Mise à jour de : Etat du Wifi', __FILE__)) . ' ' . $_options;
-                }
-                break;
             case 'set_tiles':
                 $config = 'api/' . $API_version . '/home/endpoints/';
                 $cmd_config = 'enabled';
@@ -830,9 +760,7 @@ class Free_API
         } elseif ($parametre == '0') {
             $parametre = false;
         } elseif ($parametre == '1') {
-            if ($_options != 'wps/stop') {
-                $parametre = true;
-            }
+            $parametre = true;
         }
         if ($update == 'set_tiles') {
             $return = $this->fetch('/' . $config . $nodeId . '/' . $id, $parametre, "PUT", $Type_log);
@@ -845,217 +773,8 @@ class Free_API
             if ($return === false) {
                 return false;
             }
-            if ($update == 'wifi') {
-                return (is_array($return) && isset($return['result']['enabled'])) ? $return['result']['enabled'] : false;
-            }
             return $return;
         }
     }
 
-    public function nb_appel_absence()
-    {
-        // Outgoing
-        $listNumber_outgoing = '';
-        $listNumber_outgoing_new = '';
-        // Missed
-        $listNumber_missed = '';
-        $listNumber_missed_new = '';
-        // Accepted
-        $listNumber_accepted = '';
-        $listNumber_accepted_new = '';
-
-        $result = $this->universal_get('universalAPI', null, null, 'call/log/', true, true, true);
-        $retourFbx = array('missed' => 0, 'listmissed' => "", 'missed_new' => 0, 'listmissed_new' => "", 'accepted' => 0, 'listaccepted' => "", 'accepted_new' => 0, 'listaccepted_new' => "", 'outgoing' => 0, 'listoutgoing' => "", 'listoutgoing_new' => "");
-
-        // Erreur ou retour inattendu (false, 'service_down', null...)
-        if ($result === false || !is_array($result)) {
-            return false;
-        }
-        // Pas de clé success : aucun appel
-        if (!isset($result['success'])) {
-            log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . (__('AUCUN APPEL', __FILE__)) . ':/fg:');
-            return $retourFbx;
-        }
-        // success à false : erreur
-        if (!$result['success']) {
-            return false;
-        }
-
-        $timestampToday = mktime(0, 0, 0, date('n'), date('j'), date('Y'));
-        $dateToday = date('d/m/Y', $timestampToday);
-        $timeToday = date('H:i', $timestampToday);
-        log::add('Freebox_OS', 'debug', '──────────▶︎:fg-success: ' . (__('Date et heure du jour', __FILE__)) . ' ::/fg: ' . $dateToday . ' ' . $timeToday . ' (' . $timestampToday . ')');
-
-        if (isset($result['result']) && is_array($result['result'])) {
-            $nb_call = count($result['result']);
-            // Outgoing
-            $cptAppel_outgoing = 0;
-            $cptAppel_outgoing_new = 0;
-            // Missed
-            $cptAppel_missed = 0;
-            $cptAppel_missed_new = 0;
-            // Accepted
-            $cptAppel_accepted = 0;
-            $cptAppel_accepted_new = 0;
-
-            for ($k = 0; $k < $nb_call; $k++) {
-                $call = $result['result'][$k];
-                $jour = $call['datetime'];
-                $date = date('d/m/Y', $jour);
-                $time = date('H:i', $jour);
-
-                if ($jour >= $timestampToday) {
-                    log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure d\'appel avec l\'ID', __FILE__)) . ' ' . $call['id'] . '::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')');
-
-                    $name = (($call['name'] ?? null) == null) ? ($call['number'] ?? '') : $call['name'];
-                    $isNew = (($call['new'] ?? false) == true);
-                    $ligne = $name . ' ' . (__('à', __FILE__)) . ' ' . $time . ' ' . (__('de', __FILE__)) . ' ' . $this->fmt_duree($call['duration'] ?? 0);
-
-                    if ($call['type'] == 'missed') {
-                        if ($isNew) {
-                            // Uniquement les nouveaux appels
-                            $cptAppel_missed_new++;
-                            $listNumber_missed_new .= ($listNumber_missed_new === '' ? '' : '<br>') . $ligne;
-                        } else {
-                            // Ensemble des appels
-                            $cptAppel_missed++;
-                            $listNumber_missed .= ($listNumber_missed === '' ? '' : '<br>') . $ligne;
-                        }
-                    }
-                    if ($call['type'] == 'accepted') {
-                        if ($isNew) {
-                            // Uniquement les nouveaux appels
-                            $cptAppel_accepted_new++;
-                            $listNumber_accepted_new .= ($listNumber_accepted_new === '' ? '' : '<br>') . $ligne;
-                        } else {
-                            // Ensemble des appels
-                            $cptAppel_accepted++;
-                            $listNumber_accepted .= ($listNumber_accepted === '' ? '' : '<br>') . $ligne;
-                        }
-                    }
-                    if ($call['type'] == 'outgoing') {
-                        $cptAppel_outgoing++;
-                        if ($isNew) {
-                            $cptAppel_outgoing_new++;
-                            $listNumber_outgoing_new .= ($listNumber_outgoing_new === '' ? '' : '<br>') . $ligne;
-                        }
-                        $listNumber_outgoing .= ($listNumber_outgoing === '' ? '' : '<br>') . $ligne;
-                    }
-                } else {
-                    log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure d\'appel avec l\'ID', __FILE__)) . ' ' . $call['id'] . '::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')' . ' :fg-warning:' . (__('cet appel est exclu de la liste', __FILE__)) . ':/fg:');
-                }
-            }
-            $retourFbx = array('missed' => $cptAppel_missed, 'listmissed' => $listNumber_missed, 'missed_new' => $cptAppel_missed_new, 'listmissed_new' => $listNumber_missed_new, 'accepted' => $cptAppel_accepted, 'listaccepted' => $listNumber_accepted, 'accepted_new' => $cptAppel_accepted_new, 'listaccepted_new' => $listNumber_accepted_new, 'outgoing' => $cptAppel_outgoing, 'listoutgoing' => $listNumber_outgoing, 'listoutgoing_new' => $listNumber_outgoing_new);
-        }
-        return $retourFbx;
-    }
-    public function nb_voicemail()
-    {
-        //VoiceMail
-        $cptAppel_Voicemail_nb = 0;
-        $voicemail_list = '';
-        $voicemail_list_new = '';
-
-        $result = $this->universal_get('universalAPI', null, null, 'call/voicemail/', true, true, true);
-        $retourFbx = array('voicemail_nb' => 0, 'voicemail_list' => "", 'voicemail_list_new' => "");
-
-        // Erreur ou retour inattendu (false, 'service_down', null...)
-        if ($result === false || !is_array($result)) {
-            return false;
-        }
-        // Pas de clé success : aucun message vocal
-        if (!isset($result['success'])) {
-            log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . (__('AUCUN MESSAGE VOCAL', __FILE__)) . ':/fg:');
-            return $retourFbx;
-        }
-        // success à false : erreur
-        if (!$result['success']) {
-            return false;
-        }
-
-        $timestampToday = mktime(0, 0, 0, date('n'), date('j'), date('Y'));
-        $dateToday = date('d/m/Y', $timestampToday);
-        $timeToday = date('H:i', $timestampToday);
-        log::add('Freebox_OS', 'debug', '──────────▶︎:fg-success: ' . (__('Date et heure du jour', __FILE__)) . ' ::/fg: ' . $dateToday . ' ' . $timeToday . ' (' . $timestampToday . ')');
-
-        if (isset($result['result']) && is_array($result['result'])) {
-            $cptAppel_Voicemail_nb = count($result['result']);
-            for ($k = 0; $k < $cptAppel_Voicemail_nb; $k++) {
-                $message = $result['result'][$k];
-                $jour = $message['date'];
-                $date = date('d/m/Y', $jour);
-                $time = date('H:i', $jour);
-                $name = "+" . ($message['country_code'] ?? '') . ($message['phone_number'] ?? '');
-                $id = $message['id'] ?? '';
-                $ligne = $name . ' ' . (__('à', __FILE__)) . ' ' . $time . ' ' . (__('de', __FILE__)) . ' ' . $this->fmt_duree($message['duration'] ?? 0);
-
-                if (($message['read'] ?? null) === false) {
-                    $voicemail_list_new .= ($voicemail_list_new === '' ? '' : '<br>') . $ligne;
-                    log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure du message vocal non lu', __FILE__)) . ':/fg: :fg-warning:' . $name . $id . ')::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')');
-                }
-                $voicemail_list .= ($voicemail_list === '' ? '' : '<br>') . $ligne;
-                log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure du message vocal', __FILE__)) . ':/fg: :fg-warning:' . $name . $id . ')::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')');
-            }
-        }
-
-        $retourFbx = array('voicemail_nb' => $cptAppel_Voicemail_nb, 'voicemail_list' => $voicemail_list, 'voicemail_list_new' => $voicemail_list_new);
-        return $retourFbx;
-    }
-
-    public function fmt_duree($duree)
-    {
-        $duree = (int) $duree;
-        if ($duree <= 0) {
-            return '0s';
-        }
-        $h = intdiv($duree, 3600);
-        $m = intdiv($duree % 3600, 60);
-        $s = $duree % 60;
-        $fmt = '';
-        if ($h > 0) $fmt .= $h . 'h ';
-        if ($m > 0) $fmt .= $m . 'min ';
-        if ($s > 0) $fmt .= $s . 's';
-        return trim($fmt);
-    }
-
-    public function mac_filter_list()
-    {
-        $whitelist = '';
-        $blacklist = '';
-        $entries = array(); // Liste brute : array('mac' => ..., 'type' => whitelist|blacklist, 'comment' => ...)
-        // Requête commune ; null = succès sans « result » (aucun filtre MAC défini)
-        $result = $this->universal_get('universalAPI', null, null, 'wifi/mac_filter/', true, true, true);
-        if ($result === null) {
-            $result = array('success' => true);
-        }
-
-        // Erreur ou retour inattendu (false, chaîne d'erreur, 'service_down'...)
-        if (!is_array($result) || empty($result['success'])) {
-            return false;
-        }
-
-        if (isset($result['result']) && is_array($result['result'])) {
-            foreach ($result['result'] as $mac) {
-                $name = $mac['hostname'] ?? '';
-                $comment = '';
-                if (($mac['comment'] ?? null) != null) {
-                    $comment = " - " . $mac['comment'];
-                }
-                $type = $mac['type'] ?? '';
-                if (!empty($mac['mac']) && ($type == 'whitelist' || $type == 'blacklist')) {
-                    $entries[] = array('mac' => $mac['mac'], 'type' => $type, 'comment' => (string) ($mac['comment'] ?? ''));
-                }
-                if ($type == 'whitelist') {
-                    $whitelist .= ($whitelist === '' ? '' : '<br>') . $name . $comment;
-                }
-                if ($type == 'blacklist') {
-                    $blacklist .= ($blacklist === '' ? '' : '<br>') . $name . $comment;
-                }
-            }
-            return array('blacklist' => $blacklist, 'whitelist' => $whitelist, 'entries' => $entries);
-        }
-
-        $empty = __('Vide', __FILE__);
-        return array('blacklist' => $empty, 'whitelist' => $empty, 'entries' => array());
-    }
 }

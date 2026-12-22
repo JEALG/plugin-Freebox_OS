@@ -1,6 +1,6 @@
 <div class="eqLogic eqLogic-widget allowResize fbx-widget fbxS-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-share="#share_data#" style="width:#width#;height:#height#;#style#">
 	<style>
-		/* Partages réseau : styles propres (styles communs : desktop/css/widget.css) */
+		/* Partages réseau : styles propres (styles communs : desktop/css/Freebox_OS.css) */
 		.fbx-widget.fbxS-widget .fbx-head > b { flex: 1; min-width: 0; }
 		.fbx-widget.fbxS-widget .fbxS-title { font-weight: 600; }
 		.fbx-widget.fbxS-widget .fbxS-field { display: flex; flex-direction: column; gap: 3px; margin: 0; font-weight: normal; }
@@ -50,12 +50,12 @@
 	</div>
 	<script>
 		(function() {
-			// Styles communs des widgets (desktop/css/widget.css), chargés une seule fois par page
+			// Styles communs des widgets (desktop/css/Freebox_OS.css), chargés une seule fois par page
 			if (!document.getElementById('fbx-widget-css')) {
 				var fbxCss = document.createElement('link');
 				fbxCss.id = 'fbx-widget-css';
 				fbxCss.rel = 'stylesheet';
-				fbxCss.href = 'plugins/Freebox_OS/desktop/css/widget.css';
+				fbxCss.href = 'plugins/Freebox_OS/desktop/css/Freebox_OS.css';
 				document.head.appendChild(fbxCss);
 			}
 			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');

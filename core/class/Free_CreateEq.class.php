@@ -28,10 +28,11 @@ class Free_CreateEq
 
     public static function createEq($create = 'default', $IsVisible = true, $type_Log = 'info')
     {
+        // Préfixe des templates du core, transmis à toutes les fonctions de création : seul endroit à modifier
+        $templatecore_V4 = 'core::';
         $date = time();
         $date = date("d/m/Y H:i:s", $date);
         $logicalinfo = Freebox_OS::getlogicalinfo();
-        $templatecore_V4  = 'core::';
         $API_version = config::byKey('FREEBOX_API', 'Freebox_OS');
         if ($API_version == null || $API_version === 'TEST_V8') {
             $result_API = Freebox_OS::FreeboxAPI();
@@ -49,8 +50,6 @@ class Free_CreateEq
                 Free_CreateEq::createEq_connexion($logicalinfo, $templatecore_V4, $order);
                 Free_CreateEq::createEq_connexion_4G($logicalinfo, $templatecore_V4);
                 break;
-            case 'disk_check':
-                Free_CreateEq::createEq_disk_check($logicalinfo);
             case 'disk':
                 Free_CreateEq::createEq_disk_SP($logicalinfo, $templatecore_V4, $order);
                 break;
@@ -69,7 +68,7 @@ class Free_CreateEq
                 Free_CreateEq::createEq_management($logicalinfo, $templatecore_V4, $order);
                 break;
             case 'network':
-                Free_CreateEq::createEq_network_interface($logicalinfo, $templatecore_V4, $order);
+                Free_CreateEq::createEq_network_interface($logicalinfo, $templatecore_V4);
                 Free_CreateEq::createEq_network($logicalinfo, $templatecore_V4,  $order, 'LAN');
                 Free_CreateEq::createEq_network_SP($logicalinfo, $templatecore_V4, $order, 'LAN', $IsVisible);
                 break;
@@ -77,7 +76,7 @@ class Free_CreateEq
                 Free_CreateEq::createEq_netshare($logicalinfo, $templatecore_V4, $order);
                 break;
             case 'networkwifiguest':
-                Free_CreateEq::createEq_network_interface($logicalinfo, $templatecore_V4, $order);
+                Free_CreateEq::createEq_network_interface($logicalinfo, $templatecore_V4);
                 Free_CreateEq::createEq_network($logicalinfo, $templatecore_V4,  $order, 'WIFIGUEST');
                 Free_CreateEq::createEq_network_SP($logicalinfo, $templatecore_V4,  $order, 'WIFIGUEST', $IsVisible);
                 break;
@@ -88,7 +87,7 @@ class Free_CreateEq
                 Free_CreateEq::createEq_system_full($logicalinfo, $templatecore_V4, $order);
                 break;
             case 'wifi':
-                Free_CreateEq::createEq_wifi($logicalinfo, $templatecore_V4, $order, $API_version);
+                Free_CreateEq::createEq_wifi($logicalinfo, $templatecore_V4, $API_version, $order);
                 break;
             default:
                 Freebox_OS::FreeboxAPI('info', false);
@@ -118,7 +117,7 @@ class Free_CreateEq
                 //log::add('Freebox_OS', 'debug', '====================================================================================');
                 Free_CreateEq::createEq_FreePlug($logicalinfo, $templatecore_V4, $order);
                 if ($Setting['disk_status'] == 'active') {
-                    Free_CreateEq::createEq_disk($logicalinfo, $templatecore_V4, $order);
+                    Free_CreateEq::createEq_disk($logicalinfo, $templatecore_V4);
                 } else {
                     log::add('Freebox_OS', 'debug', ':fg-warning: ───▶︎ ' . (__('AUCUN DISQUE', __FILE__)) . ' ───▶︎ ' . (__('PAS DE CREATION DE L\'EQUIPEMENT', __FILE__)) . ':/fg: (' . $Setting['disk_status'] . ')');
                 }
@@ -154,7 +153,6 @@ class Free_CreateEq
                 }
                 log::add('Freebox_OS', 'debug', '└────────────────────');
                 config::save('SEARCH_EQ', $date, 'Freebox_OS');
-                //Free_CreateEq::createEq_TESTd($logicalinfo, $templatecore_V4, $order);
                 break;
         }
     }
@@ -209,7 +207,7 @@ class Free_CreateEq
         if ($has_home_box == 'KO') {
             // Box non compatible : désactivation et suppression du cron domotique
             config::save('FREEBOX_TILES_CRON', 0, 'Freebox_OS');
-            if (Freebox_OS::cronRemove('FreeboxGET')) {
+            if (Freebox_OS::cronDaemon('FreeboxGET', 'remove')) {
                 log::add('Freebox_OS', $type_Log, '| [  OK  ] - ' . (__('SUPPRESSION CRON DOMOTIQUE', __FILE__)));
             }
             log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Etat CRON Domotique', __FILE__)) . ' ::/fg: 0');
@@ -406,20 +404,6 @@ class Free_CreateEq
         log::add('Freebox_OS', 'debug', '└────────────────────');
     }
 
-    private static function createEq_disk_check($logicalinfo, $templatecore_V4, $order)
-    {
-        $Free_API = new Free_API();
-        log::add('Freebox_OS', 'debug', '| :fg-success:| ───▶︎ ' . (__('Contrôle présence disque', __FILE__)) . ' : ' . ':/fg:');
-        $result = $Free_API->universal_get('universalAPI', null, null, 'storage/disk', true, true, true);
-        if ($result != false) {
-            $result_disk = true;
-        } else {
-            $result_disk = false;
-        }
-        log::add('Freebox_OS', 'debug', '└────────────────────');
-        return $result_disk;
-    }
-
     private static function createEq_disk($logicalinfo, $templatecore_V4)
     {
         log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['diskName'] . ' ──');
@@ -460,7 +444,7 @@ class Free_CreateEq
             if ($Type_box != 'fbxgw1r' && $Type_box != 'fbxgw2r') {
                 $disk_raid = '[  OK  ]';
                 log::add('Freebox_OS', 'debug', '| :fg-success:───▶︎ ' . (__('BOX COMPATIBLE AVEC LES DISQUES RAID', __FILE__)) . ' ::/fg: ' . $Type_box . ' - ' . $disk_raid);
-                Free_CreateEq::createEq_disk_RAID($logicalinfo, $templatecore_V4, $order = 100, $disk);
+                Free_CreateEq::createEq_disk_RAID($logicalinfo, $templatecore_V4, 100, $disk);
             } else {
                 $disk_raid = '[  KO  ]';
                 log::add('Freebox_OS', 'debug', '| :fg-warning:───▶︎ ' . (__('BOX NON COMPATIBLE AVEC LES DISQUES RAID', __FILE__)) . ' ::/fg:  ' . $Type_box . ' - ' . $disk_raid);
@@ -688,6 +672,9 @@ class Free_CreateEq
                 $parental->AddCommand(__('Autoriser-Bloquer Temporairement', __FILE__), 'tempDenied', 'action', 'select', null, null, null, 1, $StatusParental, 'parentalStatus', '', $iconparent_temp, 0, 'default', 'default', $order++, '0', false, false, '', true, null, null, null, null, null, null, null, null, $listValue);
                 $StatusParental = $parental->AddCommand(__('Vacances associées au profil', __FILE__), 'cdayranges', "info", 'string', null, null, null, 1, '', '', '', '', 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, true);
                 $StatusParental = $parental->AddCommand(__('Appareils associées au profil', __FILE__), 'macs', "info", 'string', null, null, null, 1, '', '', '', '', 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, true);
+                $StatusParental = $parental->AddCommand(__('Pauses planifiées', __FILE__), 'rules', "info", 'string', null, null, null, 1, '', '', '', '', 0, 'default', 'default', $order++, '0', false, true, null, true, null, null, null, null, null, null, null, true);
+                // Fin de l'autorisation / du blocage temporaire (timestamp, 0 = aucun) : chrono du widget, commande masquée
+                $parental->AddCommand(__('Fin du mode temporaire', __FILE__), 'override_until', 'info', 'numeric', null, null, null, 1, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, true);
             }
             // Équipement Gestion réseau : liste de choix des profils « id|nom;id|nom », triée par nom (ordre alphabétique, sans tenir compte des majuscules)
             asort($parental_profiles, SORT_NATURAL | SORT_FLAG_CASE);
@@ -943,7 +930,7 @@ class Free_CreateEq
     {
         log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . ($_refresh ? __('Recherche des types de périphériques', __FILE__) : __('Recherche des types de périphériques et icônes des équipements', __FILE__)) . ':/fg:');
         $Free_API = new Free_API();
-        $result = $Free_API->universal_get('universalAPI', null, null, 'lan/browser/types', !$_refresh, !$_refresh, null);
+        $result = $Free_API->universal_get('universalAPI', null, null, 'lan/browser/types', true, true, null); // requête et résultat JSON dans le log (recherche et actualisation)
         if (!is_array($result)) {
             log::add('Freebox_OS', 'debug', '[Types] ' . __('Aucun type de périphérique récupéré', __FILE__));
             return array(
@@ -965,7 +952,8 @@ class Free_CreateEq
         if ($destDir === null) {
             $destDir = __DIR__ . '/../../data/img/icons/';
         }
-        $canDownload = !$_refresh;
+        // Icônes téléchargées à la recherche (toutes, remplacées) et à l'actualisation (seulement celles qui manquent)
+        $canDownload = true;
         if ($canDownload && !is_dir($destDir) && !mkdir($destDir, 0775, true)) {
             log::add('Freebox_OS', 'error', '[Download Icon] mkdir : ' . $destDir);
             $canDownload = false;
@@ -1002,7 +990,8 @@ class Free_CreateEq
                 continue;
             }
             $file = $destDir . 'host_' . $type . '.png';
-            if (file_exists($file)) {
+            // Recherche : icône toujours remplacée par celle de la box ; actualisation : seulement si elle manque
+            if ($_refresh && file_exists($file)) {
                 continue;
             }
             try {
@@ -1026,9 +1015,63 @@ class Free_CreateEq
             }
             $ok++;
         }
+        // Box Freebox : l'icône de l'API ne correspond pas à celle de l'interface Freebox OS, on découpe le sprite de l'interface
+        // pour toutes les box qu'il contient (certaines, comme freebox_wifi, ne sont pas dans la liste des types)
+        if ($canDownload) {
+            $logSprite = ':fg-info:───▶︎ [' . (__('Icône Freebox OS', __FILE__)) . '] ::/fg: ';
+            if (!function_exists('imagecreatefromstring')) {
+                log::add('Freebox_OS', 'debug', $logSprite . __('Extension PHP GD absente, utilisation des icônes de l\'API', __FILE__));
+            } else {
+                try {
+                    log::add('Freebox_OS', 'debug', $logSprite . __('Téléchargement de', __FILE__) . ' /resources/css/fbx.css');
+                    $http = new com_http('http://' . $serveur . '/resources/css/fbx.css');
+                    $css = (string) $http->exec(10, 2);
+                    $sprite = false;
+                    if (preg_match('/url\(["\']?[^"\')]*\/(spriter-generated-lan\.png)/', $css, $match)) {
+                        log::add('Freebox_OS', 'debug', $logSprite . __('Téléchargement de', __FILE__) . ' /resources/images/' . $match[1]);
+                        $http = new com_http('http://' . $serveur . '/resources/images/' . $match[1]);
+                        $sprite = @imagecreatefromstring((string) $http->exec(10, 2));
+                        if ($sprite === false) {
+                            log::add('Freebox_OS', 'debug', $logSprite . __('Sprite invalide, utilisation des icônes de l\'API', __FILE__));
+                        } else {
+                            log::add('Freebox_OS', 'debug', $logSprite . __('Sprite chargé', __FILE__) . ' (' . imagesx($sprite) . 'x' . imagesy($sprite) . ')');
+                        }
+                    } else {
+                        log::add('Freebox_OS', 'debug', $logSprite . __('Sprite introuvable dans fbx.css, utilisation des icônes de l\'API', __FILE__));
+                    }
+                    if ($sprite !== false) {
+                        preg_match_all('/\.lan-(freebox_[a-z0-9_]+)-on\s*\{\s*background-position:\s*(-?\d+)(?:px)?\s+(-?\d+)(?:px)?/i', $css, $matches, PREG_SET_ORDER);
+                        if (empty($matches)) {
+                            log::add('Freebox_OS', 'debug', $logSprite . __('Aucune position trouvée dans fbx.css, utilisation des icônes de l\'API', __FILE__));
+                        }
+                        foreach ($matches as $match) {
+                            $file = $destDir . 'host_' . $match[1] . '.png';
+                            // Actualisation : seulement si l'icône manque
+                            if ($_refresh && file_exists($file)) {
+                                continue;
+                            }
+                            $crop = imagecreatetruecolor(60, 60);
+                            imagealphablending($crop, false);
+                            imagesavealpha($crop, true);
+                            imagefill($crop, 0, 0, imagecolorallocatealpha($crop, 0, 0, 0, 127));
+                            imagecopy($crop, $sprite, 0, 0, -(int) $match[2], -(int) $match[3], 60, 60);
+                            if (imagepng($crop, $file)) {
+                                log::add('Freebox_OS', 'debug', $logSprite . $match[1] . ' : ' . __('position', __FILE__) . ' ' . $match[2] . 'px ' . $match[3] . 'px -> host_' . $match[1] . '.png');
+                                $ok++;
+                            } else {
+                                log::add('Freebox_OS', 'debug', $logSprite . $match[1] . ' : ' . __('écriture impossible', __FILE__) . ' ' . $file);
+                                $ko++;
+                            }
+                        }
+                    }
+                } catch (Exception $e) {
+                    log::add('Freebox_OS', 'debug', $logSprite . $e->getMessage() . ' - ' . __('utilisation des icônes de l\'API', __FILE__));
+                }
+            }
+        }
         $listType = implode(';', $list);
         $listCategoryType = implode(';', $listCategory);
-        if (!$_refresh) {
+        if (!$_refresh || $ok + $ko > 0) {
             log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Téléchargement des icônes', __FILE__)) . ' ::/fg: OK : ' . $ok . ' - KO : ' . $ko);
         }
         log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Liste des types', __FILE__)) . ' ::/fg: ' . $listType);
@@ -1049,7 +1092,8 @@ class Free_CreateEq
     {
         log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['managementName'] . ' ──');
         $icon_dhcp = 'fas fa-network-wired icon_blue';
-        $icon_toggle = 'fas fa-exchange-alt icon_blue'; // Basculer : inverse l'état actuel (comme un interrupteur de type toggle)
+        $icon_dhcp_on = 'fas fa-toggle-on icon_green'; // options DHCP : activer
+        $icon_dhcp_off = 'fas fa-toggle-off icon_red'; // options DHCP : désactiver
         $icon_host_type = 'fas fa-laptop icon_green';
         $icon_method = 'fas fa-list icon_orange';
         $icon_add_del_ip = 'fas fa-network-wired icon_blue';
@@ -1061,28 +1105,12 @@ class Free_CreateEq
 
         // Création de l'équipement
         $EqLogic = Freebox_OS::AddEqLogic($logicalinfo['managementName'], $logicalinfo['managementID'], 'default', false, null, null, null, '0 0 1 1 *', null, null, 'system', true, null, true);
-        // Conversion : options DHCP pilotées par une seule commande « Basculer » (toggle)
-        // La commande On devient la commande Toggle (même id : scénarios et widgets conservés), la commande Off est supprimée
-        $dhcpToggles = array(
-            'sticky_assign'            => __('DHCP Assignation IP fixe par machine Basculer', __FILE__),
-            'always_broadcast'         => __('DHCP Forcer la réponse en brodcast Basculer', __FILE__),
-            'ignore_out_of_range_hint' => __('DHCP Ignorer les requêtes hors de la plage Basculer', __FILE__),
-        );
-        foreach ($dhcpToggles as $dhcpOption => $toggleName) {
-            $onCmd = $EqLogic->getCmd('action', $dhcpOption . 'On');
-            if (is_object($onCmd) && !is_object($EqLogic->getCmd('action', $dhcpOption . 'Toggle'))) {
-                log::add('Freebox_OS', 'debug', '| :fg-warning:───▶︎ ' . (__('Conversion de la commande', __FILE__)) . ' ::/fg: ' . $onCmd->getName() . ' ───▶︎ ' . $toggleName);
-                $onCmd->setLogicalId($dhcpOption . 'Toggle');
-                $onCmd->setName($toggleName);
-                $onCmd->save(true);
-            } elseif (is_object($onCmd)) {
-                log::add('Freebox_OS', 'debug', '| :fg-warning:───▶︎ ' . (__('Suppression de la commande', __FILE__)) . ' ::/fg: ' . $onCmd->getName() . ' (' . $dhcpOption . 'On)');
-                $onCmd->remove();
-            }
-            $offCmd = $EqLogic->getCmd('action', $dhcpOption . 'Off');
-            if (is_object($offCmd)) {
-                log::add('Freebox_OS', 'debug', '| :fg-warning:───▶︎ ' . (__('Suppression de la commande', __FILE__)) . ' ::/fg: ' . $offCmd->getName() . ' (' . $dhcpOption . 'Off)');
-                $offCmd->remove();
+        // Options DHCP : commandes "Basculer" remplacées par une commande On et une commande Off (créées plus bas)
+        foreach (array('sticky_assign', 'always_broadcast', 'ignore_out_of_range_hint') as $dhcpOption) {
+            $toggleCmd = $EqLogic->getCmd('action', $dhcpOption . 'Toggle');
+            if (is_object($toggleCmd)) {
+                log::add('Freebox_OS', 'debug', '| :fg-warning:───▶︎ ' . (__('Suppression de la commande', __FILE__)) . ' ::/fg: ' . $toggleCmd->getName() . ' (' . $dhcpOption . 'Toggle)');
+                $toggleCmd->remove();
             }
         }
         // Nettoyage : les choix sont mémorisés dans le cache (Free_Update::update_management), plus dans des commandes info
@@ -1146,32 +1174,36 @@ class Free_CreateEq
         $EqLogic->AddCommand(__('Modifier Appareil', __FILE__), 'start', 'action', 'other',  'default', null, null, 0, 'default', 'default', 0, $icon_dhcp, 0, 'default', 'default',  $order++, '0', $updateWidget, false, null, true, null, null, null, null, null);
 
         // liste des baux statiques
-        $add_del_ip = $EqLogic->AddCommand(__('Baux statiques', __FILE__), 'list_DHCP', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
-        $add_del_ip = $EqLogic->AddCommand(__('Début plage adresse IP', __FILE__), 'ip_range_start', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
-        $add_del_ip = $EqLogic->AddCommand(__('Fin plage adresse IP', __FILE__), 'ip_range_end', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
-        $add_del_ip = $EqLogic->AddCommand(__('Gateway IP', __FILE__), 'gateway', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
+        $EqLogic->AddCommand(__('Baux statiques', __FILE__), 'list_DHCP', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
+        $EqLogic->AddCommand(__('Début plage adresse IP', __FILE__), 'ip_range_start', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
+        $EqLogic->AddCommand(__('Fin plage adresse IP', __FILE__), 'ip_range_end', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
+        $EqLogic->AddCommand(__('Gateway IP', __FILE__), 'gateway', 'info', 'string', 'default', null, null, $_IsVisible, 'default', 'default', 0, $icon_add_del_ip, 0, 'default', 'default', $order++, '0', false, false, null, true, null, null, null, null);
+
         // Contrôle parental : liste des profils (choix mémorisé par Free_Update::update_management)
         $icon_parental = 'fas fa-user-shield icon_blue';
         $parental_profile_list = self::createEq_parental($logicalinfo, $templatecore_V4, 0, true);
         $EqLogic->AddCommand(__('Sélection du contrôle parental', __FILE__), 'profile_id', 'action', 'select', null, null, null, $_IsVisible, 'default', 'default', 0, $icon_parental, 0, 'default', 'default', 17, '0', false, true, null, true, null, null, null, null, null, null, null, null, $parental_profile_list, null, null);
+
         // Filtrage MAC : liste choisie (une seule liste par appareil ; « none » : appareil retiré de sa liste)
         $icon_mac_filter = 'fas fa-filter icon_blue';
         $mac_filter_list = '|' . __('-- Choisir --', __FILE__) . ';whitelist|' . __('Liste blanche', __FILE__) . ';blacklist|' . __('Liste noire', __FILE__) . ';none|' . __('Aucune liste (supprimer du filtrage MAC)', __FILE__);
         $EqLogic->AddCommand(__('Sélection du filtrage MAC', __FILE__), 'mac_filter', 'action', 'select', null, null, null, $_IsVisible, 'default', 'default', 0, $icon_mac_filter, 0, 'default', 'default', 18, '0', false, true, null, true, null, null, null, null, null, null, null, null, $mac_filter_list, null, null);
         log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('La commande "Sélection appareil connecté" sera créée par l\'équipement', __FILE__)) . ' : ' . $logicalinfo['networkName'] . ' et/ou ' . $logicalinfo['networkwifiguestName']);
 
-
         // Serveur DHCP
         $order = 49;
-        // Assignation IP fixe par machine
-        $DHCP_action = $EqLogic->AddCommand(__('Etat DHCP Assignation IP fixe par machine', __FILE__), 'sticky_assign', "info", 'binary', null, null, 'SWITCH_STATE', 0, '', '', '', '', 0, 'default',  'default',  $order++,  'default', 'default', true);
-        $EqLogic->AddCommand(__('DHCP Assignation IP fixe par machine Basculer', __FILE__), 'sticky_assignToggle', 'action', 'other', 'default', null, null, 1, $DHCP_action, 'default', 0, $icon_toggle, 0, 'default', 'default', $order++, '0', false, false);
-        // Forcer la réponse en brodcast
-        $DHCP_action = $EqLogic->AddCommand(__('Etat Forcer la réponse en brodcast', __FILE__), 'always_broadcast', "info", 'binary', null, null, 'SWITCH_STATE', 0, '', '', '', '', 0, 'default',  'default',  $order++,  'default', 'default', true);
-        $EqLogic->AddCommand(__('DHCP Forcer la réponse en brodcast Basculer', __FILE__), 'always_broadcastToggle', 'action', 'other', 'default', null, null, 1, $DHCP_action, 'default', 0, $icon_toggle, 0, 'default', 'default', $order++, '0', false, false);
-        // Ignorer les requêtes hors de la plage
-        $DHCP_action = $EqLogic->AddCommand(__('Etat Ignorer les requêtes hors de la plage', __FILE__), 'ignore_out_of_range_hint', "info", 'binary', null, null, 'SWITCH_STATE', 0, '', '', '', '', 0, 'default',  'default',  $order++,  'default', 'default', true);
-        $EqLogic->AddCommand(__('DHCP Ignorer les requêtes hors de la plage Basculer', __FILE__), 'ignore_out_of_range_hintToggle', 'action', 'other', 'default', null, null, 1, $DHCP_action, 'default', 0, $icon_toggle, 0, 'default', 'default', $order++, '0', false, false);
+        // Options DHCP : état (info binaire), puis une commande On et une commande Off
+        foreach (
+            array(
+                'sticky_assign'            => array(__('Etat DHCP Assignation IP fixe par machine', __FILE__), __('DHCP Assignation IP fixe par machine', __FILE__)),
+                'always_broadcast'         => array(__('Etat Forcer la réponse en brodcast', __FILE__), __('DHCP Forcer la réponse en brodcast', __FILE__)),
+                'ignore_out_of_range_hint' => array(__('Etat Ignorer les requêtes hors de la plage', __FILE__), __('DHCP Ignorer les requêtes hors de la plage', __FILE__)),
+            ) as $dhcpOption => $dhcpNames
+        ) {
+            $DHCP_action = $EqLogic->AddCommand($dhcpNames[0], $dhcpOption, "info", 'binary', null, null, 'SWITCH_STATE', 0, '', '', '', '', 0, 'default',  'default',  $order++,  'default', 'default', true);
+            $EqLogic->AddCommand($dhcpNames[1] . ' On', $dhcpOption . 'On', 'action', 'other', 'default', null, 'SWITCH_ON', 1, $DHCP_action, 'default', 0, $icon_dhcp_on, 0, 'default', 'default', $order++, '0', false, false);
+            $EqLogic->AddCommand($dhcpNames[1] . ' Off', $dhcpOption . 'Off', 'action', 'other', 'default', null, 'SWITCH_OFF', 1, $DHCP_action, 'default', 0, $icon_dhcp_off, 0, 'default', 'default', $order++, '0', false, false);
+        }
 
         log::add('Freebox_OS', 'debug', '└────────────────────');
     }
@@ -1191,8 +1223,9 @@ class Free_CreateEq
         // Pour test Visibilité
         $_IsVisible = 0;
         log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $_networkname . ': ──');
-        // Cron par défaut : 2 fois par heure si le WebSocket met déjà à jour en temps réel, sinon toutes les 5 min
-        $EqLogic = Freebox_OS::AddEqLogic($_networkname, $_networkID, 'default', false, null, null, null, Freebox_OS::networkDefaultCron());
+        $EqLogic = Freebox_OS::AddEqLogic($_networkname, $_networkID, 'default', false, null, null, null, '*/5 * * * *');
+        // Cron : 2 fois par heure si le WebSocket LAN met déjà à jour en temps réel (à la création comme à chaque recherche)
+        Free_Update::update_network('updateCron', $EqLogic, null);
         $EqLogic->AddCommand(__('Rechercher les nouveaux appareils', __FILE__), 'search', 'action', 'other',  $templatecore_V4 . 'line', null, null, true, 'default', 'default', 0, $icon_search, true, 'default', 'default',  $order++, '0', $updateWidget, false, null, true, null, null, null, null, null, null, null, true);
         log::add('Freebox_OS', 'debug', '└────────────────────');
     }
@@ -1250,15 +1283,15 @@ class Free_CreateEq
             $netshare->AddCommand(__('Désactiver', __FILE__) . ' ' . $name, $Logical_ID  . 'Off', 'action', 'other', $template, null, 'SWITCH_OFF', 1, $netshareSTATUS, '', 0, $icon . $color_off, 0, 'default', 'default', $order++, '0', $updateicon, false);
             $boucle_num++;
         }
-        // Serveur TFTP : une seule commande "Basculer" (inverse l'état actuel) au lieu de Activer / Désactiver
+        // Serveur TFTP : état, puis Activer / Désactiver (PUT tftp/config)
         $tftpState = $netshare->AddCommand(__('Serveur TFTP', __FILE__), 'tftp_enabled', 'info', 'binary', null, null, 'SWITCH_STATE', 0, '', '', '', 'fas fa-server', 0, 'default', 'default', '0', 8, $updateicon, true);
-        $netshare->AddCommand(__('Serveur TFTP ON OFF', __FILE__), 'tftp_enabledToggle', 'action', 'other', 'default', null, null, 1, $tftpState, 'default', 0, 'fas fa-exchange-alt icon_blue', 0, 'default', 'default', 29, '0', $updateicon, false);
-        // Commandes Activer / Désactiver du serveur TFTP remplacées par "Basculer"
-        foreach (array('tftp_enabledOn', 'tftp_enabledOff') as $oldCmd) {
-            $cmd = $netshare->getCmd('action', $oldCmd);
-            if (is_object($cmd)) {
-                $cmd->remove();
-            }
+        $netshare->AddCommand(__('Activer', __FILE__) . ' ' . __('Serveur TFTP', __FILE__), 'tftp_enabledOn', 'action', 'other', 'default', null, 'SWITCH_ON', 1, $tftpState, '', 0, 'fas fa-server' . $color_on, 0, 'default', 'default', 29, '0', $updateicon, false);
+        $netshare->AddCommand(__('Désactiver', __FILE__) . ' ' . __('Serveur TFTP', __FILE__), 'tftp_enabledOff', 'action', 'other', 'default', null, 'SWITCH_OFF', 1, $tftpState, '', 0, 'fas fa-server' . $color_off, 0, 'default', 'default', 30, '0', $updateicon, false);
+        // Ancienne commande "Serveur TFTP ON OFF" (inversait l'état) remplacée par Activer / Désactiver
+        $cmd = $netshare->getCmd('action', 'tftp_enabledToggle');
+        if (is_object($cmd)) {
+            log::add('Freebox_OS', 'debug', '| :fg-warning:───▶︎ ' . (__('Suppression de la commande', __FILE__)) . ' ::/fg: ' . $cmd->getName() . ' (tftp_enabledToggle)');
+            $cmd->remove();
         }
         $order = 200;
         $netshare->AddCommand('Workgroup', 'workgroup', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
@@ -1270,7 +1303,7 @@ class Free_CreateEq
         $netshare->AddCommand(__('Utilisateur Mac', __FILE__), 'login_name', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
         log::add('Freebox_OS', 'debug', '└────────────────────');
     }
-    private static function createEq_network_interface($logicalinfo, $templatecore_V4, $order = 0)
+    private static function createEq_network_interface($logicalinfo, $templatecore_V4)
     {
         log::add('Freebox_OS', 'debug', '┌── :fg-success: ' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['networkName'] . ' ──');
         $Free_API = new Free_API();
@@ -1301,7 +1334,7 @@ class Free_CreateEq
         }
         log::add('Freebox_OS', 'debug', '| :fg-success:───▶︎ ' . (__('Ajout des commandes spécifiques pour l\'équipement', __FILE__)) . ' ::/fg: ' . $_networkname);
         $Free_API = new Free_API();
-        $EqLogic = Freebox_OS::EqLogic_ID($_networkname, $_networkID);
+        $EqLogic = Freebox_OS::byLogicalId($_networkID, 'Freebox_OS');
         $EqLogic->AddCommand(__('Rechercher les nouveaux appareils', __FILE__), 'search', 'action', 'other',  $templatecore_V4 . 'line', null, null, true, 'default', 'default', 0, $icon_search, true, 'default', 'default',  -30, '0', $updateWidget, false, null, true, null, null, null, null, null, null, null, true);
         $result = $Free_API->universal_get('universalAPI', null, null, 'lan/browser/' . $_networkinterface, true, true, true);
         // Correspondance host_type => catégorie (lan/browser/types)
@@ -1515,7 +1548,6 @@ class Free_CreateEq
         if ($system != null) {
             $Free_API = new Free_API();
             $Template4G = 'Freebox_OS::4G';
-            $templatecore_V4  = 'core::';
             $icontemp = 'fas fa-thermometer-half icon_blue';
             $iconfan = 'fas fa-fan icon_blue';
             $icon4Gon = 'fas fa-broadcast-tower icon_green';
@@ -1829,15 +1861,5 @@ class Free_CreateEq
             $EqLogic->AddCommand(__('Liste Mac Blanche', __FILE__), 'whitelist', 'info', 'string', null, null, null, 1, 'default', 'default', 0, $iconmac_list_white, 0, 'default', 'default',  $order++, '0', null, true, false, true, null, null, null, null, null, null, null, true);
             $EqLogic->AddCommand(__('Liste MAC Noire', __FILE__), 'blacklist', 'info', 'string', null, null, null, 1, 'default', 'default', 0, $iconmac_list_black, 0, 'default', 'default',  $order++, '0', null, true, false, true, null, null, null, null, null, null, null, true);
         }
-    }
-
-    private static function createEq_TEST($logicalinfo, $templatecore_V4)
-    {
-        log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: ' . $logicalinfo['notificationName'] . ' ──');
-        $Free_API = new Free_API();
-        $result = $Free_API->universal_get('universalAPI', null, null, 'ws', true, true, true);
-        $result = $Free_API->universal_get('universalAPI', null, null, 'ws/', true, true, null);
-        $result = $Free_API->universal_get('universalAPI', null, null, 'notif/targets', true, true, true);
-        log::add('Freebox_OS', 'debug', '└────────────────────');
     }
 }

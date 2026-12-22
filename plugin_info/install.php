@@ -21,8 +21,12 @@ function Freebox_OS_update()
 	config::save("api::{$pluginId}::mode", 'disable');
 	config::save("api::{$pluginId}::restricted", 1);
 
+	// Variables du plugin, dont la version des équipements (FREEBOX_EQ_VERSION) : avant toute création ou mise à jour d'équipement
+	// $search : scans à relancer après la mise à jour (message à l'utilisateur)
+	$search = updateConfig();
+
 	// Anciens crons
-	Freebox_OS::cronRemove('RefreshToken');
+	Freebox_OS::cronDaemon('RefreshToken', 'remove');
 
 	// Cron FreeboxPUT (mise à jour des commandes)
 	Freebox_OS::cronCreate('FreeboxPUT');
@@ -39,13 +43,7 @@ function Freebox_OS_update()
 	if (Freebox_OS::isWebSocketCompatible()) {
 		Freebox_OS::cronCreate('Freebox_WebSocket');
 	}
-	// Équipements réseau : rafraîchissement espacé (2 fois par heure) si le WebSocket LAN est disponible
-	try {
-		Freebox_OS::updateNetworkCron();
-	} catch (Exception $e) {
-		log::add('Freebox_OS', 'error', '[Update] ' . __('Mise à jour du cron des équipements réseau impossible', __FILE__) . ' : ' . $e->getMessage());
-	}
-	Freebox_OS::cronRemove('FreeboxAPI');
+	Freebox_OS::cronDaemon('FreeboxAPI', 'remove');
 
 	try {
 		$plugin = plugin::byId('Freebox_OS');
@@ -62,7 +60,7 @@ function Freebox_OS_update()
 			log::add('Freebox_OS', 'debug', '│ Etape 1/3 : Création Equipement WIFI -- ID N° : ' . $link_IA);
 		}*/
 
-		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 1/4 : ' . (__('Mise à jour des nouveautées + corrections des commandes', __FILE__)));
+		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 1/3 : ' . (__('Mise à jour des nouveautées + corrections des commandes', __FILE__)));
 
 
 		log::add('Freebox_OS', 'debug', '[WARNING] - ' . (__('DEBUT DE NETTOYAGE LORS MIGRATION DE BOX', __FILE__)));
@@ -86,7 +84,7 @@ function Freebox_OS_update()
 		}
 		log::add('Freebox_OS', 'debug', '[  OK  ] - ' . (__('FIN DE NETTOYAGE LORS MIGRATION DE BOX', __FILE__)));
 
-		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 2/4 : ' . (__('Changement de nom de certains équipements', __FILE__)));
+		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 2/3 : ' . (__('Changement de nom de certains équipements', __FILE__)));
 		$eqLogics = eqLogic::byType($plugin->getId());
 		foreach ($eqLogics as $eqLogic) {
 			// Changement Id pour Wifi
@@ -106,9 +104,9 @@ function Freebox_OS_update()
 			UpdateLogicalId($eqLogic, 'wifiOn', 'wifiStatutOn', null, null);
 			UpdateLogicalId($eqLogic, 'wifiOff', 'wifiStatutOff', null, null);
 		}
-		$eq_version = Freebox_OS::EQ_VERSION;
-		Freebox_OS::updateLogicalID($eq_version, true);
-		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 3/4 : ' . (__('Mise à jour du paramétrage Plugin tiles', __FILE__)));
+		$eq_version = config::byKey('FREEBOX_EQ_VERSION', 'Freebox_OS');
+		Freebox_OS::updateLogicalID($eq_version, $search);
+		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 3/3 : ' . (__('Mise à jour du paramétrage Plugin tiles', __FILE__)));
 		if ($eq_version === '2') {
 			/* CRON GLOBAL TITLES
 			if (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK') {
@@ -124,8 +122,6 @@ function Freebox_OS_update()
 				config::save('FREEBOX_TILES_CmdbyCmd', '1', 'Freebox_OS');
 			}*/
 		}
-		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 4/4 : ' . (__('Création ou mise à jour des variables nécessaire pour le plugin', __FILE__)));
-		updateConfig();
 
 		//message::add('Freebox_OS', '{{Cette mise nécessite de lancer les divers Scans afin de bénéficier des nouveautés et surtout des correctifs}}');
 	} catch (Exception $e) {
@@ -136,7 +132,7 @@ function Freebox_OS_update()
 function Freebox_OS_remove()
 {
 	foreach (array('RefreshToken', 'FreeboxPUT', 'FreeboxGET', 'Freebox_WebSocket', 'FreeboxAPI') as $function) {
-		Freebox_OS::cronRemove($function);
+		Freebox_OS::cronDaemon($function, 'remove');
 	}
 	// Suppression Clef API
 	$pluginId = basename(realpath(__DIR__ . '/..'));
@@ -180,7 +176,18 @@ function removeLogicId($cmdDel)
 
 function updateConfig()
 {
+	//Info version API 	
 	$FREEBOX_API = 'v16';
+	// Scans à relancer lors de la mise à jour (message si des équipements du groupe changent de version) : valeurs à changer si nécessaire
+	$Search_standard = true;
+	$widget_eq_standard = true;
+	$Search_titles = false;
+	$Search_parental = true;
+	$widget_eq_parental = true;
+	$EQ_VERSION = '2.3';
+
+	// Version des équipements (VersionLogicalID) : écrite à la création et à chaque recherche, comparée par updateLogicalID lors de la mise à jour du plugin
+	config::save('FREEBOX_EQ_VERSION', $EQ_VERSION, 'Freebox_OS');
 	$Config_KEY = 'FREEBOX_SERVER_IP';
 	$Config_value = 'mafreebox.freebox.fr';
 	$Config = config::byKey($Config_KEY, 'Freebox_OS');
@@ -231,4 +238,6 @@ function updateConfig()
 		Freebox_OS::resetConfig();
 		config::save('FREEBOX_CONFIG_V', $version, 'Freebox_OS');
 	}
+	// Widget dédié coché lors de la mise à jour si le scan du groupe est demandé et que son widget l'est aussi
+	return array('standard' => $Search_standard, 'titles' => $Search_titles, 'parental' => $Search_parental, 'widget_standard' => $Search_standard && $widget_eq_standard, 'widget_parental' => $Search_parental && $widget_eq_parental);
 }

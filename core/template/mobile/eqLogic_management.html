@@ -1,6 +1,6 @@
-<div class="eqLogic eqLogic-widget allowResize fbx-widget fbxM-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-mgt="#mgt_data#" style="width:#width#;height:#height#;#style#">
+<div class="eqLogic eqLogic-widget fbx-widget fbx-mobile fbxM-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-mgt="#mgt_data#" style="#style#">
 	<style>
-		/* Gestion réseau : styles propres (styles communs : desktop/css/widget.css) */
+		/* Gestion réseau : styles propres (styles communs : desktop/css/Freebox_OS.css) */
 		.fbx-widget.fbxM-widget:not(.fbx-mobile) { min-width: 330px; }
 		.fbx-widget.fbxM-widget .fbx-body { padding: 4px 10px 10px; }
 		.fbx-widget.fbxM-widget .fbx-head { gap: 10px; }
@@ -22,8 +22,7 @@
 	<center class="widget-name">
 		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
 		<span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
-		<span class="reportModeVisible">#name_display# <span class="object_name">#object_name#</span></span>
-		<a href="#eqLink#" class="reportModeHidden">#name_display# <span class="object_name">#object_name#</span></a>
+		<span>#name_display# <span class="object_name">#object_name#</span></span>
 	</center>
 	<div class="fbx-body">
 		<div class="fbx-head">
@@ -53,12 +52,12 @@
 	</div>
 	<script>
 		(function() {
-			// Styles communs des widgets (desktop/css/widget.css), chargés une seule fois par page
+			// Styles communs des widgets (desktop/css/Freebox_OS.css), chargés une seule fois par page
 			if (!document.getElementById('fbx-widget-css')) {
 				var fbxCss = document.createElement('link');
 				fbxCss.id = 'fbx-widget-css';
 				fbxCss.rel = 'stylesheet';
-				fbxCss.href = 'plugins/Freebox_OS/desktop/css/widget.css';
+				fbxCss.href = 'plugins/Freebox_OS/desktop/css/Freebox_OS.css';
 				document.head.appendChild(fbxCss);
 			}
 			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
@@ -357,7 +356,7 @@
 				send();
 			});
 
-			// Options DHCP : interrupteurs (commande « Basculer »), état suivi en direct par la commande info
+			// Options DHCP : interrupteurs (commande On ou Off selon l'état affiché), état suivi en direct par la commande info
 			var dhcpBox = q('.fbxM-dhcp');
 			if (!(d.dhcp || []).length) dhcpBox.style.display = 'none';
 			(d.dhcp || []).forEach(function(option) {
@@ -371,7 +370,9 @@
 				var icon = document.createElement('i');
 				button.appendChild(text);
 				button.appendChild(icon);
+				var current = 0;
 				var paint = function(value) {
+					current = (value == 1) ? 1 : 0;
 					button.setAttribute('aria-checked', (value == 1) ? 'true' : 'false');
 					icon.className = (value == 1) ? 'fas fa-toggle-on icon_green' : 'fas fa-toggle-off';
 					button.classList.remove('fbx-wait');
@@ -379,7 +380,7 @@
 				paint(option.value);
 				button.addEventListener('click', function() {
 					button.classList.add('fbx-wait');
-					jeedom.cmd.execute({id: option.toggle, error: function(error) {
+					jeedom.cmd.execute({id: (current == 1) ? option.off : option.on, error: function(error) {
 						button.classList.remove('fbx-wait');
 						if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
 					}});

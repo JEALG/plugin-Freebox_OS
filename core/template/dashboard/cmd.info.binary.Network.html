@@ -20,12 +20,12 @@
 	<script>
 		(function () {
 			// Ce widget uniquement (uid) : la même commande peut être affichée plusieurs fois (dashboard, vue, design)
-			// Styles communs des widgets (desktop/css/widget.css), chargés une seule fois par page
+			// Styles communs des widgets (desktop/css/Freebox_OS.css), chargés une seule fois par page
 			if (!document.getElementById('fbx-widget-css')) {
 				var fbxCss = document.createElement('link');
 				fbxCss.id = 'fbx-widget-css';
 				fbxCss.rel = 'stylesheet';
-				fbxCss.href = 'plugins/Freebox_OS/desktop/css/widget.css';
+				fbxCss.href = 'plugins/Freebox_OS/desktop/css/Freebox_OS.css';
 				document.head.appendChild(fbxCss);
 			}
 			var root = document.querySelector('.cmd[data-cmd_uid="#uid#"]');

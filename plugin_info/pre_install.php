@@ -32,9 +32,10 @@ function Freebox_OS_pre_update()
         'scenario/cmd.port_forwarding.html',
         'scenario/cmd.WakeonLAN.html'
     );
-    // Widgets dédiés remplacés par le widget universel freebox.html
+    // Widgets dédiés remplacés par le widget universel eqLogic_freebox.html,
+    // et anciens noms des widgets d'équipement (renommés eqLogic_freebox, eqLogic_management, eqLogic_netshare)
     foreach (array('dashboard', 'mobile') as $version) {
-        foreach (array('system', 'phone', 'downloads', 'connexion', 'wifi', 'lcd', 'disk', 'parental') as $name) {
+        foreach (array('system', 'phone', 'downloads', 'connexion', 'wifi', 'lcd', 'disk', 'parental', 'freebox', 'management', 'netshare') as $name) {
             $oldFiles[] = $version . '/' . $name . '.html';
         }
     }
@@ -45,5 +46,10 @@ function Freebox_OS_pre_update()
     }
     if (is_dir($template . 'scenario') && count(scandir($template . 'scenario')) == 2) {
         rmdir($template . 'scenario');
+    }
+    // Ancien nom de la feuille de style commune des widgets et fenêtres (renommée desktop/css/Freebox_OS.css)
+    $oldCss = dirname(__FILE__) . '/../desktop/css/widget.css';
+    if (file_exists($oldCss)) {
+        unlink($oldCss);
     }
 }

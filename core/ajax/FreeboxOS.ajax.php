@@ -5,7 +5,7 @@ try {
 	include_file('core', 'authentification', 'php');
 	// Actions de lecture (fenêtre outil réseau ouverte depuis le widget) : tout utilisateur connecté ayant les droits sur l'équipement.
 	// Toutes les autres actions (scans, modifications, réglages) : administrateur uniquement.
-	$readActions = array('HostInfo', 'PortForwarding');
+	$readActions = array('HostInfo', 'PortForwarding', 'GetPlanning', 'ParentalRules');
 	$isAdmin = isConnect('admin');
 	if (!isConnect() || (!$isAdmin && !in_array(init('action'), $readActions, true))) {
 		throw new Exception(__('401 - Accès non autorisé', __FILE__));
@@ -99,7 +99,7 @@ try {
 				}
 			}
 			$redir = array('enabled' => true) + $buildRedir($lan_ip);
-			if (!(new Free_API())->PortForwardingAdd($redir)) {
+			if (!(new Free_API())->PortForwarding(null, "POST", null, null, $redir)) {
 				throw new Exception(__('La Freebox a refusé la redirection (voir le log du plugin)', __FILE__));
 			}
 			ajax::success(true);
@@ -321,7 +321,246 @@ try {
 			}
 			// Même clé que Free_Update::update_management, puis "Modifier Appareil" exécuté tout de suite (mise à jour de Gestion réseau et de son widget comprise)
 			cache::set('Freebox_OS::management_choice::' . $management->getId(), $choices, 86400);
-			Free_Update::UpdateAction('start', 'action', $start->getName(), null, null, $management, array(), $start);
+			Free_Update::UpdateAction('start', 'action', null, $management, array(), $start);
+			ajax::success(true);
+			break;
+		case 'GetPlanning':
+		case 'SetPlanning':
+			// Fenêtre planning (desktop/modal/planning.php) : Wifi ou téléchargements, sous forme de grille 7 jours (contrôle parental : ParentalRules)
+			// Lecture : tout utilisateur ayant les droits sur l'équipement ; modification : administrateur (contrôlé en début de fichier)
+			$eqLogic = eqLogic::byId(init('id'));
+			if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'Freebox_OS') {
+				throw new Exception(__('Équipement introuvable', __FILE__) . ' : ' . init('id'));
+			}
+			if (!$isAdmin && !$eqLogic->hasRight('r')) {
+				throw new Exception(__('401 - Accès non autorisé', __FILE__));
+			}
+			// Lecture centralisée dans Free_Refresh (refresh_wifi / refresh_download), qui met aussi à jour les commandes
+			$type = (string) init('type');
+			if (!in_array($type, array('wifi', 'downloads'), true) || $eqLogic->getLogicalId() != $type) {
+				throw new Exception(__('Planning inconnu', __FILE__) . ' : ' . $type);
+			}
+			$read = Free_Refresh::RefreshInformation($eqLogic->getId(), 'planning');
+			$info = null; // information affichée sous le titre
+			$controls = array(); // réglages affichés au-dessus de la grille (interrupteur, liste de choix)
+			switch ($type) {
+				case 'wifi':
+					// wifi/planning : mapping "on" / "off", resolution créneaux par jour, mapping[0] = lundi 0:00
+					// Lu par refresh_wifi : standby/config (grille vrai / faux, true = veille) ou ancien wifi/planning (grille "on" / "off")
+					$planning = $read;
+					if (!is_array($planning) || !isset($planning['mapping'])) {
+						throw new Exception(__('Planning Wifi indisponible', __FILE__));
+					}
+					$resolution = (int) $planning['resolution'];
+					$mapping = ($planning['source'] == 'standby') ? array_map(function ($_slot) {
+						return $_slot ? 'off' : 'on';
+					}, $planning['mapping']) : $planning['mapping'];
+					$states = array(
+						array('value' => 'on', 'label' => __('Wifi actif', __FILE__), 'color' => 'var(--fbxPlanning-wifi-on, rgb(76, 168, 52))'),
+						array('value' => 'off', 'label' => __('Wifi en veille', __FILE__), 'color' => 'var(--fbxPlanning-wifi-off, rgb(155, 32, 23))'),
+					);
+					$info = !empty($planning['use_planning']) ? __('Planning activé', __FILE__) : __('Planning désactivé : il ne sera pris en compte qu\'une fois activé', __FILE__);
+					// Réglages affichés au-dessus de la grille : commandes Jeedom de l'équipement (exécutées par la fenêtre)
+					$on = $eqLogic->getCmd('action', 'use_planningOn');
+					$off = $eqLogic->getCmd('action', 'use_planningOff');
+					if (is_object($on) && is_object($off)) {
+						$controls[] = array('type' => 'toggle', 'label' => __('Planification', __FILE__), 'icon' => 'fas fa-calendar-alt', 'on' => $on->getId(), 'off' => $off->getId(), 'value' => !empty($planning['use_planning']));
+					}
+					// Type de mise en veille : liste de la commande "Choix Mode de veille planning" (sans "Désactiver la planification", déjà gérée par l'interrupteur)
+					$mode = $eqLogic->getCmd('action', 'mode_planning');
+					if (is_object($mode)) {
+						$modeState = $eqLogic->getCmd('info', 'planning_mode');
+						// Mode actuel : code lu dans standby/config, sinon commande info (code ou libellé)
+						$current = (string) ($planning['planning_mode'] ?? (is_object($modeState) ? $modeState->execCmd() : ''));
+						$list = array();
+						$value = '';
+						foreach (explode(';', (string) $mode->getConfiguration('listValue', '')) as $entry) {
+							$part = explode('|', $entry, 2);
+							if (trim($part[0]) === '' || $part[0] === 'off') {
+								continue;
+							}
+							$list[] = array('value' => $part[0], 'label' => $part[1] ?? $part[0]);
+							if ($current !== '' && (strcasecmp($current, $part[0]) == 0 || strcasecmp($current, (string) ($part[1] ?? '')) == 0)) {
+								$value = $part[0];
+							}
+						}
+						// Mode renvoyé par la box absent de la liste (ex. "standby") : ajouté pour rester affiché
+						if ($value === '' && isset($planning['planning_mode']) && $current !== '') {
+							$list[] = array('value' => $current, 'label' => $current);
+							$value = $current;
+						}
+						if (!empty($list)) {
+							$controls[] = array('type' => 'select', 'label' => __('Type de mise en veille', __FILE__), 'icon' => 'fas fa-moon', 'id' => $mode->getId(), 'list' => $list, 'value' => $value);
+						}
+					}
+					break;
+				case 'downloads':
+					// downloads/config : throttling.schedule = 168 créneaux d'une heure, à partir du lundi 0:00
+					$config = $read;
+					if (!is_array($config) || !isset($config['throttling']['schedule'])) {
+						throw new Exception(__('Planning des téléchargements indisponible', __FILE__));
+					}
+					$resolution = 24;
+					$mapping = $config['throttling']['schedule'];
+					$states = array(
+						array('value' => 'normal', 'label' => __('Normal', __FILE__), 'color' => 'var(--fbxPlanning-dl-normal, rgb(150, 201, 39))'),
+						array('value' => 'slow', 'label' => __('Lent', __FILE__), 'color' => 'var(--fbxPlanning-dl-slow, rgb(240, 160, 60))'),
+						array('value' => 'hibernate', 'label' => __('Arrêt', __FILE__), 'color' => 'var(--fbxPlanning-dl-hibernate, rgb(220, 70, 60))'),
+					);
+					$info = (($config['throttling']['mode'] ?? '') == 'schedule') ? __('Mode Planning actif', __FILE__) : __('Mode Planning inactif : il ne sera pris en compte qu\'une fois ce mode choisi', __FILE__);
+					break;
+				default:
+					throw new Exception(__('Planning inconnu', __FILE__) . ' : ' . $type);
+			}
+			if ($resolution <= 0 || count($mapping) != 7 * $resolution) {
+				throw new Exception(__('Planning reçu de la box invalide', __FILE__));
+			}
+			if (init('action') == 'GetPlanning') {
+				ajax::success(array('type' => $type, 'name' => $eqLogic->getName(), 'resolution' => $resolution, 'states' => $states, 'mapping' => array_values($mapping), 'info' => $info, 'controls' => $controls));
+			}
+
+			// Enregistrement : grille complète envoyée par la fenêtre, contrôlée avant envoi à la box
+			$new = json_decode((string) init('mapping'), true);
+			$values = array_column($states, 'value');
+			if (!is_array($new) || count($new) != 7 * $resolution || count(array_diff(array_unique($new), $values)) > 0) {
+				throw new Exception(__('Planning envoyé invalide', __FILE__));
+			}
+			$new = array_values($new);
+			log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ [' . __('Planning', __FILE__) . '] ::/fg: ' . $type . ' - ' . $eqLogic->getName());
+			// Envoi centralisé dans Free_Update (update_wifi / update_download), suivi de la mise à jour des commandes
+			$ok = Free_Update::UpdateAction('planning', 'action', null, $eqLogic, array('mapping' => $new), null);
+			if ($ok !== true) {
+				throw new Exception(__('La box a refusé le planning, voir le log du plugin', __FILE__));
+			}
+			ajax::success(true);
+			break;
+		case 'ParentalRules':
+		case 'ParentalRuleSave':
+		case 'ParentalRuleDelete':
+		case 'ParentalHolidays':
+			// Fenêtre des pauses planifiées d'un profil (desktop/modal/planning.parental.php) : règles network_control/{id}/rules et vacances du profil, comme dans Freebox OS
+			// Lecture : tout utilisateur ayant les droits sur l'équipement ; modification : administrateur (contrôlé en début de fichier)
+			$eqLogic = eqLogic::byId(init('id'));
+			if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'Freebox_OS' || $eqLogic->getConfiguration('type') != 'parental') {
+				throw new Exception(__('Profil du contrôle parental introuvable', __FILE__) . ' : ' . init('id'));
+			}
+			if (!$isAdmin && !$eqLogic->hasRight('r')) {
+				throw new Exception(__('401 - Accès non autorisé', __FILE__));
+			}
+			// Profil et pauses lus par Free_Refresh::refresh_parental (équipement mis à jour au passage)
+			$planning = Free_Refresh::RefreshInformation($eqLogic->getId(), 'rules');
+			if (!is_array($planning)) {
+				throw new Exception(__('Pauses planifiées indisponibles (équipement désactivé ou profil introuvable sur la box)', __FILE__));
+			}
+			// Vacances scolaires du profil : une seule zone (comme dans Freebox OS), les autres jours particuliers (jours fériés) sont conservés
+			$zones = array('a' => ':fr_school_holidays_a', 'b' => ':fr_school_holidays_b', 'c' => ':fr_school_holidays_c', 'corse' => ':fr_school_holidays_corse');
+			$cdayranges = array();
+			foreach ((array) ($planning['control']['cdayranges'] ?? array()) as $cdayrange) {
+				foreach (explode(',', (string) $cdayrange) as $cday) {
+					if (trim($cday) !== '') {
+						$cdayranges[] = trim($cday);
+					}
+				}
+			}
+			$holidays = (string) (array_search(current(array_intersect($cdayranges, $zones)), $zones, true) ?: '');
+			if (init('action') == 'ParentalRules') {
+				ajax::success(array(
+					'name' => $eqLogic->getName(),
+					'rules' => $planning['rules'],
+					'cdayranges' => !empty($cdayranges), // "Vacances scolaires" utilisable seulement si le profil a des jours particuliers
+					'holidays' => $holidays, // zone des vacances scolaires (a, b, c, corse) ou vide
+					'resolution' => (int) ($planning['control']['resolution'] ?? 288),
+				));
+			}
+			if (init('action') == 'ParentalHolidays') {
+				$zone = (string) init('holidays');
+				if ($zone !== '' && !isset($zones[$zone])) {
+					throw new Exception(__('Zone de vacances invalide', __FILE__) . ' : ' . $zone);
+				}
+				$control = $planning['control'];
+				$control['cdayranges'] = array_values(array_diff($cdayranges, $zones));
+				if ($zone !== '') {
+					$control['cdayranges'][] = $zones[$zone];
+				}
+				// Envoi par Free_Update::update_parental, puis équipement relu (commande Vacances)
+				if (Free_Update::UpdateAction('holidays', 'action', null, $eqLogic, array('control' => $control), null) !== true) {
+					throw new Exception(__('La box a refusé les vacances, voir le log du plugin', __FILE__));
+				}
+				ajax::success(true);
+			}
+			$ruleId = trim((string) init('rule_id'));
+			if ($ruleId !== '' && !ctype_digit($ruleId)) {
+				throw new Exception(__('Pause invalide', __FILE__));
+			}
+			if (init('action') == 'ParentalRuleDelete') {
+				if ($ruleId === '') {
+					throw new Exception(__('Pause invalide', __FILE__));
+				}
+				// Suppression par Free_Update::update_parental, puis état du profil relu
+				if (Free_Update::UpdateAction('rule_delete', 'action', null, $eqLogic, array('rule_id' => $ruleId), null) !== true) {
+					throw new Exception(__('La box a refusé la suppression, voir le log du plugin', __FILE__));
+				}
+				ajax::success(true);
+			}
+			// Ajout / modification : heures en secondes multiples de 5 minutes (0 en fin = minuit), 8 jours (le 8e = vacances / jours particuliers)
+			$name = trim((string) init('name'));
+			$startTime = filter_var(init('start_time'), FILTER_VALIDATE_INT, array('options' => array('min_range' => 0, 'max_range' => 86399)));
+			$endTime = filter_var(init('end_time'), FILTER_VALIDATE_INT, array('options' => array('min_range' => 0, 'max_range' => 86399)));
+			$weekdays = json_decode((string) init('weekdays'), true);
+			if ($name === '') {
+				throw new Exception(__('Le nom de la pause est obligatoire', __FILE__));
+			}
+			// Noms en double interdits (la box les accepte) : contrôle à l'ajout et quand le nom est modifié, sans tenir compte des majuscules
+			$nameKey = mb_strtolower($name);
+			$currentName = null;
+			foreach ($planning['rules'] as $item) {
+				if ($ruleId !== '' && (string) ($item['id'] ?? '') === $ruleId) {
+					$currentName = mb_strtolower(trim((string) ($item['name'] ?? '')));
+				}
+			}
+			if ($currentName !== $nameKey) {
+				foreach ($planning['rules'] as $item) {
+					if ((string) ($item['id'] ?? '') !== $ruleId && mb_strtolower(trim((string) ($item['name'] ?? ''))) === $nameKey) {
+						throw new Exception(__('Une pause porte déjà ce nom', __FILE__) . ' : ' . $name);
+					}
+				}
+			}
+			if ($startTime === false || $endTime === false || $startTime % 300 != 0 || $endTime % 300 != 0) {
+				throw new Exception(__('Heures invalides (pas de 5 minutes)', __FILE__));
+			}
+			if ($startTime == $endTime) {
+				throw new Exception(__('L\'heure de fin doit être différente de l\'heure de début', __FILE__));
+			}
+			if (!is_array($weekdays) || count($weekdays) != 8) {
+				throw new Exception(__('Jours invalides', __FILE__));
+			}
+			$weekdays = array_map(function ($_day) {
+				return (bool) $_day;
+			}, array_values($weekdays));
+			if (!in_array(true, $weekdays, true)) {
+				throw new Exception(__('Choisissez au moins un jour', __FILE__));
+			}
+			$rule = array('name' => $name, 'start_time' => $startTime, 'end_time' => $endTime, 'weekdays' => $weekdays, 'enabled' => (init('enabled') == '1'));
+			if ($ruleId === '') {
+				$rule['mode'] = 'denied'; // pause = accès bloqué
+				$ok = Free_Update::UpdateAction('rule_add', 'action', null, $eqLogic, array('rule' => $rule), null);
+			} else {
+				// Modification : règle actuelle de la box reprise (mode, id...), seuls les champs de la fenêtre changent
+				$current = null;
+				foreach ($planning['rules'] as $item) {
+					if ((string) ($item['id'] ?? '') === $ruleId) {
+						$current = $item;
+					}
+				}
+				if ($current === null) {
+					throw new Exception(__('Pause introuvable sur la box', __FILE__) . ' : ' . $ruleId);
+				}
+				$ok = Free_Update::UpdateAction('rule_update', 'action', null, $eqLogic, array('rule_id' => $ruleId, 'rule' => array_merge($current, $rule)), null);
+			}
+			// Envoi par Free_Update::update_parental, état du profil (mode en cours, prochain changement) relu ensuite
+			if ($ok !== true) {
+				throw new Exception(__('La box a refusé la pause, voir le log du plugin', __FILE__));
+			}
 			ajax::success(true);
 			break;
 		case 'SearchTile':

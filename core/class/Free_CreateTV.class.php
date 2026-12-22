@@ -98,15 +98,16 @@ class Free_CreateTV
                             $iconmuteoff = 'fas fa-volume-mute icon_green';
                             $iconmuteon = 'fas fa-volume-mute icon_red';
                             $iconReboot = 'fas fa-sync icon_red';
+                            //Commandes Chaines
                             $EqLogic->AddCommand(__('Etat', __FILE__), 'power_state', 'info', 'string', $TemplatePlayer, null, null, 1, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
-                            $EqLogic->AddCommand(__('Nom de la chaîne', __FILE__), 'channelName', 'info', 'string', null, null, null, 1, 'default', 'default', 0, null, 1, 'default', 'dafault', $order++, '0', false, false);
+                            $EqLogic->AddCommand(__('Nom de la chaîne', __FILE__), 'channelName', 'info', 'string', null, null, 'CHANNEL', 1, 'default', 'default', 0, null, 1, 'default', 'dafault', $order++, '0', false, false);
                             //$listchanel = Free_CreateTV::listTV_player($logicalinfo, $templatecore_V4);
                             //$EqLogic->AddCommand(__('Liste des chaînes', __FILE__), 'uuid', 'action', 'select', null, null, null, 1, 'default', 'default', 0,  $iconmediactrl, 1, 'default', 'default', $order++, '0', 'default', false, null, true, null, null, null, null, null, null, null, null, $listchanel);
                             //36
                             $PARATemplate = array(
                                 "step" => "1"
                             );
-                            $channelNumber = $EqLogic->AddCommand(__('Numéro de chaîne', __FILE__), 'channelNumber', 'info', 'numeric', null, null, null, 0, 'default', 'default', 0, null, 1, 'default', 'dafault', $order++, '0', false, false, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, $PARATemplate);
+                            $channelNumber = $EqLogic->AddCommand(__('Numéro de chaîne', __FILE__), 'channelNumber', 'info', 'numeric', null, null, 'SET_CHANNEL', 0, 'default', 'default', 0, null, 1, 'default', 'dafault', $order++, '0', false, false, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, $PARATemplate);
                             //Ligne ci-dessous a désactiver lors de la publication
                             $EqLogic->AddCommand(__('Choix de la chaîne', __FILE__), 'channel', 'action', 'slider', "core::button", null, null, 1, $channelNumber, 'channelNumber', 0, null, 1, '0', 3500, $order++, '0', false, false, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, $PARATemplate);
                             //
@@ -117,8 +118,10 @@ class Free_CreateTV
                             $listValue = "play|" . __('Play', __FILE__) . ";pause|" . __('Pause', __FILE__) . ";play_pause|" . __('Play - Pause', __FILE__) . ";stop|" . __('Stop', __FILE__) . ";prev|" . __('Précédent', __FILE__) . ";next|" . __('Suivant', __FILE__) . ";select_stream|" . __('Sélectionner la qualité du flux', __FILE__) . ";select_audio_track|" . __('Sélectionner la piste audio', __FILE__) . ";select_srt_track|" . __('Sélectionner les sous-titres', __FILE__) . ";record|" . __('Enregistrement', __FILE__) . ";record_stop  |" . __('Enregistrement Stop', __FILE__);
                             $playback_state = $EqLogic->AddCommand(__('Etat du player', __FILE__), 'playback_state', 'info', 'string', null, null, null, 1, 'defaut', 'default', 0,  $iconmediactrl, 1, 'default', 'default', $order++, '0', 'default', false, null, true, null, null, null, null, null, null, null, null, null);
                             $EqLogic->AddCommand(__('Contrôle player', __FILE__), 'mediactrl', 'action', 'select', null, null, null, 1, $playback_state, 'playback_state', 0,  $iconmediactrl, 1, 'default', 'default', $order++, '0', 'default', false, null, true, null, null, null, null, null, null, null, null, $listValue);
-                            $Volume = $EqLogic->AddCommand(__('Volume', __FILE__), 'volume', 'info', 'numeric', null, null, 'SWITCH_STATE', 0, null, null, 0, $iconvolume, 1, null, null, $order++, 1, true, 'never', null, true, null, null, null, null, null, null, null, null);
-                            $EqLogic->AddCommand(__('Choix du Volume', __FILE__), 'volume', 'action', 'slider', null, null, null, 1, $Volume, 'volume', 0,  $iconvolume, 1, '0', 100, $order++, '0', false, false);
+                            //Volume
+                            $Volume = $EqLogic->AddCommand(__('Volume', __FILE__), 'volume', 'info', 'numeric', null, null, 'VOLUME', 0, null, null, 0, $iconvolume, 1, null, null, $order++, 1, true, 'never', null, true, null, null, null, null, null, null, null, null);
+                            $EqLogic->AddCommand(__('Choix du Volume', __FILE__), 'volume', 'action', 'slider', null, null, 'SET_VOLUME', 1, $Volume, 'volume', 0,  $iconvolume, 1, '0', 100, $order++, '0', false, false);
+
                             $Mute = $EqLogic->AddCommand(__('Mute', __FILE__), 'mute', 'info', 'binary', null, null, 'SWITCH_STATE', 0, null, null, 0, $iconmute, 1, null, null, $order++, 1, true, 'never', null, true, null, null, null, null, null, null, null, null);
                             $EqLogic->AddCommand(__('Mute On', __FILE__), 'muteOn', 'action', 'other', 'core::toggleLine', null, 'SWITCH_ON', 1,  $Mute, 'mute', 0, $iconmuteon, 1, null, null, $order++, '0', true, 'never', null, true, null, null, null, null, null, null, null, null);
                             $EqLogic->AddCommand(__('Mute Off', __FILE__), 'muteOff', 'action', 'other', 'core::toggleLine', null, 'SWITCH_OFF', 1,  $Mute, 'mute', 0, $iconmuteoff, 1, null, null, $order++, '0', true, 'never', null, true, null, null, null, null, null, null, null, null);
