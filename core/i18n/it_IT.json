@@ -1471,7 +1471,7 @@
     },
     "plugins\/Freebox_OS\/desktop\/modal\/planning.php": {
         "401 - Accès non autorisé": "401 - Accesso non autorizzato",
-        "Annuler les modifications": "Annulla le modifiche",
+        "Annuler": "Cancella",
         "Appliquer": "Applica",
         "Chargement...": "Caricamento in corso ...",
         "Choisissez un état dans la légende puis cliquez ou glissez sur la grille. Le planning peut être modifié même s\\'il n\\'est pas activé.": "Selezionare uno stato dalla legenda, quindi fare clic o trascinare sulla griglia. Il programma può essere modificato anche se non è attivo.",
