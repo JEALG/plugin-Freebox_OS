@@ -904,6 +904,7 @@ class Free_Refresh
         }
     }
     // Correspondances type de périphérique => catégorie / nom (lan/browser/types), gardées 24 h en cache
+    // categories : nom traduit et icône de chaque catégorie de la box (widget Appareils connectés, fenêtre Outils réseau ; classe CSS fbxNet-cat-<catégorie> sur les tuiles)
     public static function networkTypesInfo()
     {
         $info = cache::byKey('Freebox_OS::types_info')->getValue(null);
@@ -911,9 +912,18 @@ class Free_Refresh
             $result = Free_CreateEq::createEq_management_types(null, true);
             $info = array('category' => $result['category_by_type'] ?? array(), 'name' => $result['name_by_type'] ?? array());
         }
+        // Noms et icônes des catégories (la box ne donne que le code, les noms des types sont traduits par la Freebox)
+        $Category = array(
+            'personal_device' => array('name' => __('Ordinateurs et appareils mobiles', __FILE__), 'icon' => 'fas fa-laptop'),
+            'network' => array('name' => __('Réseau', __FILE__), 'icon' => 'fas fa-network-wired'),
+            'multimedia' => array('name' => __('Multimédia', __FILE__), 'icon' => 'fas fa-tv'),
+            'home' => array('name' => __('Maison', __FILE__), 'icon' => 'fas fa-home'),
+            'other' => array('name' => __('Autres', __FILE__), 'icon' => 'fas fa-ellipsis-h')
+        );
         return array(
             'category' => is_array($info['category'] ?? null) ? $info['category'] : array(),
-            'name' => is_array($info['name'] ?? null) ? $info['name'] : array()
+            'name' => is_array($info['name'] ?? null) ? $info['name'] : array(),
+            'categories' => $Category
         );
     }
     // Tri des commandes des appareils de l'équipement réseau : par catégorie, puis connectés d'abord, puis par nom (ordre à partir de 100)
@@ -976,16 +986,10 @@ class Free_Refresh
             return;
         }
         // Liste des appareils regroupés par catégorie puis par type (ordre du tri conservé dans chaque type)
-        $categoryLabels = array(
-            'home' => __('Maison', __FILE__),
-            'multimedia' => __('Multimédia', __FILE__),
-            'network' => __('Réseau', __FILE__),
-            'other' => __('Autres', __FILE__),
-            'personal_device' => __('Appareils personnels', __FILE__)
-        );
+        $categories = $typesInfo['categories'];
         $byCategory = array();
         foreach ($hosts as $host) {
-            $categoryLabel = ($host['category'] !== '') ? ($categoryLabels[$host['category']] ?? $host['category']) : __('Sans catégorie', __FILE__);
+            $categoryLabel = ($host['category'] !== '') ? ($categories[$host['category']]['name'] ?? $host['category']) : __('Sans catégorie', __FILE__);
             $typeLabel = ($host['type'] !== '') ? ($nameByType[$host['type']] ?? $host['type']) : __('Sans type', __FILE__);
             $byCategory[$categoryLabel][$typeLabel][] = $host['name'];
         }

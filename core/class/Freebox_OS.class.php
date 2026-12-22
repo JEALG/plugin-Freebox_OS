@@ -988,10 +988,11 @@ class Freebox_OS extends eqLogic
 			if (!is_object($action) || !is_object($state)) return null;
 			return array('type' => 'slider', 'label' => $_label, 'icon' => $_icon, 'id' => $action->getId(), 'ref' => $ref($state), 'min' => (float) $action->getConfiguration('minValue', 0), 'max' => (float) $action->getConfiguration('maxValue', 100), 'unit' => $state->getUnite());
 		};
-		// Bouton : commande action visible ; style start (vert), stop (rouge pâle) ou vide
-		$button = function ($_action, $_icon, $_label, $_style = '', $_confirm = null) use ($cmd) {
+		// Bouton : commande action visible ; style start (vert), warning (orange), danger / block (rouge) ou vide
+		// $_when : array('ref' => info, 'values' => états) : bouton grisé quand l'info vaut un autre état
+		$button = function ($_action, $_icon, $_label, $_style = '', $_confirm = null, $_when = null) use ($cmd) {
 			$action = $cmd('action', $_action);
-			return is_object($action) ? array('id' => $action->getId(), 'icon' => $_icon, 'label' => $_label, 'style' => $_style, 'confirm' => $_confirm) : null;
+			return is_object($action) ? array('id' => $action->getId(), 'icon' => $_icon, 'label' => $_label, 'style' => $_style, 'confirm' => $_confirm, 'when' => ($_when !== null && $_when['ref'] !== null) ? $_when : null) : null;
 		};
 		$buttons = function ($_items, $_vertical = false) {
 			$_items = array_values(array_filter($_items));
@@ -1041,7 +1042,7 @@ class Freebox_OS extends eqLogic
 				$sections[] = $section('', array(
 					$select('avalaible', 'lang', __('Langue', __FILE__), 'fas fa-language'),
 					$toggle('4GStatut', '4GOn', '4GOff', __('4G', __FILE__), 'fas fa-broadcast-tower'),
-					$buttons(array($button('reboot', 'fas fa-sync', __('Redémarrer', __FILE__), 'stop', __('Redémarrer la Freebox ? La connexion Internet et le réseau seront coupés pendant le redémarrage.', __FILE__)))),
+					$buttons(array($button('reboot', 'fas fa-sync', __('Redémarrer', __FILE__), 'warning', __('Redémarrer la Freebox ? La connexion Internet et le réseau seront coupés pendant le redémarrage.', __FILE__)))),
 				));
 				break;
 
@@ -1075,13 +1076,13 @@ class Freebox_OS extends eqLogic
 				}
 				$sections[] = $section(__('Appels du jour', __FILE__), $calls, array(
 					$button('phone_read_call', 'fab fa-readme', __('Tout marquer comme lu', __FILE__)),
-					$button('phone_dell_call', 'fas fa-trash icon_red', __('Vider le journal d\'appels', __FILE__), '', __('Vider le journal d\'appels de la Freebox ?', __FILE__)),
+					$button('phone_dell_call', 'fas fa-trash', __('Vider le journal d\'appels', __FILE__), 'danger', __('Vider le journal d\'appels de la Freebox ?', __FILE__)),
 				));
 				$sections[] = $section(__('Messagerie vocale', __FILE__), array(
 					$list(__('Messages vocaux', __FILE__), 'fas fa-voicemail icon_blue', array(array('ref' => $ref($cmd('info', 'voicemail_list')), 'bold' => $ref($cmd('info', 'voicemail_list_new')))), array($ref($cmd('info', 'voicemail_nb')))),
 				), array(
 					$button('voicemail_call', 'fab fa-readme', __('Marquer tous les messages vocaux comme lus', __FILE__)),
-					$button('voicemail_dell', 'fas fa-trash icon_red', __('Effacer tous les messages vocaux', __FILE__), '', __('Effacer tous les messages vocaux de la Freebox ?', __FILE__)),
+					$button('voicemail_dell', 'fas fa-trash', __('Effacer tous les messages vocaux', __FILE__), 'danger', __('Effacer tous les messages vocaux de la Freebox ?', __FILE__)),
 				));
 				break;
 
@@ -1216,13 +1217,13 @@ class Freebox_OS extends eqLogic
 				$planning = $toggle('use_planning', 'use_planningOn', 'use_planningOff', __('Planification', __FILE__), 'fas fa-calendar-alt');
 				$standby = $select('mode_planning', 'planning_mode', __('Type de mise en veille', __FILE__), 'fas fa-moon');
 				// Outil : fenêtre du planning Wifi en grille (desktop/modal/planning.php), avec les mêmes réglages
-				$planningTool = array('icon' => 'fas fa-calendar-alt', 'label' => __('Planning Wifi', __FILE__), 'modal' => 'planning&type=wifi&id=' . $this->getId(), 'width' => 900, 'height' => 560);
+				$planningTool = array('icon' => 'fas fa-calendar-alt', 'style' => 'planning', 'label' => __('Planning Wifi', __FILE__), 'modal' => 'planning&type=wifi&id=' . $this->getId(), 'width' => 900, 'height' => 560);
 				$sections[] = $section(__('Planification', __FILE__), array($planning, $standby), array($planningTool));
 				$sections[] = $section(__('Cartes Wifi', __FILE__), $cards);
 				$sections[] = $section('', array(
 					$select('mode_steering_level', 'steering_level', __('Steering', __FILE__), 'fas fa-random'),
 				));
-				// WPS : état, une commande de démarrage par réseau (vert), arrêt de toutes les sessions (rouge pâle)
+				// WPS : état, une commande de démarrage par réseau (vert), arrêt de toutes les sessions (rouge Jeedom)
 				$wps = array();
 				$wpsState = $cmd('info', 'wifiWPS', true);
 				if (is_object($wpsState)) {
@@ -1320,15 +1321,16 @@ class Freebox_OS extends eqLogic
 				}
 				// Durée choisie dans le widget (sans envoi), puis Autoriser / Bloquer : mode temporaire de cette durée, sans durée : mode permanent
 				$duration = $select('tempDenied', null, __('Durée', __FILE__), 'fas fa-user-clock', __('Sans limite', __FILE__));
-				$allowed = $button('allowed', 'fas fa-user-check', __('Autoriser', __FILE__), 'start');
-				$denied = $button('denied', 'fas fa-user-lock', __('Bloquer', __FILE__), 'stop');
+				// Grisés selon l'état : Autoriser si bloqué ou navigation web uniquement, Bloquer si autorisé ou navigation web uniquement
+				$allowed = $button('allowed', 'fas fa-user-check', __('Autoriser', __FILE__), 'start', null, array('ref' => $state, 'values' => array('denied', 'webonly')));
+				$denied = $button('denied', 'fas fa-user-lock', __('Bloquer', __FILE__), 'block', null, array('ref' => $state, 'values' => array('allowed', 'webonly')));
 				if ($duration !== null) {
 					$duration['local'] = 'duration';
 					if ($allowed !== null) $allowed['temp'] = array('id' => $duration['id'], 'input' => 'duration', 'mode' => 'allowed');
 					if ($denied !== null) $denied['temp'] = array('id' => $duration['id'], 'input' => 'duration', 'mode' => 'denied');
 				}
 				// Bouton "Pauses planifiées" : fenêtre des pauses du profil (desktop/modal/planning.parental.php), lecture seule pour les non-administrateurs
-				$planning = array('icon' => 'fas fa-calendar-alt', 'label' => __('Pauses planifiées', __FILE__), 'modal' => 'planning.parental&id=' . $this->getId(), 'width' => 780, 'height' => 720);
+				$planning = array('icon' => 'fas fa-calendar-alt', 'style' => 'planning', 'label' => __('Pauses planifiées', __FILE__), 'modal' => 'planning.parental&id=' . $this->getId(), 'width' => 780, 'height' => 720);
 				$sections[] = $section(__('Accès', __FILE__), array($duration, $buttons(array($allowed, $denied))), array($planning));
 				// Chrono de l'autorisation / du blocage temporaire (commande masquée, affichée seulement pendant le mode temporaire)
 				$until = $cmd('info', 'override_until', true);
@@ -1369,9 +1371,10 @@ class Freebox_OS extends eqLogic
 				));
 				$sections[] = $section('', array(
 					$buttons(array(
-						$button('start', 'fas fa-play', __('Démarrer', __FILE__), 'start'),
-						$button('stop', 'fas fa-stop', __('Arrêter', __FILE__), 'danger', __('Arrêter la VM ?', __FILE__)),
-						$button('restart', 'fas fa-sync', __('Redémarrer', __FILE__), 'stop', __('Redémarrer la VM ?', __FILE__)),
+						// Grisés selon l'état : Démarrer si arrêtée, Arrêter et Redémarrer si en marche, tous pendant le démarrage ou l'arrêt
+						$button('start', 'fas fa-play', __('Démarrer', __FILE__), 'start', null, array('ref' => $state, 'values' => array('stopped'))),
+						$button('stop', 'fas fa-stop', __('Arrêter', __FILE__), 'danger', __('Arrêter la VM ?', __FILE__), array('ref' => $state, 'values' => array('running'))),
+						$button('restart', 'fas fa-sync', __('Redémarrer', __FILE__), 'warning', __('Redémarrer la VM ?', __FILE__), array('ref' => $state, 'values' => array('running'))),
 					)),
 				));
 				break;
@@ -1394,7 +1397,7 @@ class Freebox_OS extends eqLogic
 		// Widget dédié sur le Dashboard et le mobile, s'il est activé sur l'équipement (option "Widget dédié")
 		// Profils du contrôle parental et VM : un équipement par profil / VM (logicalId "parental_<id>" / "VM_<id>"), même widget pour tous
 		$logicalId = in_array($this->getConfiguration('type'), array('parental', 'VM'), true) ? $this->getConfiguration('type') : $this->getLogicalId();
-		if (!in_array($logicalId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM'), true) || $this->getConfiguration('dedicatedWidget', 1) != 1 || !in_array(jeedom::versionAlias($_version), array('dashboard', 'mobile'), true)) {
+		if (!in_array($logicalId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'network', 'networkwifiguest'), true) || $this->getConfiguration('dedicatedWidget', 1) != 1 || !in_array(jeedom::versionAlias($_version), array('dashboard', 'mobile'), true)) {
 			return parent::toHtml($_version);
 		}
 		$replace = $this->preToHtml($_version);
@@ -1412,6 +1415,61 @@ class Freebox_OS extends eqLogic
 			$cmd = $this->getCmd($_type, $_logicalId);
 			return (is_object($cmd) && $cmd->getIsVisible() == 1) ? $cmd : null;
 		};
+
+		// Appareils connectés (réseau local et Wifi invité) : appareils visibles regroupés par catégorie, dans l'ordre des commandes (Free_Refresh::sortNetworkCmds)
+		if ($logicalId == 'network' || $logicalId == 'networkwifiguest') {
+			$typesInfo = Free_Refresh::networkTypesInfo();
+			$showIpv4 = $this->getConfiguration('IPV4', 1) != 0;
+			$showIpv6 = $this->getConfiguration('IPV6', 1) != 0;
+			$cmds = $this->getCmd('info');
+			usort($cmds, function ($a, $b) {
+				return (int) $a->getOrder() - (int) $b->getOrder();
+			});
+			// Option "Afficher uniquement les connectés" : appareils déconnectés masqués (commande non visible), comptés dans le total de leur catégorie
+			$onlyActive = $this->getConfiguration('UpdateVisible') == true;
+			$groups = array();
+			foreach ($cmds as $cmd) {
+				if ($cmd->getSubType() != 'binary' || ($cmd->getIsVisible() != 1 && !$onlyActive)) continue;
+				$category = (string) $cmd->getConfiguration('host_category', '');
+				if (!isset($groups[$category])) {
+					$groups[$category] = array('hidden' => 0, 'cat' => $category, 'name' => ($category === '') ? __('Sans catégorie', __FILE__) : ($typesInfo['categories'][$category]['name'] ?? $category), 'icon' => $typesInfo['categories'][$category]['icon'] ?? 'fas fa-sitemap', 'devices' => array());
+				}
+				if ($cmd->getIsVisible() != 1) {
+					$groups[$category]['hidden']++;
+					continue;
+				}
+				$groups[$category]['devices'][] = array(
+					'id' => $cmd->getId(),
+					'name' => $cmd->getName(),
+					'type' => (string) $cmd->getConfiguration('host_type', ''),
+					'ipv4' => $showIpv4 ? (string) $cmd->getConfiguration('IPV4', '') : '',
+					'ipv6' => $showIpv6 ? (string) $cmd->getConfiguration('IPV6', '') : '',
+					'on' => ($cmd->execCmd() == 1) ? 1 : 0,
+				);
+			}
+			$search = $visibleCmd('action', 'search');
+			$data = array(
+				// Catégories sans appareil affiché retirées
+				'groups' => array_values(array_filter($groups, function ($_group) {
+					return !empty($_group['devices']);
+				})),
+				'search' => is_object($search) ? array('id' => $search->getId(), 'label' => $search->getName()) : null,
+				'admin' => isConnect('admin') ? 1 : 0,
+				'txt' => array(
+					'on' => __('Connecté', __FILE__),
+					'off' => __('Déconnecté', __FILE__),
+					'empty' => __('Aucun appareil à afficher', __FILE__),
+					'searchStarted' => __('Recherche des nouveaux appareils lancée : le widget sera mis à jour à la fin de la recherche', __FILE__),
+					'readOnly' => __('Réservé aux administrateurs', __FILE__),
+				),
+			);
+			// Largeur automatique de Jeedom trop étroite : 6 tuiles par ligne
+			if ($replace['#width#'] == '230px') {
+				$replace['#width#'] = '440px';
+			}
+			$replace['#net_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
+			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'eqLogic_network', 'Freebox_OS')));
+		}
 
 		// Widget universel (template "eqLogic_freebox") : Système, Téléphone, Téléchargements, Freebox débits, Wifi, Afficheur LCD, Disques, Contrôle parental, VM
 		if (in_array($logicalId, array('system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM'), true)) {
@@ -1712,9 +1770,11 @@ class Freebox_OS extends eqLogic
 				break;
 			case 'network':
 			case 'networkwifiguest':
-				// Ancienne valeur de "Afficher uniquement les connectés" (comparée dans postSave)
-				$old = self::byId($this->getId());
-				$this->_oldUpdateVisible = is_object($old) ? (bool) $old->getConfiguration('UpdateVisible') : null;
+				// Ancienne valeur de "Afficher uniquement les connectés" (comparée dans postAjax), gardée si l'équipement est enregistré plusieurs fois avant
+				if ($this->_oldUpdateVisible === null) {
+					$old = self::byId($this->getId());
+					$this->_oldUpdateVisible = is_object($old) ? (bool) $old->getConfiguration('UpdateVisible') : null;
+				}
 				break;
 		}
 	}
@@ -1783,7 +1843,12 @@ class Freebox_OS extends eqLogic
 			$refresh->setEqLogic_id($this->getId());
 			$refresh->save();
 		}
+	}
 
+	// Après l'enregistrement depuis la page de l'équipement : appelé par le core une fois les commandes de la page enregistrées
+	// (dans postSave, la visibilité des commandes serait remplacée par les cases "Afficher" chargées avec la page)
+	public function postAjax()
+	{
 		// Équipements réseau : option "Afficher uniquement les connectés" modifiée
 		$updateVisible = (bool) $this->getConfiguration('UpdateVisible');
 		if (($this->getLogicalId() == 'network' || $this->getLogicalId() == 'networkwifiguest') && $this->_oldUpdateVisible !== null && $this->_oldUpdateVisible !== $updateVisible) {
@@ -1801,9 +1866,12 @@ class Freebox_OS extends eqLogic
 				}
 			}
 			log::add('Freebox_OS', 'debug', '───▶︎ ' . __('Afficher uniquement les connectés', __FILE__) . ' : ' . ($updateVisible ? __('actif', __FILE__) : __('non actif', __FILE__)) . ' - ' . __('commandes modifiées', __FILE__) . ' : ' . $changed);
-			$this->refreshWidget();
 		}
 		$this->_oldUpdateVisible = null;
+		// Widget redessiné : cache du widget vidé (commandes enregistrées en direct avec save(true)) puis affichage rafraîchi,
+		// options de l'équipement (Widget dédié, affichage IP, Afficher uniquement les connectés...) prises en compte sans recharger la page
+		$this->emptyCacheWidget();
+		$this->refreshWidget();
 	}
 
 	public function preUpdate()
@@ -1850,7 +1918,12 @@ class Freebox_OS extends eqLogic
 		$WEBSOCKET = __('Box compatible avec le WebSocket', __FILE__) . ' [' . config::byKey('WEBSOCKET', 'Freebox_OS') . '] ; Type [' . config::byKey('WEBSOCKET_TYPE', 'Freebox_OS') . ']';
 		$ligne4 = $WFI_ECO . ' ; ' . $LCD_LED_RD . ' ; ' . $LCD_TEXTE . ' ; ' . $WEBSOCKET;
 
-		$FreeboxInfo = '<br>```<br>' . $ligne1 . '<br>' . $ligne2 . '<br>' . $ligne3 . '<br>' . $ligne4 . '<br>```	';
+		// Niveau de log du plugin (Logs et surveillance) : niveau effectif, "défaut" si le plugin suit le niveau général de Jeedom
+		$logConfig = config::byKey('log::level::Freebox_OS');
+		$logDefault = is_array($logConfig) && !empty($logConfig['default']);
+		$ligne5 = (__('Niveau log', __FILE__)) . ' [' . log::convertLogLevel(log::getLogLevel('Freebox_OS')) . ($logDefault ? ' - ' . __('défaut', __FILE__) : '') . ']';
+
+		$FreeboxInfo = '<br>```<br>' . $ligne1 . '<br>' . $ligne2 . '<br>' . $ligne3 . '<br>' . $ligne4 . '<br>' . $ligne5 . '<br>```	';
 		return $FreeboxInfo;
 	}
 

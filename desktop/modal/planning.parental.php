@@ -205,7 +205,7 @@ $readOnly = !isConnect('admin');
                     $('<td>').text(rule.name || ''),
                     $('<td>').text(hours),
                     $('<td>').text(daysText(rule.weekdays)),
-                    $('<td class="text-center">').append($('<i>').addClass(rule.enabled ? 'fas fa-check fbxPauses_ok' : 'fas fa-times icon_red')),
+                    $('<td class="text-center fbxPauses_state">').append($('<i>').addClass(rule.enabled ? 'fas fa-check fbxPauses_ok' : 'fas fa-times icon_red')),
                     actions
                 ));
             });

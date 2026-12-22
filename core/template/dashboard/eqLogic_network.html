@@ -1,0 +1,166 @@
+<div class="eqLogic eqLogic-widget allowResize fbx-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-net="#net_data#" style="width:#width#;height:#height#;#style#">
+	<center class="widget-name">
+		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
+		<span class="cmd refresh pull-right cursor" data-cmd_id="#refresh_id#"><i class="fas fa-sync"></i></span>
+		<span class="reportModeVisible">#name_display# <span class="object_name">#object_name#</span></span>
+		<a href="#eqLink#" class="reportModeHidden">#name_display# <span class="object_name">#object_name#</span></a>
+	</center>
+	<div class="fbx-body fbxNet-list"></div>
+	<script>
+		(function() {
+			// Styles communs des widgets (desktop/css/Freebox_OS.css), chargés une seule fois par page
+			if (!document.getElementById('fbx-widget-css')) {
+				var fbxCss = document.createElement('link');
+				fbxCss.id = 'fbx-widget-css';
+				fbxCss.rel = 'stylesheet';
+				fbxCss.href = 'plugins/Freebox_OS/desktop/css/Freebox_OS.css';
+				document.head.appendChild(fbxCss);
+			}
+			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
+			if (!root) return;
+			// Rafraîchir : exécute la commande "refresh" de l'équipement ; icône retirée si l'équipement n'en a pas
+			var refresh = root.querySelector('.widget-name .refresh');
+			if (refresh) {
+				if ('#refresh_id#' === '') {
+					refresh.remove();
+				} else {
+					refresh.onclick = function(event) {
+						event.stopPropagation();
+						jeedom.cmd.execute({id: '#refresh_id#'});
+					};
+				}
+			}
+			var d = {};
+			try { d = JSON.parse(root.getAttribute('data-net') || '{}'); } catch (e) { return; }
+			var T = d.txt || {}, admin = (d.admin == 1);
+			var body = root.querySelector('.fbx-body');
+			var el = function(tag, css, text) {
+				var node = document.createElement(tag);
+				if (css) node.className = css;
+				if (text !== undefined) node.textContent = text;
+				return node;
+			};
+			var clean = function(text) { return String(text || '').replace(/[^a-z0-9_]/gi, ''); };
+
+			// Bouton "Rechercher les nouveaux appareils" (commande visible), administrateurs seulement
+			if (d.search) {
+				var search = el('button', 'btn btn-sm btn-default fbxNet-search');
+				search.type = 'button';
+				search.setAttribute('data-role', 'none');
+				search.innerHTML = '<i class="fas fa-search-plus"></i> ';
+				search.appendChild(document.createTextNode(d.search.label));
+				if (!admin) {
+					search.disabled = true;
+					search.title = T.readOnly;
+				}
+				search.addEventListener('click', function() {
+					if (!admin || search.classList.contains('fbx-wait')) return;
+					// Icône qui tourne pendant la recherche (un seul lancement à la fois) : la commande passe par la file d'envoi du plugin (réponse immédiate),
+					// le widget est redessiné à la fin de la recherche (nouveau bouton, icône arrêtée) ; arrêt de sécurité au bout de 3 minutes
+					var icon = search.querySelector('i');
+					var stop = function() {
+						search.classList.remove('fbx-wait');
+						icon.classList.remove('fa-spin');
+					};
+					search.classList.add('fbx-wait');
+					icon.classList.add('fa-spin');
+					setTimeout(stop, 180000);
+					// Message de lancement (la recherche continue en arrière-plan), message d'erreur sinon
+					var alert = function(message, level) {
+						if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: message, level: level});
+					};
+					jeedom.cmd.execute({id: d.search.id, success: function() {
+						alert(T.searchStarted, 'success');
+					}, error: function(error) {
+						stop();
+						alert(error.message, 'danger');
+					}});
+				});
+				body.appendChild(search);
+			}
+			if (!(d.groups || []).length) {
+				body.appendChild(el('div', 'fbx-muted', T.empty));
+				return;
+			}
+
+			// Une partie par catégorie : titre (icône, nom, connectés / total) puis grille des tuiles
+			(d.groups || []).forEach(function(group) {
+				// Classe de catégorie (fbxNet-group-<catégorie>, fbxNet-group-none sans catégorie) : couleurs de la catégorie dans le style
+				var cat = clean(group.cat) || 'none';
+				var box = el('div', 'fbxNet-group fbxNet-group-' + cat);
+				var head = el('div', 'fbxNet-groupHead');
+				var title = el('span');
+				title.innerHTML = '<i class="' + group.icon + '"></i>';
+				title.appendChild(document.createTextNode(group.name));
+				var count = el('span', 'fbxNet-count');
+				head.appendChild(title);
+				head.appendChild(count);
+				var grid = el('div', 'fbxNet-grid');
+				var states = {};
+				var paintCount = function() {
+					var on = 0;
+					Object.keys(states).forEach(function(id) { if (states[id]) on++; });
+					// Total : appareils affichés + appareils masqués par l'option "Afficher uniquement les connectés"
+					var total = group.devices.length + (group.hidden || 0);
+					count.textContent = on + ' / ' + total;
+					// Titre rempli en vert (comme les débits) selon la part des appareils connectés : variable --fbxNet-pct du style
+					head.style.setProperty('--fbxNet-pct', (total ? Math.round(on / total * 100) : 0) + '%');
+				};
+				group.devices.forEach(function(device) {
+					// Même structure et mêmes classes que le widget de commande (cmd.info.binary.Network) : personnalisations CSS communes
+					var tile = el('div', 'fbxNet-tile fbxNet-click' + ' fbxNet-cat-' + cat);
+					var card = el('div', 'fbxNet-card');
+					var iconBox = el('div', 'fbxNet-iconBox');
+					var img = el('img', 'hidden');
+					img.alt = '';
+					var fallback = el('i', 'fas fa-laptop fbxNet-fallback');
+					iconBox.appendChild(img);
+					iconBox.appendChild(fallback);
+					// Icône téléchargée depuis la box (data/img/icons/host_<type>.png), sinon icône par défaut
+					if (clean(device.type) !== '') {
+						img.addEventListener('load', function() { img.classList.remove('hidden'); fallback.classList.add('hidden'); });
+						img.addEventListener('error', function() { img.classList.add('hidden'); fallback.classList.remove('hidden'); });
+						img.alt = clean(device.type);
+						img.src = 'plugins/Freebox_OS/data/img/icons/host_' + clean(device.type) + '.png';
+					}
+					var name = el('div', 'title fbxNet-name');
+					name.appendChild(el('div', 'cmdName', device.name));
+					card.appendChild(iconBox);
+					card.appendChild(name);
+					tile.appendChild(card);
+					if (device.ipv4) tile.appendChild(el('div', 'fbxNet-ip fbxNet-ipv4', device.ipv4));
+					if (device.ipv6) tile.appendChild(el('div', 'fbxNet-ip fbxNet-ipv6', device.ipv6));
+					// État : classes fbxNet-on / fbxNet-off, info-bulle et nombre de connectés de la catégorie
+					var paint = function(on) {
+						states[device.id] = on;
+						tile.classList.toggle('fbxNet-on', on);
+						tile.classList.toggle('fbxNet-off', !on);
+						tile.title = device.name + ' - ' + (on ? T.on : T.off) + (device.ipv4 ? '\nIPv4 : ' + device.ipv4 : '') + (device.ipv6 ? '\nIPv6 : ' + device.ipv6 : '');
+						paintCount();
+					};
+					paint(device.on == 1);
+					jeedom.cmd.addUpdateFunction(device.id, function(_options) {
+						if (!document.body.contains(root)) return;
+						paint(String(_options.value) === '1');
+					});
+					// Clic : fenêtre outil réseau de l'appareil (titre défini et traduit dans desktop/modal/outil.reseau.php)
+					tile.addEventListener('click', function() {
+						if (typeof jeeDialog === 'undefined' || !jeeDialog.dialog) return;
+						SelectEquipement = String(device.id);
+						jeeDialog.dialog({
+							id: 'jee_modal',
+							title: '',
+							width: Math.min(1200, window.innerWidth - 40),
+							height: Math.min(820, window.innerHeight - 40),
+							contentUrl: 'index.php?v=d&modal=outil.reseau&plugin=Freebox_OS&type=Freebox_OS'
+						});
+					});
+					grid.appendChild(tile);
+				});
+				box.appendChild(head);
+				box.appendChild(grid);
+				body.appendChild(box);
+			});
+		})();
+	</script>
+</div>

@@ -4,9 +4,10 @@
  *   - de la tuile d'un appareil réseau (core/template/{dashboard,mobile}/cmd.info.binary.Network.html) ;
  *   - des fenêtres outil réseau, planning et pauses planifiées (desktop/modal/).
  * Racine du widget universel : classe fbx-widget, et fbx-mobile en version mobile.
- * Couleurs : vert rgb(150, 201, 39) = valider / actif / débit descendant, bleu rgb(80, 140, 220) = débit montant,
- * orange rgb(240, 160, 60) = attention, rouge rgb(220, 70, 60) = erreur / arrêt, rouge pâle rgb(240, 160, 155) = boutons Redémarrer / Bloquer,
- * rouge Jeedom var(--al-danger-color) = boutons Arrêter.
+ * Couleurs : vert rgb(150, 201, 39) = valider / actif / débit descendant, bleu rgb(80, 140, 220) = débit montant / icône des boutons planning,
+ * orange rgb(240, 160, 60) = attention, rouge rgb(220, 70, 60) = erreur / arrêt,
+ * rouge Jeedom var(--al-danger-color) = boutons Arrêter, Bloquer, Vider le journal d'appels, Effacer tous les messages vocaux,
+ * orange Jeedom var(--al-warning-color) = boutons Redémarrer.
  * rgba(var(--contrast-color), x) : gris qui suit le thème Jeedom (clair / sombre).
  * Variables CSS :
  *   - du thème Jeedom : --contrast-color (gris clair / sombre), --logo-primary-color (couleur principale du thème, vert par défaut) ;
@@ -34,6 +35,8 @@
 .fbx-widget .fbx-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .fbx-widget .fbx-title > span:last-child { display: flex; gap: 4px; }
 .fbx-widget .fbx-tool { padding: 1px 6px; }
+/* Bouton d'outil qui ouvre un planning (Wifi, pauses du contrôle parental) : icône en bleu ; #div_displayObject pour passer avant le thème sur le dashboard */
+.fbx-widget .btn.fbx-planning i, #div_displayObject .fbx-widget .btn.fbx-planning i { color: rgb(80, 140, 220) !important; }
 
 /* ---------- Widget universel : lignes d'info et barres ---------- */
 /* Ligne d'info : libellé (icône + texte) à gauche, valeur(s) à droite */
@@ -72,17 +75,28 @@
 .fbx-widget .fbx-slider input:disabled { cursor: default; opacity: .6; } /* lecture seule */
 .fbx-widget .fbx-slider span { min-width: 38px; text-align: right; }
 
-/* ---------- Widget universel : boutons, vert (appliquer, démarrer), rouge Jeedom (arrêter), rouge pâle (redémarrer, bloquer) ---------- */
+/* ---------- Widget universel : boutons, vert (appliquer, démarrer), orange Jeedom (redémarrer, vider), rouge Jeedom (arrêter, bloquer) ---------- */
 /* Groupe de boutons côte à côte (ou l'un sous l'autre : fbx-vertical), même largeur */
 .fbx-widget .fbx-buttons { display: flex; gap: 6px; }
 .fbx-widget .fbx-buttons.fbx-vertical { flex-direction: column; }
 .fbx-widget .fbx-buttons > .btn { flex: 1; }
+.fbx-widget .btn { font-weight: normal !important; } /* texte des boutons sans gras (le core met en gras les boutons des widgets) */
 /* .btn.fbx-… : passe avant le style des boutons mobiles */
-.fbx-widget .btn.fbx-start, .fbx-widget .btn.fbx-stop, .fbx-widget .btn.fbx-apply { color: rgb(22, 26, 31) !important; }
+.fbx-widget .btn.fbx-start, .fbx-widget .btn.fbx-apply { color: rgb(22, 26, 31) !important; }
 .fbx-widget .btn.fbx-start, .fbx-widget .btn.fbx-apply { background: rgb(150, 201, 39) !important; border-color: rgb(150, 201, 39) !important; }
-.fbx-widget .btn.fbx-stop { background: rgb(240, 160, 155) !important; border-color: rgb(240, 160, 155) !important; }
-/* Arrêter : rouge du thème Jeedom (variable --al-danger-color du core, clair ou sombre), texte blanc */
-.fbx-widget .btn.fbx-danger { background: var(--al-danger-color, rgb(190, 0, 0)) !important; border-color: var(--al-danger-color, rgb(190, 0, 0)) !important; color: rgb(255, 255, 255) !important; }
+/* Arrêter, vider / effacer (journal d'appels, messages vocaux) : fond au rouge du thème Jeedom (comme les boutons Supprimer) (variable --al-danger-color du core, clair ou sombre), texte blanc */
+.fbx-widget .btn.fbx-danger { background: var(--al-danger-color, rgb(190, 0, 0)) !important; border-color: var(--al-danger-color, rgb(190, 0, 0)) !important; }
+/* Texte et icône en blanc : #div_displayObject pour passer avant la règle du thème Jeedom sur le dashboard (#div_displayObject .btn = couleur des liens) */
+.fbx-widget .btn.fbx-danger, .fbx-widget .btn.fbx-danger *,
+#div_displayObject .fbx-widget .btn.fbx-danger, #div_displayObject .fbx-widget .btn.fbx-danger:hover { color: rgb(255, 255, 255) !important; }
+/* Bloquer (contrôle parental) : mêmes couleurs que Arrêter, classe à part pour pouvoir la personnaliser séparément */
+.fbx-widget .btn.fbx-block { background: var(--al-danger-color, rgb(190, 0, 0)) !important; border-color: var(--al-danger-color, rgb(190, 0, 0)) !important; }
+.fbx-widget .btn.fbx-block, .fbx-widget .btn.fbx-block *,
+#div_displayObject .fbx-widget .btn.fbx-block, #div_displayObject .fbx-widget .btn.fbx-block:hover { color: rgb(255, 255, 255) !important; }
+/* Redémarrer : fond à l'orange du thème Jeedom (variable --al-warning-color du core), texte blanc */
+.fbx-widget .btn.fbx-warning { background: var(--al-warning-color, rgb(240, 173, 78)) !important; border-color: var(--al-warning-color, rgb(240, 173, 78)) !important; }
+.fbx-widget .btn.fbx-warning, .fbx-widget .btn.fbx-warning *,
+#div_displayObject .fbx-widget .btn.fbx-warning, #div_displayObject .fbx-widget .btn.fbx-warning:hover { color: rgb(255, 255, 255) !important; }
 
 /* ---------- Widget universel : listes dépliables (appareils, vacances, pauses planifiées...) ---------- */
 /* Ligne de titre : icône, libellé et flèche à gauche, nombre d'éléments à droite ; clic = déplier */
@@ -103,6 +117,7 @@
 /* ---------- Widget universel : attente et lecture seule ---------- */
 /* Commande envoyée en attente de réponse, ou contrôle désactivé (utilisateur non administrateur) */
 .fbx-widget .fbx-wait, .fbx-widget button:disabled, .fbx-widget select:disabled, .fbx-widget input:disabled { opacity: .5; }
+.fbx-widget .btn.fbx-off { pointer-events: none; } /* bouton grisé selon l'état (ex. VM) : pas de changement de couleur au survol */
 
 /* ---------- Widget universel mobile : pleine largeur, rien ne dépasse, styles sans ceux du Dashboard ---------- */
 .fbx-widget.fbx-mobile { min-width: 0; width: 100% !important; max-width: 100% !important; height: auto !important; box-sizing: border-box; }
@@ -131,26 +146,54 @@
 
 /* ---------- Tuile d'un appareil réseau (widget de commande cmd.info.binary.Network) ---------- */
 /* Équipement réseau : grille de carrés centrée (dernière ligne alignée à gauche), couleurs du thème Jeedom (clair / sombre) */
-.eqLogic-widget .cmds:has(.fbxNet-tile) { --fbxNet-line: rgba(var(--contrast-color, 128, 128, 128), .18); --fbxNet-soft: rgba(var(--contrast-color, 128, 128, 128), .07); --fbxNet-hover: rgba(var(--contrast-color, 128, 128, 128), .14); --fbxNet-accent: var(--logo-primary-color, rgb(150, 201, 39)); display: grid !important; grid-template-columns: repeat(auto-fill, 80px); justify-content: center !important; gap: 6px; }
+.eqLogic-widget .cmds:has(.fbxNet-tile) { --fbxNet-line: rgba(var(--contrast-color, 128, 128, 128), .18); --fbxNet-soft: rgba(var(--contrast-color, 128, 128, 128), .07); --fbxNet-hover: rgba(var(--contrast-color, 128, 128, 128), .14); --fbxNet-accent: var(--logo-primary-color, rgb(150, 201, 39)); display: grid !important; grid-template-columns: repeat(auto-fill, 64px); justify-content: center !important; gap: 4px; }
 .eqLogic-widget .cmds:has(.fbxNet-tile) > .cmd { margin: 0 !important; }
 /* Bouton "Rechercher les nouveaux appareils" et retours à la ligne : toute la largeur, centrés */
 .eqLogic-widget .cmds:has(.fbxNet-tile) > .cmd[data-type=action], .eqLogic-widget .cmds:has(.fbxNet-tile) > :not(.cmd) { grid-column: 1 / -1; justify-self: center; }
 /* Carte de l'appareil : icône, nom (2 lignes au plus) puis adresse IP */
 .fbxNet-tile { display: flex; flex-direction: column; align-items: center; padding: 0; }
-.fbxNet-card { display: flex; flex-direction: column; align-items: center; width: 80px; height: 92px; padding: 5px 4px 6px; box-sizing: border-box; border: 1px solid var(--fbxNet-line); border-radius: 12px; background-color: var(--fbxNet-soft); transition: background-color .15s, border-color .15s; }
+.fbxNet-card { display: flex; flex-direction: column; align-items: center; width: 64px; height: 70px; padding: 4px 3px; box-sizing: border-box; border: 1px solid var(--fbxNet-line); border-radius: 10px; background-color: var(--fbxNet-soft); transition: background-color .15s, border-color .15s; }
 .fbxNet-on .fbxNet-card { border-color: var(--fbxNet-accent); } /* connecté : bordure à la couleur du thème */
-.fbxNet-iconBox { flex: none; display: flex; align-items: center; justify-content: center; width: 100%; height: 52px; } /* hauteur fixe : icône toujours au même endroit */
-.fbxNet-card img { display: block; max-height: 48px; max-width: 66px; }
+.fbxNet-iconBox { flex: none; display: flex; align-items: center; justify-content: center; width: 100%; height: 36px; } /* hauteur fixe : icône toujours au même endroit */
+.fbxNet-card img { display: block; max-height: 32px; max-width: 48px; }
 body[data-theme*="Dark"] .fbxNet-card img, body[data-theme*="dark"] .fbxNet-card img { filter: invert(1); } /* icônes de la box (gris foncé) lisibles en thème sombre */
-.fbxNet-fallback { font-size: 34px; opacity: .6; } /* icône Font Awesome si la box n'a pas d'image pour ce type */
+.fbxNet-fallback { font-size: 24px; opacity: .6; } /* icône Font Awesome si la box n'a pas d'image pour ce type */
 .fbxNet-off .fbxNet-card img, .fbxNet-off .fbxNet-fallback { opacity: .45; } /* déconnecté : icône estompée */
 .fbxNet-name { margin: 3px 0 0 0 !important; padding: 0 !important; width: 100%; text-align: center; }
-.fbxNet-name .cmdName { font-size: 9px; line-height: 1.15; white-space: normal; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } /* 2 lignes maximum */
-.fbxNet-ip { margin-top: 1px; max-width: 80px; font-size: 10px; font-style: italic; opacity: .7; text-align: center; word-break: break-all; line-height: 1.2; }
+.fbxNet-name .cmdName { font-size: 8px; line-height: 1.15; white-space: normal; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } /* 2 lignes maximum */
+.fbxNet-ip { margin-top: 1px; max-width: 64px; font-size: 8px; font-style: italic; opacity: .7; text-align: center; word-break: break-all; line-height: 1.2; }
 /* Dashboard, clic : fenêtre outil réseau (curseur main sur toute la carte) */
 .fbxNet-click { cursor: pointer !important; }
 .fbxNet-click * { pointer-events: none; }
 .fbxNet-click:hover .fbxNet-card { background-color: var(--fbxNet-hover); }
+
+/* ---------- Widget de l'équipement Appareils connectés (template eqLogic_network) : tuiles ci-dessus regroupées par catégorie ---------- */
+.fbx-widget .fbxNet-list { --fbxNet-line: rgba(var(--contrast-color, 128, 128, 128), .18); --fbxNet-soft: rgba(var(--contrast-color, 128, 128, 128), .07); --fbxNet-hover: rgba(var(--contrast-color, 128, 128, 128), .14); --fbxNet-accent: var(--logo-primary-color, rgb(150, 201, 39)); --fbxNet-fill: rgba(150, 201, 39, .35); --fbxNet-search: rgb(150, 201, 39); }
+/* Rechercher les nouveaux appareils : toute la largeur, même style que les boutons Démarrer (fond vert, variable --fbxNet-search, texte foncé) ;
+ * #div_displayObject pour passer avant la règle du thème Jeedom sur le dashboard */
+.fbx-widget .btn.fbxNet-search { width: 100%; border-radius: 6px; background: var(--fbxNet-search) !important; border-color: var(--fbxNet-search) !important; }
+.fbx-widget .btn.fbxNet-search, .fbx-widget .btn.fbxNet-search *,
+#div_displayObject .fbx-widget .btn.fbxNet-search, #div_displayObject .fbx-widget .btn.fbxNet-search:hover { color: rgb(22, 26, 31) !important; }
+/* Titre de catégorie (classe fbxNet-group-<catégorie> sur la partie) : icône et nom à gauche, connectés / total à droite */
+.fbx-widget .fbxNet-groupHead { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 8px; border-radius: 6px; background: linear-gradient(to right, var(--fbxNet-fill) var(--fbxNet-pct, 0%), var(--fbxNet-soft) var(--fbxNet-pct, 0%)); font-size: 11px; font-weight: bold; text-transform: uppercase; }
+.fbx-widget .fbxNet-groupHead i { width: 16px; margin-right: 6px; text-align: center; }
+.fbx-widget .fbxNet-count { opacity: .7; white-space: nowrap; }
+/* Grille des tuiles : carrés de 64 px (même taille que le widget de commande), centrée */
+/* Couleurs par catégorie : variables --fbxNet-accent-<catégorie> (bordure d'un appareil connecté) et --fbxNet-fill-<catégorie> (remplissage du titre),
+ * non définies par défaut : même couleur pour toutes (--fbxNet-accent, --fbxNet-fill). Ex. body { --fbxNet-accent-home: rgb(240, 160, 60); } */
+.fbxNet-cat-personal_device.fbxNet-on .fbxNet-card { border-color: var(--fbxNet-accent-personal_device, var(--fbxNet-accent)); } /* Ordinateurs et appareils mobiles */
+.fbx-widget .fbxNet-group-personal_device .fbxNet-groupHead { background: linear-gradient(to right, var(--fbxNet-fill-personal_device, var(--fbxNet-fill)) var(--fbxNet-pct, 0%), var(--fbxNet-soft) var(--fbxNet-pct, 0%)); }
+.fbxNet-cat-network.fbxNet-on .fbxNet-card { border-color: var(--fbxNet-accent-network, var(--fbxNet-accent)); } /* Réseau */
+.fbx-widget .fbxNet-group-network .fbxNet-groupHead { background: linear-gradient(to right, var(--fbxNet-fill-network, var(--fbxNet-fill)) var(--fbxNet-pct, 0%), var(--fbxNet-soft) var(--fbxNet-pct, 0%)); }
+.fbxNet-cat-multimedia.fbxNet-on .fbxNet-card { border-color: var(--fbxNet-accent-multimedia, var(--fbxNet-accent)); } /* Multimédia */
+.fbx-widget .fbxNet-group-multimedia .fbxNet-groupHead { background: linear-gradient(to right, var(--fbxNet-fill-multimedia, var(--fbxNet-fill)) var(--fbxNet-pct, 0%), var(--fbxNet-soft) var(--fbxNet-pct, 0%)); }
+.fbxNet-cat-home.fbxNet-on .fbxNet-card { border-color: var(--fbxNet-accent-home, var(--fbxNet-accent)); } /* Maison */
+.fbx-widget .fbxNet-group-home .fbxNet-groupHead { background: linear-gradient(to right, var(--fbxNet-fill-home, var(--fbxNet-fill)) var(--fbxNet-pct, 0%), var(--fbxNet-soft) var(--fbxNet-pct, 0%)); }
+.fbxNet-cat-other.fbxNet-on .fbxNet-card { border-color: var(--fbxNet-accent-other, var(--fbxNet-accent)); } /* Autres */
+.fbx-widget .fbxNet-group-other .fbxNet-groupHead { background: linear-gradient(to right, var(--fbxNet-fill-other, var(--fbxNet-fill)) var(--fbxNet-pct, 0%), var(--fbxNet-soft) var(--fbxNet-pct, 0%)); }
+.fbxNet-cat-none.fbxNet-on .fbxNet-card { border-color: var(--fbxNet-accent-none, var(--fbxNet-accent)); } /* Sans catégorie */
+.fbx-widget .fbxNet-group-none .fbxNet-groupHead { background: linear-gradient(to right, var(--fbxNet-fill-none, var(--fbxNet-fill)) var(--fbxNet-pct, 0%), var(--fbxNet-soft) var(--fbxNet-pct, 0%)); }
+.fbx-widget .fbxNet-grid { display: grid; grid-template-columns: repeat(auto-fill, 64px); justify-content: center; gap: 4px; margin-top: 6px; }
 
 /* ---------- Fenêtre outil réseau (desktop/modal/outil.reseau.php) ---------- */
 /* Lecture seule : boutons grisés et non cliquables */
@@ -179,7 +222,7 @@ body[data-theme*="Dark"] #hostInfo_icon .hostInfo_card img, body[data-theme*="da
 /* Couleurs des états (cases de la grille et légende) : à redéfinir dans la personnalisation avancée de Jeedom pour les changer */
 :root {
     --fbxPlanning-wifi-on: rgb(76, 168, 52); /* Wifi actif (vert de Freebox OS) */
-    --fbxPlanning-wifi-off: rgb(155, 32, 23); /* Wifi en veille (rouge de Freebox OS) */
+    /* --fbxPlanning-wifi-off : Wifi en veille, non définie ici : par défaut rouge du thème Jeedom var(--al-danger-color), comme le bouton Arrêter */
     --fbxPlanning-dl-normal: rgb(150, 201, 39); /* téléchargements : normal */
     --fbxPlanning-dl-slow: rgb(240, 160, 60); /* téléchargements : lent */
     --fbxPlanning-dl-hibernate: rgb(220, 70, 60); /* téléchargements : arrêt */
@@ -208,6 +251,7 @@ body[data-theme*="Dark"] #hostInfo_icon .hostInfo_card img, body[data-theme*="da
 #fbxPlanning_actions .btn { border-radius: 6px; font-size: 13px; }
 #fbxPlanning_actions .btn-success { border: 0; background: rgb(150, 201, 39) !important; color: rgb(22, 26, 31) !important; opacity: .55; }
 .fbxPlanning_changed #fbxPlanning_actions .btn-success { opacity: 1; }
+#fbxPlanning:not(.fbxPlanning_changed) #fbxPlanning_actions [data-action=reload] { opacity: .45; pointer-events: none; } /* Annuler les modifications : grisé tant que la grille n'a pas été modifiée */
 #fbxPlanning_actions .btn.disabled { pointer-events: none; } /* lecture seule */
 
 /* ---------- Fenêtre des pauses planifiées du contrôle parental (desktop/modal/planning.parental.php) ---------- */
@@ -230,8 +274,9 @@ body[data-theme*="Dark"] #hostInfo_icon .hostInfo_card img, body[data-theme*="da
 #fbxPauses_table .fbxPauses_row { cursor: pointer; }
 #fbxPauses_table .fbxPauses_row:hover td { background: rgba(var(--contrast-color, 128, 128, 128), .06); }
 #fbxPauses_table .fbxPauses_row.fbxPauses_selected td { background: rgba(150, 201, 39, .15); } /* pause ouverte dans le formulaire */
-#fbxPauses_table .fbxPauses_disabled td { opacity: .55; } /* pause désactivée */
+#fbxPauses_table .fbxPauses_disabled td:nth-child(-n+3) { opacity: .55; } /* pause désactivée : nom, horaires et jours estompés (pas l'état ni le bouton Supprimer) */
 #fbxPauses_table .fbxPauses_ok { color: rgb(150, 201, 39); } /* colonne Active : même coche verte que le widget */
+#fbxPauses_table .fbxPauses_state i { font-size: 18px; } /* colonne Active : coche verte / croix rouge plus grandes */
 /* Formulaire d'une pause : libellés à gauche, champs à droite, largeur limitée */
 #fbxPauses_form { margin-top: 15px; max-width: 680px; }
 #fbxPauses .fbxPauses_grid { display: grid; grid-template-columns: 140px 1fr; gap: 12px 15px; align-items: center; }

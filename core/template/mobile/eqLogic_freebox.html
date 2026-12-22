@@ -281,7 +281,7 @@
 					watch(item.ref, paint);
 					box.appendChild(row);
 				},
-				// Boutons : vert (start), rouge pâle (stop), confirmation facultative
+				// Boutons : vert (start, apply), orange (warning), rouge (danger, block), confirmation facultative
 				buttons: function(item, box) {
 					var row = el('div', 'fbx-buttons' + (item.vertical ? ' fbx-vertical' : ''));
 					item.items.forEach(function(entry) {
@@ -291,8 +291,20 @@
 						button.innerHTML = '<i class="' + entry.icon + '"></i> ';
 						button.appendChild(document.createTextNode(entry.label));
 						lock(button);
+						// Option when : bouton grisé tant que l'info liée ne vaut pas un des états attendus (état vide : bouton actif)
+						if (entry.when) {
+							var paint = function() {
+								var value = get(entry.when.ref).toLowerCase();
+								button.classList.remove('fbx-wait');
+								var off = value !== '' && entry.when.values.indexOf(value) === -1;
+								button.disabled = !admin || off;
+								button.classList.toggle('fbx-off', off);
+							};
+							paint();
+							watch(entry.when.ref, paint);
+						}
 						button.addEventListener('click', function() {
-							if (!admin) return;
+							if (!admin || button.disabled) return;
 							confirmThen(entry.confirm, function() {
 								// Bouton lié à un choix local (ex. durée) : commande temporaire avec ce choix, sinon commande du bouton
 								var input = entry.temp ? inputs[entry.temp.input] : null;
@@ -422,7 +434,8 @@
 					var tools = el('span');
 					(section.tools || []).forEach(function(tool) {
 						if (tool.modal) return; // fenêtres du plugin (planning) : Dashboard uniquement
-						var button = el('button', 'btn btn-default btn-xs fbx-tool');
+						// Style facultatif : classe fbx-<style> (ex. fbx-planning, icône bleue des plannings)
+						var button = el('button', 'btn btn-default btn-xs fbx-tool' + (tool.style ? ' fbx-' + tool.style : ''));
 						button.type = 'button';
 						button.setAttribute('data-role', 'none');
 						button.innerHTML = '<i class="' + tool.icon + '"></i>';

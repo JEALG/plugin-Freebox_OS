@@ -1223,7 +1223,7 @@ class Free_CreateEq
         // Pour test Visibilité
         $_IsVisible = 0;
         log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $_networkname . ': ──');
-        $EqLogic = Freebox_OS::AddEqLogic($_networkname, $_networkID, 'default', false, null, null, null, '*/5 * * * *');
+        $EqLogic = Freebox_OS::AddEqLogic($_networkname, $_networkID, 'default', false, null, null, null, '*/5 * * * *', null, null, 'system', false, null, true);
         // Cron : 2 fois par heure si le WebSocket LAN met déjà à jour en temps réel (à la création comme à chaque recherche)
         Free_Update::update_network('updateCron', $EqLogic, null);
         $EqLogic->AddCommand(__('Rechercher les nouveaux appareils', __FILE__), 'search', 'action', 'other',  $templatecore_V4 . 'line', null, null, true, 'default', 'default', 0, $icon_search, true, 'default', 'default',  $order++, '0', $updateWidget, false, null, true, null, null, null, null, null, null, null, true);

@@ -275,7 +275,9 @@ try {
 				'name' => $host['primary_name'] ?? $cmd->getName(),
 				'state' => $state,
 				'host_type' => $host['host_type'] ?? $cmd->getConfiguration('host_type', ''),
-				'host_category' => $cmd->getConfiguration('host_category', ''),
+				// Catégorie : nom traduit et icône (Free_Refresh::networkTypesInfo), sinon code de la box
+				'host_category' => Free_Refresh::networkTypesInfo()['categories'][(string) $cmd->getConfiguration('host_category', '')]['name'] ?? $cmd->getConfiguration('host_category', ''),
+				'host_category_icon' => Free_Refresh::networkTypesInfo()['categories'][(string) $cmd->getConfiguration('host_category', '')]['icon'] ?? '',
 				'vendor' => $host['vendor_name'] ?? '',
 				'mac' => $host['l2ident']['id'] ?? $cmd->getConfiguration('mac_address', ''),
 				'ipv4' => $ipv4,
@@ -357,7 +359,7 @@ try {
 					}, $planning['mapping']) : $planning['mapping'];
 					$states = array(
 						array('value' => 'on', 'label' => __('Wifi actif', __FILE__), 'color' => 'var(--fbxPlanning-wifi-on, rgb(76, 168, 52))'),
-						array('value' => 'off', 'label' => __('Wifi en veille', __FILE__), 'color' => 'var(--fbxPlanning-wifi-off, rgb(155, 32, 23))'),
+						array('value' => 'off', 'label' => __('Wifi en veille', __FILE__), 'color' => 'var(--fbxPlanning-wifi-off, var(--al-danger-color, rgb(190, 0, 0)))'),
 					);
 					$info = !empty($planning['use_planning']) ? __('Planning activé', __FILE__) : __('Planning désactivé : il ne sera pris en compte qu\'une fois activé', __FILE__);
 					// Réglages affichés au-dessus de la grille : commandes Jeedom de l'équipement (exécutées par la fenêtre)

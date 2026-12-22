@@ -308,6 +308,18 @@ $eqLogics = eqLogic::byType($plugin->getId());
 									</div>
 								</div>
 							</div>
+							<!-- Toujours juste sous le cron : Widget dédié, avec sur la même ligne (équipements réseau, classe IPV) Afficher uniquement les connectés -->
+							<div class="form-group DEDICATED_WIDGET">
+								<label class="col-sm-4 control-label">{{Widget dédié}}
+									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget dédié de l'équipement sur le Dashboard et le mobile.}}"></i></sup>
+								</label>
+								<div class="col-sm-6">
+									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="dedicatedWidget" />{{Activer}}</label>
+									<label class="checkbox-inline IPV"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="UpdateVisible" />{{Afficher uniquement les connectés}}
+										<sup><i class="fas fa-question-circle" title="{{Cette option permet d'afficher uniquement les équipements connectés sur le Dashboard}}"></i></sup>
+									</label>
+								</div>
+							</div>
 							<div class="form-group WS_STATUS" style="display:none;">
 								<label class="col-sm-4 control-label">{{WebSocket}}
 									<sup><i class="fas fa-question-circle" title="{{Mise à jour en temps réel par la Freebox (connexion / déconnexion des appareils, état des VM). Le rafraîchissement périodique reste actif en complément.}}"></i></sup>
@@ -332,22 +344,6 @@ $eqLogics = eqLogic::byType($plugin->getId());
 								</label>
 								<div class="col-sm-6">
 									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" title="{{Conserver les noms donnés dans Jeedom (pas de mise à jour depuis la Freebox)}}" data-l1key="configuration" data-l2key="UpdateName" />{{Conserver les noms Jeedom}}</label>
-								</div>
-							</div>
-							<div class="form-group IPV">
-								<label class="col-sm-4 control-label">{{Afficher uniquement les connectés}}
-									<sup><i class="fas fa-question-circle" title="{{Cette option permet d'afficher uniquement les équipements connectés sur le Dashboard}}"></i></sup>
-								</label>
-								<div class="col-sm-6">
-									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" title="Afficher uniquement les équipements connectés" data-l1key="configuration" data-l2key="UpdateVisible" />{{Activer}}</label>
-								</div>
-							</div>
-							<div class="form-group DEDICATED_WIDGET">
-								<label class="col-sm-4 control-label">{{Widget dédié}}
-									<sup><i class="fas fa-question-circle" title="{{Cochez pour afficher le widget dédié de l'équipement sur le Dashboard et le mobile.}}"></i></sup>
-								</label>
-								<div class="col-sm-6">
-									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="dedicatedWidget" />{{Activer}}</label>
 								</div>
 							</div>
 							<div class="form-group ADD_EQLOGIC">

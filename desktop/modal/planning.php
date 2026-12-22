@@ -271,6 +271,7 @@ $readOnly = !isConnect('admin');
         });
 
         $('#fbxPlanning_actions').on('click', '[data-action=reload]', function() {
+            if (!root.classList.contains('fbxPlanning_changed')) return;
             load();
         });
         $('#fbxPlanning_actions').on('click', '[data-action=apply]', function() {

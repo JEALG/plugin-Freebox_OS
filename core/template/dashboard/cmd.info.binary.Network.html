@@ -1,5 +1,5 @@
 <div class="cmd tooltips cmd-widget cursor #history#" data-type="info" data-subtype="binary" data-cmd_id="#id#"
-	data-cmd_uid="#uid#" data-version="#version#" style="width:80px;min-height:20px;margin:0 !important;padding:0 !important;">
+	data-cmd_uid="#uid#" data-version="#version#" style="width:64px;min-height:20px;margin:0 !important;padding:0 !important;">
 	<div class="content-sm">
 		<div class="fbxNet-tile fbxNet-click fbxNet-off">
 			<div class="fbxNet-card">
@@ -90,6 +90,12 @@
 						ipv4.textContent = config.IPV4 || '';
 						ipv6.textContent = config.IPV6 || '';
 						paintIcon(config.host_type);
+						// Catégorie de la box : classe fbxNet-cat-<catégorie> (ex. fbxNet-cat-personal_device, fbxNet-cat-none sans catégorie), remplacée si elle change
+						var category = String(config.host_category || '').replace(/[^a-z0-9_]/gi, '') || 'none';
+						Array.prototype.slice.call(tile.classList).forEach(function (css) {
+							if (css.indexOf('fbxNet-cat-') === 0 && css !== 'fbxNet-cat-' + category) tile.classList.remove(css);
+						});
+						tile.classList.add('fbxNet-cat-' + category);
 						// Info-bulle : nom, état, adresses IP puis dates
 						var name = escape(q('.fbxNet-name .cmdName').textContent.trim());
 						var ips = (config.IPV4 ? 'IPv4 : ' + escape(config.IPV4) + '<br/>' : '') + (config.IPV6 ? 'IPv6 : ' + escape(config.IPV6) + '<br/>' : '');

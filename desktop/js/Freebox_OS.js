@@ -410,7 +410,7 @@ function setupCron($icon, $icon_type) {
 			$('.IPV').hide();
 			$('.ADD_EQLOGIC').hide();
 			// Option "Widget dédié" : équipements avec un widget dédié
-			$('.DEDICATED_WIDGET').toggle(['management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM'].includes($icon));
+			$('.DEDICATED_WIDGET').toggle(['management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'network', 'networkwifiguest'].includes($icon));
 			$('#CRON_TILES').show();
 			$('#CRON_TILES_INFO').hide();
 			switch ($icon) {

@@ -331,26 +331,24 @@ $readOnly = !isConnect('admin');
 
     function fillHostInfo(_info) {
         hostInfoData = _info;
-        var type = _info.host_type || '';
-        if (_info.host_category) {
-            type += (type ? ' / ' : '') + _info.host_category;
-        }
         var rows = [
             ['{{Nom}}', _info.name],
             ['{{État}}', _info.state],
             ['{{Adresse IPv4}}', _info.ipv4],
             ['{{Adresse IPv6}}', _info.ipv6],
-            // Type de périphérique et Wake on LAN sur la même ligne, sous les listes blanche / noire
-            ['{{Type}}', hostTypeSelect(_info, type)],
-            ['{{Wake on LAN}}', wakeOnLanControl()],
+            // Type de périphérique et catégorie sur la même ligne, sous les listes blanche / noire
+            ['{{Type}}', hostTypeSelect(_info, _info.host_type || '')],
+            // Catégorie du type : nom traduit par le plugin (Free_Refresh::networkTypesInfo)
+            ['{{Catégorie}}', _info.host_category ? $('<span>').append(_info.host_category_icon ? $('<i>').addClass(_info.host_category_icon).css('margin-right', '6px') : '', document.createTextNode(_info.host_category)) : ''],
+            // Wake on LAN à côté de l'adresse MAC qu'il utilise
             ['{{Adresse MAC}}', _info.mac],
+            ['{{Wake on LAN}}', wakeOnLanControl()],
             ['{{Fabricant}}', _info.vendor],
             ['{{Connexion}}', _info.connection],
             ['{{Contrôle parental}}', parentalSelect(_info)],
             ['{{Première activité}}', _info.first_activity],
             ['{{Dernière activité}}', _info.last_activity],
-            ['{{Dernière joignabilité}}', _info.last_reachable],
-            null
+            ['{{Dernière joignabilité}}', _info.last_reachable]
         ];
         // Tous les champs restent affichés (même disposition pour tous les équipements) : « - » si vide
         rows.forEach(function(row) {
