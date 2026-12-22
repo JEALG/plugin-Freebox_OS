@@ -82,19 +82,21 @@
 .fbx-widget .fbx-buttons > .btn { flex: 1; }
 .fbx-widget .btn { font-weight: normal !important; } /* texte des boutons sans gras (le core met en gras les boutons des widgets) */
 /* .btn.fbx-… : passe avant le style des boutons mobiles */
-.fbx-widget .btn.fbx-start, .fbx-widget .btn.fbx-apply { color: rgb(22, 26, 31) !important; }
-.fbx-widget .btn.fbx-start, .fbx-widget .btn.fbx-apply { background: rgb(150, 201, 39) !important; border-color: rgb(150, 201, 39) !important; }
+/* Texte foncé sur le vert ; #div_displayObject : passe avant les règles du thème Jeedom sur le dashboard (couleur des liens, claire en thème sombre) */
+.fbx-widget .btn.fbx-start, .fbx-widget .btn.fbx-apply, .fbx-widget .btn.fbx-start *, .fbx-widget .btn.fbx-apply *,
+#div_displayObject .fbx-widget .btn.fbx-start, #div_displayObject .fbx-widget .btn.fbx-apply, #div_displayObject .fbx-widget .btn.fbx-start:hover, #div_displayObject .fbx-widget .btn.fbx-apply:hover { color: rgb(22, 26, 31) !important; }
+.fbx-widget .btn.fbx-start, .fbx-widget .btn.fbx-apply, #div_displayObject .fbx-widget .btn.fbx-start, #div_displayObject .fbx-widget .btn.fbx-apply { background: rgb(150, 201, 39) !important; border-color: rgb(150, 201, 39) !important; }
 /* Arrêter, vider / effacer (journal d'appels, messages vocaux) : fond au rouge du thème Jeedom (comme les boutons Supprimer) (variable --al-danger-color du core, clair ou sombre), texte blanc */
-.fbx-widget .btn.fbx-danger { background: var(--al-danger-color, rgb(190, 0, 0)) !important; border-color: var(--al-danger-color, rgb(190, 0, 0)) !important; }
+.fbx-widget .btn.fbx-danger, #div_displayObject .fbx-widget .btn.fbx-danger { background: var(--al-danger-color, rgb(190, 0, 0)) !important; border-color: var(--al-danger-color, rgb(190, 0, 0)) !important; }
 /* Texte et icône en blanc : #div_displayObject pour passer avant la règle du thème Jeedom sur le dashboard (#div_displayObject .btn = couleur des liens) */
 .fbx-widget .btn.fbx-danger, .fbx-widget .btn.fbx-danger *,
 #div_displayObject .fbx-widget .btn.fbx-danger, #div_displayObject .fbx-widget .btn.fbx-danger:hover { color: rgb(255, 255, 255) !important; }
 /* Bloquer (contrôle parental) : mêmes couleurs que Arrêter, classe à part pour pouvoir la personnaliser séparément */
-.fbx-widget .btn.fbx-block { background: var(--al-danger-color, rgb(190, 0, 0)) !important; border-color: var(--al-danger-color, rgb(190, 0, 0)) !important; }
+.fbx-widget .btn.fbx-block, #div_displayObject .fbx-widget .btn.fbx-block { background: var(--al-danger-color, rgb(190, 0, 0)) !important; border-color: var(--al-danger-color, rgb(190, 0, 0)) !important; }
 .fbx-widget .btn.fbx-block, .fbx-widget .btn.fbx-block *,
 #div_displayObject .fbx-widget .btn.fbx-block, #div_displayObject .fbx-widget .btn.fbx-block:hover { color: rgb(255, 255, 255) !important; }
 /* Redémarrer : fond à l'orange du thème Jeedom (variable --al-warning-color du core), texte blanc */
-.fbx-widget .btn.fbx-warning { background: var(--al-warning-color, rgb(240, 173, 78)) !important; border-color: var(--al-warning-color, rgb(240, 173, 78)) !important; }
+.fbx-widget .btn.fbx-warning, #div_displayObject .fbx-widget .btn.fbx-warning { background: var(--al-warning-color, rgb(240, 173, 78)) !important; border-color: var(--al-warning-color, rgb(240, 173, 78)) !important; }
 .fbx-widget .btn.fbx-warning, .fbx-widget .btn.fbx-warning *,
 #div_displayObject .fbx-widget .btn.fbx-warning, #div_displayObject .fbx-widget .btn.fbx-warning:hover { color: rgb(255, 255, 255) !important; }
 
@@ -160,7 +162,8 @@ body[data-theme*="Dark"] .fbxNet-card img, body[data-theme*="dark"] .fbxNet-card
 .fbxNet-fallback { font-size: 24px; opacity: .6; } /* icône Font Awesome si la box n'a pas d'image pour ce type */
 .fbxNet-off .fbxNet-card img, .fbxNet-off .fbxNet-fallback { opacity: .45; } /* déconnecté : icône estompée */
 .fbxNet-name { margin: 3px 0 0 0 !important; padding: 0 !important; width: 100%; text-align: center; }
-.fbxNet-name .cmdName { font-size: 8px; line-height: 1.15; white-space: normal; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } /* 2 lignes maximum */
+/* div.cmd-widget : passe avant la règle du core sur le nom des widgets de commande (12 px, interligne 16 px) */
+.fbxNet-name .cmdName, div.cmd-widget .fbxNet-name .cmdName { font-size: 8px; line-height: 1.15; white-space: normal; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } /* 2 lignes maximum */
 .fbxNet-ip { margin-top: 1px; max-width: 64px; font-size: 8px; font-style: italic; opacity: .7; text-align: center; word-break: break-all; line-height: 1.2; }
 /* Dashboard, clic : fenêtre outil réseau (curseur main sur toute la carte) */
 .fbxNet-click { cursor: pointer !important; }
@@ -171,7 +174,7 @@ body[data-theme*="Dark"] .fbxNet-card img, body[data-theme*="dark"] .fbxNet-card
 .fbx-widget .fbxNet-list { --fbxNet-line: rgba(var(--contrast-color, 128, 128, 128), .18); --fbxNet-soft: rgba(var(--contrast-color, 128, 128, 128), .07); --fbxNet-hover: rgba(var(--contrast-color, 128, 128, 128), .14); --fbxNet-accent: var(--logo-primary-color, rgb(150, 201, 39)); --fbxNet-fill: rgba(150, 201, 39, .35); --fbxNet-search: rgb(150, 201, 39); }
 /* Rechercher les nouveaux appareils : toute la largeur, même style que les boutons Démarrer (fond vert, variable --fbxNet-search, texte foncé) ;
  * #div_displayObject pour passer avant la règle du thème Jeedom sur le dashboard */
-.fbx-widget .btn.fbxNet-search { width: 100%; border-radius: 6px; background: var(--fbxNet-search) !important; border-color: var(--fbxNet-search) !important; }
+.fbx-widget .btn.fbxNet-search, #div_displayObject .fbx-widget .btn.fbxNet-search { width: 100%; border-radius: 6px; background: var(--fbxNet-search) !important; border-color: var(--fbxNet-search) !important; }
 .fbx-widget .btn.fbxNet-search, .fbx-widget .btn.fbxNet-search *,
 #div_displayObject .fbx-widget .btn.fbxNet-search, #div_displayObject .fbx-widget .btn.fbxNet-search:hover { color: rgb(22, 26, 31) !important; }
 /* Titre de catégorie (classe fbxNet-group-<catégorie> sur la partie) : icône et nom à gauche, connectés / total à droite */
@@ -251,7 +254,7 @@ body[data-theme*="Dark"] #hostInfo_icon .hostInfo_card img, body[data-theme*="da
 #fbxPlanning_actions .btn { border-radius: 6px; font-size: 13px; }
 #fbxPlanning_actions .btn-success { border: 0; background: rgb(150, 201, 39) !important; color: rgb(22, 26, 31) !important; opacity: .55; }
 .fbxPlanning_changed #fbxPlanning_actions .btn-success { opacity: 1; }
-#fbxPlanning:not(.fbxPlanning_changed) #fbxPlanning_actions [data-action=reload] { opacity: .45; pointer-events: none; } /* Annuler les modifications : grisé tant que la grille n'a pas été modifiée */
+#fbxPlanning:not(.fbxPlanning_changed) #fbxPlanning_actions [data-action=reload] { opacity: .45; pointer-events: none; } /* Annuler : grisé tant que la grille n'a pas été modifiée */
 #fbxPlanning_actions .btn.disabled { pointer-events: none; } /* lecture seule */
 
 /* ---------- Fenêtre des pauses planifiées du contrôle parental (desktop/modal/planning.parental.php) ---------- */
@@ -269,6 +272,8 @@ body[data-theme*="Dark"] #hostInfo_icon .hostInfo_card img, body[data-theme*="da
 .fbxPauses_holidaysRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 15px; }
 #fbxPauses_holidays { display: flex; flex-wrap: wrap; gap: 6px; }
 #fbxPauses_holidays .fbxPauses_zone { color: inherit; text-decoration: none; } /* pastille en lien : sans couleur ni soulignement de lien */
+/* Zone choisie : texte foncé sur le vert ; !important pour passer avant la couleur des liens du thème Jeedom (claire en thème sombre) */
+#fbxPauses_holidays .fbxPauses_zone.fbxPauses_on, #fbxPauses_holidays .fbxPauses_zone.fbxPauses_on:hover { color: rgb(22, 26, 31) !important; }
 /* Liste des pauses : clic sur une ligne = description de la pause */
 #fbxPauses_table td { vertical-align: middle; }
 #fbxPauses_table .fbxPauses_row { cursor: pointer; }

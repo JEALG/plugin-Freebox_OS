@@ -1,5 +1,5 @@
 <div class="cmd tooltips cmd-widget cursor #history#" data-type="info" data-subtype="binary" data-cmd_id="#id#"
-	data-cmd_uid="#uid#" data-version="#version#" style="width:64px;min-height:20px;margin:0 !important;padding:0 !important;">
+	data-cmd_uid="#uid#" data-version="#version#" style="width:64px;min-width:64px;min-height:20px;margin:0 !important;padding:0 !important;">
 	<div class="content-sm">
 		<div class="fbxNet-tile fbxNet-click fbxNet-off">
 			<div class="fbxNet-card">
@@ -25,7 +25,7 @@
 				var fbxCss = document.createElement('link');
 				fbxCss.id = 'fbx-widget-css';
 				fbxCss.rel = 'stylesheet';
-				fbxCss.href = 'plugins/Freebox_OS/desktop/css/Freebox_OS.css';
+				fbxCss.href = 'plugins/Freebox_OS/desktop/css/Freebox_OS.css?v=' + Math.floor(Date.now() / 3600000); // widget de commande (pas de version côté serveur) : style rechargé au plus tard après une heure
 				document.head.appendChild(fbxCss);
 			}
 			var root = document.querySelector('.cmd[data-cmd_uid="#uid#"]');

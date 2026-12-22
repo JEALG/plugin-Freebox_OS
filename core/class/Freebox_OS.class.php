@@ -1404,6 +1404,8 @@ class Freebox_OS extends eqLogic
 		if (!is_array($replace)) {
 			return $replace;
 		}
+		// Version du style commun (date du fichier) : le navigateur charge le nouveau desktop/css/Freebox_OS.css après une mise à jour au lieu de garder l'ancien en cache
+		$replace['#fbx_css_v#'] = (int) @filemtime(__DIR__ . '/../../desktop/css/Freebox_OS.css');
 		// Bouton Rafraîchir toujours affiché, que la commande "refresh" soit visible ou non
 		$refreshCmd = $this->getCmd('action', 'refresh');
 		$replace['#refresh_id#'] = is_object($refreshCmd) ? $refreshCmd->getId() : '';

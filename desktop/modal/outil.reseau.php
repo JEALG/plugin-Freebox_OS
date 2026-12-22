@@ -80,7 +80,7 @@ $readOnly = !isConnect('admin');
         var fbxCss = document.createElement('link');
         fbxCss.id = 'fbx-widget-css';
         fbxCss.rel = 'stylesheet';
-        fbxCss.href = 'plugins/Freebox_OS/desktop/css/Freebox_OS.css';
+        fbxCss.href = 'plugins/Freebox_OS/desktop/css/Freebox_OS.css?v=<?php echo (int) @filemtime(__DIR__ . '/../css/Freebox_OS.css'); ?>'; // version = date du fichier : nouveau style chargé après une mise à jour
         document.head.appendChild(fbxCss);
     }
     // Utilisateur non administrateur : affichage seul (aucune modification possible, refusée aussi côté serveur)
