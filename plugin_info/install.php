@@ -217,7 +217,7 @@ function updateConfig()
 	$Search_titles = false;
 	$Search_parental = true;
 	$widget_eq_parental = true;
-	$EQ_VERSION = '2.3';
+	$EQ_VERSION = '2.4';
 
 	// Version des équipements (VersionLogicalID) : écrite à la création et à chaque recherche, comparée par updateLogicalID lors de la mise à jour du plugin
 	config::save('FREEBOX_EQ_VERSION', $EQ_VERSION, 'Freebox_OS');
