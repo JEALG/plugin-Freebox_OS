@@ -73,8 +73,8 @@ function Freebox_OS_postUpdate()
 
 	try {
 		$plugin = plugin::byId('Freebox_OS');
-		log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 1/3 ::/fg: ' . __('Mise à jour des nouveautés et corrections des commandes', __FILE__));
-		log::add('Freebox_OS', 'debug', '|  └───▶︎ ' . __('Début du nettoyage lors de la migration de box', __FILE__));
+		log::add('Freebox_OS', 'info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 1/3 ::/fg: ' . __('Mise à jour des nouveautés et corrections des commandes', __FILE__));
+		log::add('Freebox_OS', 'info', '|  └───▶︎ ' . __('Début du nettoyage lors de la migration de box', __FILE__));
 		if (config::byKey('TYPE_FREEBOX', 'Freebox_OS') == 'fbxgw9r') {
 			foreach (
 				array(
@@ -108,8 +108,8 @@ function Freebox_OS_postUpdate()
 		foreach (array('receivers_info', 'media_type_info', 'media_info', 'password_info') as $oldId) {
 			removeLogicId($oldId, 'airmedia');
 		}
-		log::add('Freebox_OS', 'debug', '|  └───▶︎  OK  ' . __('Fin du nettoyage lors de la migration de box', __FILE__));
-		log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 2/3 ::/fg: ' . __('Changement de nom de certains équipements', __FILE__));
+		log::add('Freebox_OS', 'info', '|  └───▶︎  OK  ' . __('Fin du nettoyage lors de la migration de box', __FILE__));
+		log::add('Freebox_OS', 'info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 2/3 ::/fg: ' . __('Changement de nom de certains équipements', __FILE__));
 		$eqLogics = eqLogic::byType($plugin->getId());
 		// Commandes renommées : ancien logicalId => array(nouveau logicalId ou null, nouveau nom ou null)
 		$renames = array(
@@ -133,17 +133,20 @@ function Freebox_OS_postUpdate()
 				$name = str_replace(array('Lumininosité', 'Luninosité'), 'Luminosité', $cmd->getName());
 				if ($name === $cmd->getName()) continue;
 				try {
-					log::add('Freebox_OS', 'debug', '|  :fg-info:└───▶︎ ' . __('Correction faute d\'orthographe', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' ───▶︎ ' . $name);
+					log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Correction faute d\'orthographe', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' ───▶︎ ' . $name);
 					$cmd->setName($name);
 					$cmd->save(true);
 				} catch (Exception $e) {
-					log::add('Freebox_OS', 'debug', '|  :fg-warning:└───▶︎ ' . __('Faute d\'orthographe non corrigée', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' (' . $e->getMessage() . ')');
+					log::add('Freebox_OS', 'info', '|  :fg-warning:└───▶︎ ' . __('Faute d\'orthographe non corrigée', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' (' . $e->getMessage() . ')');
 				}
 			}
 		}
+		log::add('Freebox_OS', 'info', '|  └───▶︎  OK  ' . __('Fin du changement de nom de certains équipements', __FILE__));
+		// Étape 3 : paramétrage de tous les équipements (version, groupe, template de widget), tiles compris
+		log::add('Freebox_OS', 'info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 3/3 ::/fg: ' . __('Mise à jour du paramétrage des équipements', __FILE__));
 		$eq_version = config::byKey('FREEBOX_EQ_VERSION', 'Freebox_OS');
 		Freebox_OS::updateLogicalID($eq_version, $search);
-		log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 3/3 ::/fg: ' . __('Mise à jour du paramétrage des tiles', __FILE__));
+		log::add('Freebox_OS', 'info', '|  └───▶︎  OK  ' . __('Fin de la mise à jour du paramétrage des équipements', __FILE__));
 
 		//message::add('Freebox_OS', '{{Cette mise à jour nécessite de lancer les divers Scans afin de bénéficier des nouveautés et surtout des correctifs}}');
 	} catch (Exception $e) {
@@ -203,7 +206,7 @@ function removeLogicId($cmdDel, $eqLogicalId = null)
 					$actionCmd->save(true);
 				}
 			}
-			log::add('Freebox_OS', 'debug', '|  :fg-info:└───▶︎ ' . __('Suppression de la commande', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' (' . $cmdDel . ') - ' . $eqLogic->getName());
+			log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Suppression de la commande', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' (' . $cmdDel . ') - ' . $eqLogic->getName());
 			$cmd->remove();
 		}
 	}

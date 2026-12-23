@@ -2355,7 +2355,7 @@ class Freebox_OS extends eqLogic
 				}
 				$eqLogic->setConfiguration('dedicatedWidget', null);
 				$eqLogic->save(true);
-				log::add('Freebox_OS', 'debug', '|  :fg-info:└───▶︎ ' . __('Template de widget', __FILE__) . ' ::/fg: ' . $eqLogic->getName() . ' ───▶︎ ' . $eqLogic->getDisplay('widgetTmpl'));
+				log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Template de widget', __FILE__) . ' ::/fg: ' . $eqLogic->getName() . ' ───▶︎ ' . $eqLogic->getDisplay('widgetTmpl'));
 			}
 			$oldVersion = $eqLogic->getConfiguration('VersionLogicalID', 0);
 			if ($oldVersion == $eq_version) continue;
@@ -2364,7 +2364,7 @@ class Freebox_OS extends eqLogic
 				if (isset($_search['version_' . $key]) && !$_search['version_' . $key] && in_array($eqLogic->getConfiguration('eq_group'), $info['groups'], true)) continue 2;
 			}
 
-			log::add('Freebox_OS', 'debug', '|  :fg-info:└───▶︎ ' . __('Mise à jour de l\'équipement', __FILE__) . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
+			log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Mise à jour de l\'équipement', __FILE__) . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
 			switch ($type_eq) {
 				case 'airmedia':
 					$eqLogic->setLogicalId($logicalinfo['airmediaID']);
@@ -2493,7 +2493,7 @@ class Freebox_OS extends eqLogic
 				$widgetId = in_array($eqLogic->getConfiguration('type'), array('parental', 'VM', 'player', 'freeplug'), true) ? $eqLogic->getConfiguration('type') : $eqLogic->getLogicalId();
 				if (!empty($_search['widget_' . $scan]) && $eqLogic->getDisplay('widgetTmpl', '') === '' && in_array($widgetId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'airmedia', 'player', 'freeplug'), true)) {
 					$eqLogic->setDisplay('widgetTmpl', 1);
-					log::add('Freebox_OS', 'debug', '|  :fg-info:└───▶︎ ' . __('Template de widget activé', __FILE__) . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
+					log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Template de widget activé', __FILE__) . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
 				}
 			}
 			$eqLogic->save(true);
@@ -2502,9 +2502,9 @@ class Freebox_OS extends eqLogic
 					$messages[$scan] = true;
 					message::add('Freebox_OS', $scans[$scan]['message']);
 				}
-				log::add('Freebox_OS', 'debug', '|  :fg-info:└───▶︎ ' . __('Version conservée en attente du scan', __FILE__) . ' V' . $oldVersion . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
+				log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Version conservée en attente du scan', __FILE__) . ' V' . $oldVersion . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
 			} else {
-				log::add('Freebox_OS', 'debug', '|  :fg-info:└───▶︎ ' . __('Passage en version', __FILE__) . ' V' . $eq_version . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
+				log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Passage en version', __FILE__) . ' V' . $eq_version . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
 			}
 			//if (!$_update) $eqLogic->setName($eqName);
 
