@@ -228,6 +228,8 @@ function removeOldFiles()
 		'core/template/scenario/cmd.WakeonLAN.html',
 		// Ancien nom de la feuille de style commune des widgets et fenêtres (renommée desktop/css/Freebox_OS.css)
 		'desktop/css/widget.css',
+		// Création des players (déplacée dans Free_CreateEq::createEq_player)
+		'core/class/Free_CreateTV.class.php',
 	);
 	// Widgets dédiés remplacés par le widget universel eqLogic_freebox.html,
 	// et anciens noms des widgets d'équipement (renommés eqLogic_freebox, eqLogic_management, eqLogic_netshare)

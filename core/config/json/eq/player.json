@@ -1,9 +1,8 @@
 {
-    // Équipement Player TV (un par player), créé ou mis à jour par Freebox_OS::AddEqLogic_json (voir cette fonction pour le rôle de chaque clé).
-    // Fichier prêt pour Free_CreateTV::createTV_player, qui crée encore l'équipement par Freebox_OS::AddEqLogic.
+    // Équipement Player TV (un par player), créé ou mis à jour par Freebox_OS::AddEqLogic_json (appelé par Free_CreateEq::createEq_player, voir AddEqLogic_json pour le rôle de chaque clé).
     // Toutes les clés sont listées : clé en commentaire (//) = valeur par défaut, affichée après les deux-points.
     // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/Freebox_OS/core/config/json/eq/player.json).
-    // Valeurs remplacées par Free_CreateTV avant la lecture :
+    // Valeurs remplacées par Free_CreateEq avant la lecture :
     //   - %name% : nom du player (device_name, sinon "Player - id - mac")
     //   - %id% : identifiant du player (id, sinon adresse MAC)
     //   - %state% : statut du player (OK si power_state = running ou standby, sinon KO)

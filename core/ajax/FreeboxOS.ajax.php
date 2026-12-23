@@ -610,8 +610,8 @@ try {
 			ajax::success($result);
 			break;
 		case 'SearchArchi':
+			// Recherche complète des équipements standards, players compris
 			Free_CreateEq::createEq();
-			Free_CreateTV::createTV();
 			ajax::success(true);
 			break;
 		case 'NetshareLogon':

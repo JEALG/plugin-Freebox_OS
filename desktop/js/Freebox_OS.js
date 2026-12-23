@@ -410,6 +410,7 @@ function setupCron($icon, $icon_type) {
 			$('.IPV').hide();
 			$('.VM_CONTROL').hide();
 			$('.AIRMEDIA_SIZE').hide();
+			$('.PLAYER_REMOTE').hide();
 			$('.ADD_EQLOGIC').hide();
 			$('#CRON_TILES').show();
 			$('#CRON_TILES_INFO').hide();
@@ -429,8 +430,10 @@ function setupCron($icon, $icon_type) {
 				case 'airmedia':
 					$('.AIRMEDIA_SIZE').show();
 					break;
-				case 'freeplug':
 				case 'player':
+					$('.PLAYER_REMOTE').show();
+					break;
+				case 'freeplug':
 				case 'parental':
 				case 'netshare':
 				case 'system':

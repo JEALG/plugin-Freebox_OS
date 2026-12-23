@@ -33,6 +33,14 @@
 			var d = {};
 			try { d = JSON.parse(root.getAttribute('data-fbx') || '{}'); } catch (e) { return; }
 			var T = d.txt || {}, admin = (d.admin == 1);
+			// Styles de la télécommande du player (desktop/css/Freebox_OS_remote.css), chargés une seule fois par page et seulement si le widget a une télécommande
+			if ((d.sections || []).some(function(section) { return section.style === 'remote'; }) && !document.getElementById('fbx-remote-css')) {
+				var remoteCss = document.createElement('link');
+				remoteCss.id = 'fbx-remote-css';
+				remoteCss.rel = 'stylesheet';
+				remoteCss.href = 'plugins/Freebox_OS/desktop/css/Freebox_OS_remote.css?v=#fbx_remote_css_v#'; // version = date du fichier
+				document.head.appendChild(remoteCss);
+			}
 			var body = root.querySelector('.fbx-body');
 			var el = function(tag, css, text) {
 				var node = document.createElement(tag);
@@ -136,6 +144,13 @@
 				info: function(item, box) {
 					var row = el('div', 'fbx-info');
 					row.appendChild(label(item));
+					// Statistiques (option du core) juste avant la valeur : min | moyenne | max sur la période de calcul
+					if (item.stats) {
+						var stats = el('span', 'fbx-stats', item.stats.min + ' | ' + item.stats.avg + ' | ' + item.stats.max);
+						stats.title = T.stats.replace('%s', item.stats.hours);
+						if (item.stats.trend) stats.appendChild(el('i', item.stats.trend + ' fbx-trend')); // tendance : monte, descend ou stable
+						row.appendChild(stats);
+					}
 					var value = el('span');
 					historyLink(value, item.parts);
 					row.appendChild(value);
@@ -296,7 +311,8 @@
 						if (!admin || select.value === '' || select.disabled) return;
 						var value = select.value;
 						showFlag(); // drapeau du choix tout de suite, corrigé par l'info d'état ensuite
-						if (item.placeholder && item.value === undefined) select.value = '';
+						// Sans info d'état : retour au choix vide ; avec une info d'état (ex. application du player) : choix gardé, corrigé par l'info ensuite
+						if (item.placeholder && item.value === undefined && !item.ref) select.value = '';
 						run(item.id, select, {select: value}, paint);
 					});
 					watch(item.ref, paint);
@@ -369,6 +385,7 @@
 					box.appendChild(row);
 				},
 				// Curseur : envoi au relâchement, valeur affichée à droite
+				// Option step : boutons - / + de part et d'autre (pas de step) ; option mute : bouton à deux états après le curseur (info + On / Off, ex. mute du player)
 				slider: function(item, box) {
 					var row = el('div', 'fbx-line');
 					row.appendChild(label(item));
@@ -403,6 +420,44 @@
 						input.blur();
 						run(item.id, input, {slider: Math.round(input.value)}, paint);
 					});
+					var small = function(icon, title) {
+						var button = el('button', 'btn btn-default btn-xs fbx-tool');
+						button.type = 'button';
+						button.setAttribute('data-role', 'none');
+						button.innerHTML = '<i class="' + icon + '"></i>';
+						button.title = admin ? (title || '') : T.readOnly;
+						lock(button);
+						return button;
+					};
+					if (item.step) {
+						// - / + : valeur suivante calculée sur la valeur connue (plusieurs appuis rapides s'additionnent)
+						var bump = function(delta) {
+							if (!admin) return;
+							var value = Math.max(item.min, Math.min(item.max, number(item.ref) + delta));
+							val[item.ref.id] = String(value);
+							(painters[item.ref.id] || []).forEach(function(fn) { fn(); });
+							run(item.id, input, {slider: value}, paint);
+						};
+						var minus = small('fas fa-minus', item.step.minus);
+						minus.addEventListener('click', function() { bump(-item.step.value); });
+						holder.insertBefore(minus, input);
+						var plus = small('fas fa-plus', item.step.plus);
+						plus.addEventListener('click', function() { bump(item.step.value); });
+						holder.appendChild(plus);
+					}
+					if (item.mute) {
+						var mute = small(item.mute.icon, item.mute.label);
+						var paintMute = function() {
+							mute.classList.remove('fbx-wait');
+							mute.classList.toggle('fbx-on', get(item.mute.ref) == 1);
+						};
+						paintMute();
+						watch(item.mute.ref, paintMute);
+						mute.addEventListener('click', function() {
+							if (admin) run((get(item.mute.ref) == 1) ? item.mute.off : item.mute.on, mute);
+						});
+						holder.appendChild(mute);
+					}
 					watch(item.ref, paint);
 					box.appendChild(row);
 				},
@@ -475,7 +530,7 @@
 				},
 				// Touches (télécommande) : grille de cols colonnes, écran facultatif au-dessus (valeurs de screen, ou chiffres en cours de saisie)
 				// Touche : options (valeur fixe, ex. {select: 'play_pause'}), delta (info + pas, envoyé en {slider}), toggle (info + On / Off),
-				// digit (chiffre ajouté à la saisie), enter (envoi de la saisie), back (effacer le dernier chiffre), empty (case vide)
+				// digit (chiffre ajouté à la saisie), enter (envoi de la saisie), back (effacer le dernier chiffre), empty (case vide), caption (texte sans action)
 				// Saisie : envoyée à la commande digits.id ({slider: nombre}) par la touche enter ou après digits.delay ms sans nouvelle touche
 				keys: function(item, box) {
 					var screen = null, typed = '', timer = null;
@@ -499,15 +554,32 @@
 					};
 					var grid = el('div', 'fbx-keys');
 					grid.style.setProperty('--fbx-cols', item.cols || 3);
+					if (item.style) grid.classList.add('fbx-keys-' + item.style); // ex. dpad : croix de navigation
 					item.keys.forEach(function(key) {
 						if (key.empty) return grid.appendChild(el('span', 'fbx-key-empty'));
+						if (key.caption) return grid.appendChild(el('span', 'fbx-key-caption', key.caption)); // nom d'une rangée (ex. VOL, CH)
 						var button = el('button', 'btn btn-sm ' + (key.style ? 'fbx-' + key.style : 'btn-default'));
 						button.type = 'button';
 						button.setAttribute('data-role', 'none');
-						if (key.icon) button.innerHTML = '<i class="' + key.icon + '"></i>';
+						if (key.icon) button.innerHTML = key.icon.split('|').map(function (icon) { return '<i class="' + icon + '"></i>'; }).join('');
+						if (key.icon && key.icon.indexOf('|') !== -1) button.classList.add('fbx-key-wide'); // plusieurs icônes : touche élargie
 						if (key.text !== undefined) button.appendChild(document.createTextNode(key.text));
+						if (key.cap) button.classList.add('fbx-cap-' + key.cap); // haut ou bas d'une capsule (ex. volume + / -)
+						if (key.keep) button.setAttribute('data-keep', '1'); // touche active même quand la partie est éteinte (ex. power)
 						button.title = admin ? (key.label || '') : T.readOnly;
 						lock(button);
+						// Touche en cours (classe fbx-current) quand l'info active.ref vaut active.value (ex. application affichée)
+						if (key.active) {
+							var paintActive = function() { button.classList.toggle('fbx-current', get(key.active.ref) === String(key.active.value)); };
+							paintActive();
+							watch(key.active.ref, paintActive);
+						}
+						// Touche allumée (classe fbx-lit) quand l'info state vaut 1 (ex. CC : sous-titres actifs)
+						if (key.state) {
+							var paintState = function() { button.classList.toggle('fbx-lit', get(key.state) == 1); };
+							paintState();
+							watch(key.state, paintState);
+						}
 						if (key.toggle) {
 							var paint = function() {
 								button.classList.remove('fbx-wait');
@@ -529,7 +601,14 @@
 							} else if (key.enter) {
 								send(button);
 							} else if (key.toggle) {
-								run((get(key.toggle.ref) == 1) ? key.toggle.off : key.toggle.on, button);
+								// État inversé tout de suite (sans attendre la mise à jour de l'info), remis en place si l'envoi échoue
+								var before = get(key.toggle.ref), on = (before != 1);
+								var setState = function(value) {
+									val[key.toggle.ref.id] = value;
+									(painters[key.toggle.ref.id] || []).forEach(function(fn) { fn(); });
+								};
+								setState(on ? '1' : '0');
+								run(on ? key.toggle.on : key.toggle.off, button, null, function() { setState(before); });
 							} else if (key.delta) {
 								// Valeur suivante calculée sur la valeur connue (mise à jour tout de suite : plusieurs appuis rapides s'additionnent)
 								var value = Math.max(key.delta.min, Math.min(key.delta.max, number(key.delta.ref) + key.delta.step));
@@ -651,10 +730,52 @@
 				paintBadge();
 				(B.sum || B.parts || []).forEach(function(part) { watch(part.ref, paintBadge); });
 			}
-			body.appendChild(head);
+			// Choix de l'image (H.pick : commande liste et images) : clic sur l'image de l'en-tête, grille des images dessous ; image changée tout de suite
+			if (H.pick && admin) {
+				var picker = el('div', 'fbx-pick');
+				picker.style.display = 'none';
+				var face = head.firstChild;
+				var togglePicker = function(event) {
+					event.stopPropagation();
+					picker.style.display = (picker.style.display === 'none') ? '' : 'none';
+				};
+				var setFace = function(src) {
+					if (face.tagName !== 'IMG') {
+						var image = el('img');
+						image.alt = '';
+						head.replaceChild(image, face);
+						face = image;
+						face.addEventListener('click', togglePicker);
+					}
+					face.src = src;
+					face.classList.add('cursor');
+					face.title = H.pick.label;
+				};
+				face.classList.add('cursor');
+				face.title = H.pick.label;
+				face.addEventListener('click', togglePicker);
+				H.pick.list.forEach(function(entry) {
+					var choice = el('img', (H.img === entry.img) ? 'fbx-on' : '');
+					choice.src = entry.img;
+					choice.alt = entry.label;
+					choice.title = entry.label;
+					choice.addEventListener('click', function() {
+						picker.querySelectorAll('img').forEach(function(node) { node.classList.toggle('fbx-on', node === choice); });
+						picker.style.display = 'none';
+						setFace(entry.img);
+						run(H.pick.id, choice, {select: entry.value});
+					});
+					picker.appendChild(choice);
+				});
+				body.appendChild(head);
+				body.appendChild(picker);
+			} else {
+				body.appendChild(head);
+			}
 			// Parties : titre facultatif, outils (petits boutons du titre), éléments
 			(d.sections || []).forEach(function(section) {
 				var box = el('div', 'fbx-section fbx-sep');
+				if (section.style) box.classList.add('fbx-' + section.style); // ex. fbx-remote : télécommande
 				if (section.title || (section.tools || []).length) {
 					var title = el('div', 'fbx-title');
 					title.appendChild(el('span', 'fbx-muted', section.title || ''));
@@ -710,6 +831,16 @@
 					box.appendChild(fold);
 					target = fold;
 				});
+				// Option off : partie éteinte (classe fbx-off, boutons désactivés sauf data-keep) quand l'info off.ref ne vaut pas off.value (ex. player en veille), état vide : partie active
+				if (section.off) {
+					var paintOff = function() {
+						var state = get(section.off.ref), off = state !== '' && state !== String(section.off.value); // état vide (pas encore lu) : touches actives
+						box.classList.toggle('fbx-off', off);
+						box.querySelectorAll('button:not([data-keep])').forEach(function(button) { button.disabled = off || !admin; });
+					};
+					paintOff();
+					watch(section.off.ref, paintOff);
+				}
 				body.appendChild(box);
 			});
 		})();

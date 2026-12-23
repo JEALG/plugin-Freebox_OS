@@ -33,244 +33,157 @@ class Free_CreateEq
         $previousLog = Freebox_OS::$logCreate;
         Freebox_OS::$logCreate = Freebox_OS::LOG_EQ;
         try {
-            self::createEq_run($create, $IsVisible, $type_Log);
+            self::$Free_API = self::$Free_API ?? new Free_API();
+            $date = time();
+            $date = date("d/m/Y H:i:s", $date);
+            $logicalinfo = Freebox_OS::getlogicalinfo();
+            $API_version = config::byKey('FREEBOX_API', 'Freebox_OS');
+            if ($API_version == null || $API_version === 'TEST_V8') {
+                $result_API = Freebox_OS::FreeboxAPI();
+                log::add(Freebox_OS::LOG_EQ, 'debug', '[WARNING] : ' . (__('Version API Compatible avec la Freebox', __FILE__)) . ' : ' . $result_API);
+            }
+            switch ($create) {
+                case 'airmedia':
+                    Free_CreateEq::createEq_airmedia($logicalinfo);
+                    break;
+                case 'box':
+                    Free_CreateEq::createEq_Type_Box($type_Log);
+                    break;
+                case 'connexion':
+                    Free_CreateEq::createEq_connexion($logicalinfo);
+                    Free_CreateEq::createEq_connexion_4G($logicalinfo);
+                    break;
+                case 'disk':
+                    Free_CreateEq::createEq_disk_SP($logicalinfo);
+                    break;
+                case 'downloads':
+                    Free_CreateEq::createEq_download($logicalinfo);
+                    break;
+                case 'LCD':
+                    $Setting = Free_CreateEq::createEq_Type_Box();
+                    Free_CreateEq::createEq_LCD($logicalinfo, $Setting);
+                    break;
+                case 'management':
+                    Free_CreateEq::createEq_management($logicalinfo);
+                    break;
+                case 'netshare':
+                    Free_CreateEq::createEq_netshare($logicalinfo);
+                    break;
+                case 'network':
+                    Free_CreateEq::createEq_network($logicalinfo, 'LAN');
+                    Free_CreateEq::createEq_network_SP($logicalinfo, 'LAN', $IsVisible);
+                    break;
+                case 'networkwifiguest':
+                    Free_CreateEq::createEq_network($logicalinfo, 'WIFIGUEST');
+                    Free_CreateEq::createEq_network_SP($logicalinfo, 'WIFIGUEST', $IsVisible);
+                    break;
+                case 'parental':
+                    Free_CreateEq::createEq_parental($logicalinfo);
+                    config::save('SEARCH_PARENTAL', $date, 'Freebox_OS');
+                    break;
+                case 'phone':
+                    Free_CreateEq::createEq_phone($logicalinfo);
+                    break;
+                case 'player':
+                    Free_CreateEq::createEq_player($logicalinfo);
+                    break;
+                case 'system':
+                    Free_CreateEq::createEq_system($logicalinfo);
+                    break;
+                case 'wifi':
+                    Free_CreateEq::createEq_wifi($logicalinfo, $API_version);
+                    break;
+                default:
+                    Freebox_OS::FreeboxAPI('info', false);
+                    $Setting = Free_CreateEq::createEq_Type_Box();
+                    log::add(Freebox_OS::LOG_EQ, 'debug', '[INFO] - ' . (__('Ordre de création des équipements standards', __FILE__)) . ' -- ' . $date);
+                    config::save('SEARCH_EQ', config::byKey('SEARCH_EQ', 'Freebox_OS', $date), 'Freebox_OS');
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . 'Récupération info de la box');
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['systemName']);
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['connexionName'] . ' / 4G' . ' / Fibre' . ' / xdsl');
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['freeplugName']);
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['diskName']);
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['phoneName']);
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['LCDName']);
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['airmediaName']);
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['downloadsName']);
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['networkName']);
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['networkwifiguestName']);
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['netshareName']);
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['wifiName']);
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . (__('Ensemble des players sous tension', __FILE__)));
+                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . (__('Ensemble des VM', __FILE__)));
+                    log::add(Freebox_OS::LOG_EQ, 'debug', '');
+                    //log::add(Freebox_OS::LOG_EQ, 'debug', '====================================================================================');
+                    Free_CreateEq::createEq_system($logicalinfo);
+                    //log::add(Freebox_OS::LOG_EQ, 'debug', '====================================================================================');
+                    Free_CreateEq::createEq_connexion($logicalinfo);
+                    //log::add(Freebox_OS::LOG_EQ, 'debug', '====================================================================================');
+                    Free_CreateEq::createEq_FreePlug($logicalinfo);
+                    if ($Setting['disk_status'] == 'active') {
+                        Free_CreateEq::createEq_disk($logicalinfo);
+                    } else {
+                        log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-warning: ───▶︎ ' . (__('Aucun disque', __FILE__)) . ' ───▶︎ ' . (__('Pas de création de l\'équipement', __FILE__)) . ':/fg: (' . $Setting['disk_status'] . ')');
+                    }
+
+                    Free_CreateEq::createEq_phone($logicalinfo);
+                    Free_CreateEq::createEq_netshare($logicalinfo);
+                    Free_CreateEq::createEq_LCD($logicalinfo, $Setting);
+
+                    if (config::byKey('TYPE_FREEBOX_MODE', 'Freebox_OS') == 'router') {
+                        // Air Média : créé seulement si l'option est cochée dans l'assistant (test dans createEq_airmedia)
+                        Free_CreateEq::createEq_airmedia($logicalinfo);
+                        // log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['downloadsName'] . ' ──');
+                        if ($Setting['disk_status'] == 'active') {
+                            Free_CreateEq::createEq_download($logicalinfo);
+                        } else {
+                            log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . (__('Aucun disque', __FILE__)) . ' ───▶︎ ' . (__('Pas de création de l\'équipement', __FILE__)) . ':/fg: (' . $Setting['disk_status'] . ')');
+                        }
+                        // log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
+
+                        Free_CreateEq::createEq_management($logicalinfo);
+                        Free_CreateEq::createEq_network($logicalinfo, 'LAN');
+                        Free_CreateEq::createEq_network($logicalinfo, 'WIFIGUEST');
+                        Free_CreateEq::createEq_wifi($logicalinfo, $API_version);
+                    } else {
+                        log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . (__('Box en mode bridge : les équipements suivants ne sont pas créés', __FILE__)) . ':/fg:');
+                        log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ ' . $logicalinfo['airmediaName']);
+                        log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ ' . $logicalinfo['downloadsName']);
+                        log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ ' . $logicalinfo['networkName'] . ' / ' . $logicalinfo['networkwifiguestName']);
+                    }
+                    // Players TV (tous les players de la box, commandes selon leur statut)
+                    Free_CreateEq::createEq_player($logicalinfo);
+                    if (config::byKey('FREEBOX_VM', 'Freebox_OS') == true) {
+                        Free_CreateEq::createEq_VM($logicalinfo);
+                    }
+                    log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
+                    config::save('SEARCH_EQ', $date, 'Freebox_OS');
+                    break;
+            }
         } finally {
             Freebox_OS::$logCreate = $previousLog;
             log::add('Freebox_OS', 'info', '└── ' . __('Fin de la recherche des équipements', __FILE__) . ' (' . $create . ')');
         }
     }
-    private static function createEq_run($create, $IsVisible, $type_Log)
+    private static function createEq_airmedia($logicalinfo)
     {
-        self::$Free_API = self::$Free_API ?? new Free_API();
-        // Préfixe des templates du core, transmis à toutes les fonctions de création : seul endroit à modifier
-        $templatecore_V4 = 'core::';
-        $date = time();
-        $date = date("d/m/Y H:i:s", $date);
-        $logicalinfo = Freebox_OS::getlogicalinfo();
-        $API_version = config::byKey('FREEBOX_API', 'Freebox_OS');
-        if ($API_version == null || $API_version === 'TEST_V8') {
-            $result_API = Freebox_OS::FreeboxAPI();
-            log::add(Freebox_OS::LOG_EQ, 'debug', '[WARNING] : ' . (__('Version API Compatible avec la Freebox', __FILE__)) . ' : ' . $result_API);
+        // Créé seulement si l'option est cochée dans l'assistant (fonctionnement aléatoire selon les players), recherche complète ou depuis l'équipement
+        if (config::byKey('FREEBOX_AIRMEDIA', 'Freebox_OS', 0) != 1) {
+            log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . $logicalinfo['airmediaName'] . ' ───▶︎ ' . (__('Pas de création de l\'équipement', __FILE__)) . ':/fg: (' . (__('option non cochée dans l\'assistant', __FILE__)) . ')');
+            return;
         }
-        $order = 0;
-        switch ($create) {
-            case 'airmedia':
-                Free_CreateEq::createEq_airmedia($logicalinfo, $templatecore_V4, $order);
-                break;
-            case 'box':
-                Free_CreateEq::createEq_Type_Box($type_Log);
-                break;
-            case 'connexion':
-                Free_CreateEq::createEq_connexion($logicalinfo, $templatecore_V4, $order);
-                Free_CreateEq::createEq_connexion_4G($logicalinfo, $templatecore_V4);
-                break;
-            case 'disk':
-                Free_CreateEq::createEq_disk_SP($logicalinfo, $templatecore_V4, $order);
-                break;
-            case 'LCD':
-                $Setting = Free_CreateEq::createEq_Type_Box();
-                Free_CreateEq::createEq_LCD($logicalinfo, $templatecore_V4, $order, $Setting);
-                break;
-            case 'downloads':
-                Free_CreateEq::createEq_download($logicalinfo, $templatecore_V4, $order);
-                break;
-            case 'parental':
-                Free_CreateEq::createEq_parental($logicalinfo, $templatecore_V4, $order);
-                config::save('SEARCH_PARENTAL', $date, 'Freebox_OS');
-                break;
-            case 'management':
-                Free_CreateEq::createEq_management($logicalinfo, $templatecore_V4, $order);
-                break;
-            case 'network':
-                Free_CreateEq::createEq_network($logicalinfo, $templatecore_V4,  $order, 'LAN');
-                Free_CreateEq::createEq_network_SP($logicalinfo, $templatecore_V4, $order, 'LAN', $IsVisible);
-                break;
-            case 'netshare':
-                Free_CreateEq::createEq_netshare($logicalinfo, $templatecore_V4, $order);
-                break;
-            case 'networkwifiguest':
-                Free_CreateEq::createEq_network($logicalinfo, $templatecore_V4,  $order, 'WIFIGUEST');
-                Free_CreateEq::createEq_network_SP($logicalinfo, $templatecore_V4,  $order, 'WIFIGUEST', $IsVisible);
-                break;
-            case 'phone':
-                Free_CreateEq::createEq_phone($logicalinfo, $templatecore_V4, $order);
-                break;
-            case 'system':
-                Free_CreateEq::createEq_system($logicalinfo, $templatecore_V4, $order);
-                break;
-            case 'wifi':
-                Free_CreateEq::createEq_wifi($logicalinfo, $templatecore_V4, $API_version, $order);
-                break;
-            default:
-                Freebox_OS::FreeboxAPI('info', false);
-                $Setting = Free_CreateEq::createEq_Type_Box();
-                log::add(Freebox_OS::LOG_EQ, 'debug', '[INFO] - ' . (__('Ordre de création des équipements standards', __FILE__)) . ' -- ' . $date);
-                config::save('SEARCH_EQ', config::byKey('SEARCH_EQ', 'Freebox_OS', $date), 'Freebox_OS');
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . 'Récupération info de la box');
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['systemName']);
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['connexionName'] . ' / 4G' . ' / Fibre' . ' / xdsl');
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['freeplugName']);
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['diskName']);
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['phoneName']);
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['LCDName']);
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['airmediaName']);
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['downloadsName']);
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['networkName']);
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['networkwifiguestName']);
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['netshareName']);
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . $logicalinfo['wifiName']);
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . (__('Ensemble des players sous tension', __FILE__)));
-                log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:=================:/fg: ' . (__('Ensemble des VM', __FILE__)));
-                log::add(Freebox_OS::LOG_EQ, 'debug', '');
-                //log::add(Freebox_OS::LOG_EQ, 'debug', '====================================================================================');
-                Free_CreateEq::createEq_system($logicalinfo, $templatecore_V4, $order);
-                //log::add(Freebox_OS::LOG_EQ, 'debug', '====================================================================================');
-                Free_CreateEq::createEq_connexion($logicalinfo, $templatecore_V4);
-                //log::add(Freebox_OS::LOG_EQ, 'debug', '====================================================================================');
-                Free_CreateEq::createEq_FreePlug($logicalinfo, $templatecore_V4, $order);
-                if ($Setting['disk_status'] == 'active') {
-                    Free_CreateEq::createEq_disk($logicalinfo, $templatecore_V4);
-                } else {
-                    log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-warning: ───▶︎ ' . (__('Aucun disque', __FILE__)) . ' ───▶︎ ' . (__('Pas de création de l\'équipement', __FILE__)) . ':/fg: (' . $Setting['disk_status'] . ')');
-                }
-
-                Free_CreateEq::createEq_phone($logicalinfo, $templatecore_V4, $order);
-                Free_CreateEq::createEq_netshare($logicalinfo, $templatecore_V4, $order);
-                Free_CreateEq::createEq_LCD($logicalinfo, $templatecore_V4, $order, $Setting);
-
-                if (config::byKey('TYPE_FREEBOX_MODE', 'Freebox_OS') == 'router') {
-                    // Air Média : créé seulement si l'option est cochée dans l'assistant (fonctionnement aléatoire selon les players)
-                    if (config::byKey('FREEBOX_AIRMEDIA', 'Freebox_OS', 0) == 1) {
-                        Free_CreateEq::createEq_airmedia($logicalinfo, $templatecore_V4, $order);
-                    } else {
-                        log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . $logicalinfo['airmediaName'] . ' ───▶︎ ' . (__('Pas de création de l\'équipement', __FILE__)) . ':/fg: (' . (__('option non cochée dans l\'assistant', __FILE__)) . ')');
-                    }
-                    // log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['downloadsName'] . ' ──');
-                    if ($Setting['disk_status'] == 'active') {
-                        Free_CreateEq::createEq_download($logicalinfo, $templatecore_V4, $order);
-                    } else {
-                        log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . (__('Aucun disque', __FILE__)) . ' ───▶︎ ' . (__('Pas de création de l\'équipement', __FILE__)) . ':/fg: (' . $Setting['disk_status'] . ')');
-                    }
-                    // log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
-
-                    Free_CreateEq::createEq_management($logicalinfo, $templatecore_V4, $order);
-                    Free_CreateEq::createEq_network($logicalinfo, $templatecore_V4, $order, 'LAN');
-                    Free_CreateEq::createEq_network($logicalinfo, $templatecore_V4, $order, 'WIFIGUEST');
-                    Free_CreateEq::createEq_wifi($logicalinfo, $templatecore_V4, $API_version, $order);
-                } else {
-                    log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . (__('Box en mode bridge : les équipements suivants ne sont pas créés', __FILE__)) . ':/fg:');
-                    log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ ' . $logicalinfo['airmediaName']);
-                    log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ ' . $logicalinfo['downloadsName']);
-                    log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ ' . $logicalinfo['networkName'] . ' / ' . $logicalinfo['networkwifiguestName']);
-                }
-
-                if (config::byKey('FREEBOX_VM', 'Freebox_OS') == true) {
-                    Free_CreateEq::createEq_VM($logicalinfo, $templatecore_V4, $order);
-                }
-                log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
-                config::save('SEARCH_EQ', $date, 'Freebox_OS');
-                break;
-        }
-    }
-    private static function createEq_Type_Box($type_Log = 'info')
-    {
-        log::add(Freebox_OS::LOG_EQ, $type_Log, '┌── :fg-success: ' . (__('Vérification de la compatibilité de la box avec certaines options', __FILE__)) . ' :/fg:──');
-
-        // Récupération des informations
-        $router = self::$Free_API->universal_get('universalAPI', null, null, 'lan/config/', true, true, null);
-        $result = self::$Free_API->universal_get('universalAPI', null, null, 'system', true, true, null);
-        $model = (is_array($result) && isset($result['model_info'])) ? $result['model_info'] : array();
-        $mode = is_array($router) ? ($router['mode'] ?? '') : '';
-        $board = is_array($result) ? ($result['board_name'] ?? '') : '';
-
-        // Sauvegarde du mode réseau de la box
-        config::save('TYPE_FREEBOX_MODE', $mode, 'Freebox_OS');
-        log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Mode réseau', __FILE__)) . ' ::/fg: ' . $mode);
-
-        // Options de la box (model_info) : compatible seulement si la clé est présente ET à true
-        // clé => array(libellé du log, clé de configuration enregistrée ou null, textes Oui / Non du log)
-        $yesNo = array(__('Oui', __FILE__), __('Non', __FILE__));
-        $options = array(
-            'has_vm' => array(__('Box compatible avec les VM', __FILE__), 'FREEBOX_VM', $yesNo),
-            'has_eco_wifi' => array(__('Box compatible avec le mode Eco Wifi', __FILE__), 'FREEBOX_HAS_ECO_WFI', $yesNo),
-            'has_led_strip' => array(__('Box compatible avec les LED rouges', __FILE__), 'FREEBOX_LED_RD', $yesNo),
-            'has_status_led' => array(__('Box compatible avec éteindre la LED', __FILE__), null, $yesNo),
-            'has_lcd_orientation' => array(__('Box compatible avec l\'orientation du texte sur l\'afficheur', __FILE__), 'FREEBOX_LCD_TEXTE', $yesNo),
-            'has_home_automation' => array(__('Module domotique', __FILE__), null, array(__('Présent', __FILE__), __('Non présent', __FILE__))),
-        );
-        $Setting = array();
-        foreach ($options as $key => $option) {
-            $Setting[$key] = empty($model[$key]) ? 0 : 1;
-            log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . $option[0] . ' ::/fg: ' . $option[2][$Setting[$key] ? 0 : 1]);
-            if ($option[1] !== null) {
-                config::save($option[1], $Setting[$key], 'Freebox_OS');
-            }
-        }
-
-        // Domotique (tiles) : uniquement la Freebox Delta (fbxgw7r)
-        $Setting['has_home_box'] = ($board == 'fbxgw7r') ? 'OK' : 'KO';
-        if ($Setting['has_home_box'] == 'KO') {
-            // Box non compatible : désactivation et suppression du cron domotique
-            config::save('FREEBOX_TILES_CRON', 0, 'Freebox_OS');
-            if (Freebox_OS::cronDaemon('FreeboxGET', 'remove')) {
-                log::add(Freebox_OS::LOG_EQ, $type_Log, '| [  OK  ] - ' . (__('Suppression du cron domotique', __FILE__)));
-            }
-            log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Etat CRON Domotique', __FILE__)) . ' ::/fg: 0');
-        }
-        log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec la domotique', __FILE__)) . ' ::/fg: ' . $Setting['has_home_box']);
-        config::save('TYPE_FREEBOX_TILES', $Setting['has_home_box'], 'Freebox_OS');
-
-        // Compatibilité WebSocket : appareils réseau en mode routeur (LAN), VM si la box les gère
-        $websocket_types = array();
-        if ($mode == 'router') {
-            $websocket_types[] = 'LAN';
-        }
-        if ($Setting['has_vm']) {
-            $websocket_types[] = 'VM';
-        }
-        $Setting['websocket'] = !empty($websocket_types);
-        $Setting['websocket_type'] = implode(' + ', $websocket_types); // 'LAN', 'VM', 'LAN + VM' ou '' si non compatible
-        log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec le WebSocket', __FILE__)) . ' ::/fg: ' . ($Setting['websocket'] ? __('Oui', __FILE__) . ' (' . $Setting['websocket_type'] . ')' : __('Non', __FILE__)));
-        config::save('WEBSOCKET', $Setting['websocket'], 'Freebox_OS');
-        config::save('WEBSOCKET_TYPE', $Setting['websocket_type'], 'Freebox_OS');
-
-        // État du disque (null si la box ne le donne pas)
-        $Setting['disk_status'] = is_array($result) ? ($result['disk_status'] ?? null) : null;
-        if ($Setting['disk_status'] !== null) {
-            $disk_descriptions = array(
-                'not_detected' => __('Le disque n\'a pas été détecté', __FILE__),
-                'disabled' => __('Le disque est désactivé', __FILE__),
-                'initializing' => __('Le disque est en cours d\'initialisation', __FILE__),
-                'error' => __('Le disque n\'a pas pu être monté', __FILE__),
-                'active' => __('Le disque est prêt', __FILE__),
-            );
-            log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Etat du disque', __FILE__)) . ' ::/fg: ' . $Setting['disk_status'] . ' / ' . ($disk_descriptions[$Setting['disk_status']] ?? $Setting['disk_status']));
-        }
-
-        // Modèle de la box : board_name et pretty_name
-        config::save('TYPE_FREEBOX', $board, 'Freebox_OS');
-        log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ Board name ::/fg: ' . $board);
-        config::save('TYPE_FREEBOX_NAME', $model['pretty_name'] ?? '', 'Freebox_OS');
-        log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Type de box', __FILE__)) . '  ::/fg: ' . ($model['pretty_name'] ?? ''));
-
-        log::add(Freebox_OS::LOG_EQ, $type_Log, '└────────────────────');
-        return $Setting;
-    }
-    private static function createEq_airmedia($logicalinfo, $templatecore_V4, $order = 0)
-    {
         log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['airmediaName'] . ' ──');
         // Équipement décrit dans core/config/json/eq/airmedia.json, commandes dans core/config/json/cmd/airmedia.json
         // Listes de choix (players détectés, types de média) remplies par la lecture des players
         $EqLogic = Freebox_OS::AddEqLogic_json('airmedia');
         if (is_object($EqLogic)) {
-            $EqLogic->AddCommand_json('airmedia', $order);
+            $EqLogic->AddCommand_json('airmedia');
             Free_Refresh::airmedia_config($EqLogic, self::$Free_API);
             Free_Refresh::airmedia_receivers($EqLogic, self::$Free_API, true);
         }
         log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
     }
-
-    private static function createEq_connexion($logicalinfo, $templatecore_V4, $order = 0)
+    private static function createEq_connexion($logicalinfo)
     {
         log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['connexionName'] . ' ──');
         $result = self::$Free_API->universal_get('universalAPI', null, null, 'connection/ftth/', true, true, false);
@@ -282,24 +195,14 @@ class Free_CreateEq
         if (!is_object($Connexion)) {
             return;
         }
-        $Connexion->AddCommand_json('connexion', $order, $ftth ? array('FTTH') : array());
+        $Connexion->AddCommand_json('connexion', 0, $ftth ? array('FTTH') : array());
         if ($ftth) {
-            Free_CreateEq::createEq_connexion_FTTH($logicalinfo, $templatecore_V4, 19, isset($result['link_type']), $Connexion);
+            Free_CreateEq::createEq_connexion_FTTH($logicalinfo, isset($result['link_type']), $Connexion);
         } else {
             log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-warning:───▶︎ ' . (__('Module fibre', __FILE__)) . ' ::/fg: '  . (__('Non Présent', __FILE__)));
         }
     }
-    private static function createEq_connexion_FTTH($logicalinfo, $templatecore_V4, $order = 19, $link_type = null, $Connexion = null)
-    {
-        if ($link_type != true) {
-            log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-warning:───▶︎ ' . (__('Fonction type de connexion Fibre non présent', __FILE__)) . ':/fg:');
-        }
-        log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-success:───▶︎ ' . (__('Ajout des commandes spécifiques pour la fibre', __FILE__)) . ' ::/fg: ' . $logicalinfo['connexionName']);
-        // Commandes décrites dans core/config/json/cmd/connexion_FTTH.json
-        //    - variante link_type : commande "Type de connexion Fibre" créée seulement si la box la donne
-        $Connexion->AddCommand_json('connexion_FTTH', $order, ($link_type == true) ? array('link_type') : array());
-    }
-    private static function createEq_connexion_4G($logicalinfo, $templatecore_V4, $order = 19)
+    private static function createEq_connexion_4G($logicalinfo)
     {
         log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-success:───▶︎ ' . (__('Ajout des commandes spécifiques pour la 4G', __FILE__)) . ' ::/fg: ' . $logicalinfo['connexionName']);
         $result = self::$Free_API->universal_get('universalAPI', null, null, '/connection/aggregation', true, true, false);
@@ -311,22 +214,57 @@ class Free_CreateEq
             // Équipement core/config/json/eq/connexion.json, commandes dans core/config/json/cmd/connexion_4G.json
             $Connexion = Freebox_OS::AddEqLogic_json('connexion');
             if (is_object($Connexion)) {
-                $Connexion->AddCommand_json('connexion_4G', $order);
+                $Connexion->AddCommand_json('connexion_4G', 19); // à la suite des commandes de la connexion
             }
         }
 
         log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
     }
-
-    private static function createEq_disk($logicalinfo, $templatecore_V4)
+    private static function createEq_connexion_FTTH($logicalinfo, $link_type = null, $Connexion = null)
+    {
+        if ($link_type != true) {
+            log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-warning:───▶︎ ' . (__('Fonction type de connexion Fibre non présent', __FILE__)) . ':/fg:');
+        }
+        log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-success:───▶︎ ' . (__('Ajout des commandes spécifiques pour la fibre', __FILE__)) . ' ::/fg: ' . $logicalinfo['connexionName']);
+        // Commandes décrites dans core/config/json/cmd/connexion_FTTH.json
+        //    - variante link_type : commande "Type de connexion Fibre" créée seulement si la box la donne
+        $Connexion->AddCommand_json('connexion_FTTH', 19, ($link_type == true) ? array('link_type') : array());
+    }
+    private static function createEq_disk($logicalinfo)
     {
         log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['diskName'] . ' ──');
         // Équipement décrit dans core/config/json/eq/disk.json
         Freebox_OS::AddEqLogic_json('disk');
         log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
     }
+    private static function createEq_disk_RAID($logicalinfo, $disk)
+    {
+        log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-success:───▶︎ ' . (__('Ajout des commandes spécifiques pour', __FILE__)) . ' ::/fg: ' . $logicalinfo['diskName'] . ' - RAID');
+        // Ordre des commandes RAID : à partir de 100, après celles des disques
+        $order = 100;
 
-    private static function createEq_disk_SP($logicalinfo, $templatecore_V4, $order = 0)
+        $result = self::$Free_API->universal_get('universalAPI', null, null, 'storage/raid', true, true, false);
+
+        if ($result != false) {
+            foreach ($result as $raid) {
+                log::add(Freebox_OS::LOG_EQ, 'debug', '| ──────────▶︎:fg-warning: '  . (__('Ajout des commandes spécifiques pour', __FILE__)) . ' RAID : ' . $raid['name'] . ':/fg: ◀︎───────────');
+                log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-success:───▶︎ RAID ::/fg: ' . $raid['name']);
+                // Commandes du RAID : core/config/json/cmd/disk_RAID.json
+                $order += count($disk->AddCommand_json('disk_RAID', $order, array(), array('id' => $raid['id'], 'name' => $raid['name'])));
+                // Rôle de chaque disque membre : core/config/json/cmd/disk_RAID_member.json
+                $order_member = 200;
+                if (isset($raid['members'])) {
+                    foreach ($raid['members'] as $members_raid) {
+                        $order_member += count($disk->AddCommand_json('disk_RAID_member', $order_member, array(), array('id' => $members_raid['id'], 'serial' => $members_raid['disk']['serial'])));
+                    }
+                }
+                log::add(Freebox_OS::LOG_EQ, 'debug', '| ──────────▶︎:fg-warning: '  . (__('Fin Ajout des commandes spécifiques pour', __FILE__)) . ' RAID : ' . $raid['name'] . ':/fg: ◀︎───────────');
+            }
+        } else {
+            log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-warning:───▶︎ ' . (__('Aucun disque RAID', __FILE__)) . ':/fg: [  KO  ]');
+        }
+    }
+    private static function createEq_disk_SP($logicalinfo)
     {
         log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['diskName'] . ' ──');
         $Type_box = config::byKey('TYPE_FREEBOX', 'Freebox_OS');
@@ -341,7 +279,8 @@ class Free_CreateEq
             if (!is_object($disk)) {
                 return;
             }
-            // Ordre des partitions : à partir de 200, à la suite pour tous les disques
+            // Ordre des commandes des disques à partir de 0, des partitions à partir de 200, à la suite pour tous les disques
+            $order = 0;
             $order2 = 200;
             foreach ($result['result'] as $disks) {
                 // Commandes du disque : core/config/json/cmd/disk.json
@@ -365,7 +304,7 @@ class Free_CreateEq
             log::add(Freebox_OS::LOG_EQ, 'debug', '| ──────────▶︎:fg-warning: ' . (__('Fin Ajout des commandes spécifiques pour', __FILE__)) . ' : ' . $logicalinfo['diskName'] . ':/fg: ◀︎─────────── ' . '[  OK  ]');
             if ($Type_box != 'fbxgw1r' && $Type_box != 'fbxgw2r') {
                 log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-success:───▶︎ ' . (__('Box compatible avec les disques RAID', __FILE__)) . ' ::/fg: ' . $Type_box . ' - [  OK  ]');
-                Free_CreateEq::createEq_disk_RAID($logicalinfo, $templatecore_V4, 100, $disk);
+                Free_CreateEq::createEq_disk_RAID($logicalinfo, $disk);
             } else {
                 log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-warning:───▶︎ ' . (__('Box non compatible avec les disques RAID', __FILE__)) . ' ::/fg:  ' . $Type_box . ' - [  KO  ]');
             }
@@ -374,43 +313,17 @@ class Free_CreateEq
         }
         log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
     }
-    private static function createEq_disk_RAID($logicalinfo, $templatecore_V4, $order, $disk)
-    {
-        log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-success:───▶︎ ' . (__('Ajout des commandes spécifiques pour', __FILE__)) . ' ::/fg: ' . $logicalinfo['diskName'] . ' - RAID');
-
-        $result = self::$Free_API->universal_get('universalAPI', null, null, 'storage/raid', true, true, false);
-
-        if ($result != false) {
-            foreach ($result as $raid) {
-                log::add(Freebox_OS::LOG_EQ, 'debug', '| ──────────▶︎:fg-warning: '  . (__('Ajout des commandes spécifiques pour', __FILE__)) . ' RAID : ' . $raid['name'] . ':/fg: ◀︎───────────');
-                log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-success:───▶︎ RAID ::/fg: ' . $raid['name']);
-                // Commandes du RAID : core/config/json/cmd/disk_RAID.json
-                $order += count($disk->AddCommand_json('disk_RAID', $order, array(), array('id' => $raid['id'], 'name' => $raid['name'])));
-                // Rôle de chaque disque membre : core/config/json/cmd/disk_RAID_member.json
-                $order_member = 200;
-                if (isset($raid['members'])) {
-                    foreach ($raid['members'] as $members_raid) {
-                        $order_member += count($disk->AddCommand_json('disk_RAID_member', $order_member, array(), array('id' => $members_raid['id'], 'serial' => $members_raid['disk']['serial'])));
-                    }
-                }
-                log::add(Freebox_OS::LOG_EQ, 'debug', '| ──────────▶︎:fg-warning: '  . (__('Fin Ajout des commandes spécifiques pour', __FILE__)) . ' RAID : ' . $raid['name'] . ':/fg: ◀︎───────────');
-            }
-        } else {
-            log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-warning:───▶︎ ' . (__('Aucun disque RAID', __FILE__)) . ':/fg: [  KO  ]');
-        }
-    }
-
-    private static function createEq_download($logicalinfo, $templatecore_V4, $order = 0)
+    private static function createEq_download($logicalinfo)
     {
         log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['downloadsName'] . ' ──');
         // Équipement décrit dans core/config/json/eq/downloads.json, commandes dans core/config/json/cmd/downloads.json
         $downloads = Freebox_OS::AddEqLogic_json('downloads');
         if (is_object($downloads)) {
-            $downloads->AddCommand_json('downloads', $order);
+            $downloads->AddCommand_json('downloads');
         }
         log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
     }
-    private static function createEq_FreePlug($logicalinfo, $templatecore_V4, $order = 0)
+    private static function createEq_FreePlug($logicalinfo)
     {
         log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['freeplugName'] . ' ──');
         // Réponse complète de la box (dernier argument à true : success + result), affichée telle quelle par la ligne [Freebox Request Result]
@@ -425,14 +338,14 @@ class Free_CreateEq
                     // Un équipement par Freeplug : core/config/json/eq/freeplug.json, commandes dans core/config/json/cmd/freeplug.json
                     $FreePlug = Freebox_OS::AddEqLogic_json('freeplug', array('id' => $freeplug['id']));
                     if (is_object($FreePlug)) {
-                        $FreePlug->AddCommand_json('freeplug', $order);
+                        $FreePlug->AddCommand_json('freeplug');
                     }
                 }
             }
         }
         log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
     }
-    private static function createEq_LCD($logicalinfo, $templatecore_V4, $order = 0, $Setting = null)
+    private static function createEq_LCD($logicalinfo, $Setting = null)
     {
         log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['LCDName'] . ' ──');
         // Équipement décrit dans core/config/json/eq/LCD.json
@@ -455,7 +368,7 @@ class Free_CreateEq
                 $variants[] = $variant;
             }
         }
-        $order += count($LCD->AddCommand_json('LCD', $order, $variants));
+        $order = count($LCD->AddCommand_json('LCD', 0, $variants));
         // Bandeau LED et son planning : core/config/json/cmd/LCD_ledstrip.json
         log::add(Freebox_OS::LOG_EQ, 'info', '| :fg-success:───▶︎ ' . (__('Box compatible avec les LED rouges', __FILE__)) . ' ::/fg: ' . (!empty($Setting['has_led_strip']) ? __('Oui', __FILE__) : __('Non', __FILE__)));
         if (!empty($Setting['has_led_strip'])) {
@@ -463,316 +376,39 @@ class Free_CreateEq
         }
         log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
     }
-
-    public static function createEq_parental($logicalinfo, $templatecore_V4, $order = 0, $_refresh = false)
+    private static function createEq_management($logicalinfo)
     {
-        // Liste des profils seulement ($_refresh, aussi appelée par Free_Refresh) : log en cours (Freebox_OS::$logCreate)
-        if ($_refresh) {
-            return self::createEq_parental_run($logicalinfo, $templatecore_V4, $order, $_refresh, Freebox_OS::$logCreate);
+        log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['managementName'] . ' ──');
+        // Équipement décrit dans core/config/json/eq/management.json
+        $EqLogic = Freebox_OS::AddEqLogic_json('management');
+        if (!is_object($EqLogic)) {
+            return;
         }
-        // Création des équipements du contrôle parental : log à part Freebox_OS::LOG_PARENTAL (création des équipements et des commandes comprise)
-        log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-info:───▶︎ ' . $logicalinfo['parentalName'] . ' ::/fg: ' . __('détails dans le log', __FILE__) . ' ' . Freebox_OS::LOG_PARENTAL);
-        $previousLog = Freebox_OS::$logCreate;
-        Freebox_OS::$logCreate = Freebox_OS::LOG_PARENTAL;
-        try {
-            return self::createEq_parental_run($logicalinfo, $templatecore_V4, $order, $_refresh, Freebox_OS::LOG_PARENTAL);
-        } finally {
-            Freebox_OS::$logCreate = $previousLog;
-        }
-    }
-    private static function createEq_parental_run($logicalinfo, $templatecore_V4, $order, $_refresh, $_log)
-    {
-        // Aussi appelée directement par Free_Refresh (sans createEq)
-        self::$Free_API = self::$Free_API ?? new Free_API();
-        if (!$_refresh) {
-            log::add($_log, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['parentalName'] . ' ──');
-        } else {
-            log::add($_log, 'debug', '| :fg-info:───▶︎ ' . (__('Recherche des profils du contrôle parental', __FILE__)) . ':/fg:');
-        }
-        $result = self::$Free_API->universal_get('universalAPI', null, null, 'network_control', !$_refresh, !$_refresh, true, true);
-        if (isset($result['result'])) {
-            $parental_profiles = array(); // id => nom, pour la liste "Sélection du contrôle parental" de l'équipement Gestion réseau
-            $profiles_by_mac = array(); // adresse MAC => (id du profil => nom) : un appareil peut être dans plusieurs profils
-            foreach ($result['result']  as $Equipement) {
-                if (isset($Equipement['profile_id'], $Equipement['profile_name'])) {
-                    $parental_profiles[$Equipement['profile_id']] = str_replace(array('|', ';'), ' ', $Equipement['profile_name']); // | et ; réservés au format de la liste
-                    // Adresses MAC du profil (chaînes ou objets selon la version de l'API)
-                    foreach ((array) ($Equipement['macs'] ?? array()) as $profileMac) {
-                        $profileMac = Free_Refresh::macKey(is_array($profileMac) ? ($profileMac['mac'] ?? ($profileMac['id'] ?? '')) : $profileMac);
-                        if ($profileMac !== '') {
-                            $profiles_by_mac[$profileMac][(string) $Equipement['profile_id']] = $Equipement['profile_name'];
-                        }
-                    }
-                }
-                if ($_refresh) {
-                    continue;
-                }
-                log::add($_log, 'debug', '| :fg-success:───▶︎ ' . (__('Début de création des commandes spécifiques pour le contrôle parental', __FILE__)) . ' :/fg:');
-                log::add($_log, 'debug', '| ───▶︎ ' . (__('Nom du contrôle parental', __FILE__)) . ' : ' . $Equipement['profile_name']);
-                // Un équipement par profil : core/config/json/eq/parental.json, commandes dans core/config/json/cmd/parental.json
-                $parental = Freebox_OS::AddEqLogic_json('parental', array('id' => $Equipement['profile_id'], 'name' => $Equipement['profile_name']));
-                if (!is_object($parental)) {
-                    continue;
-                }
-                // Image du profil (profile_icon fourni par network_control, comme les icônes des appareils réseau) : téléchargée depuis la box au format des icônes du plugin, sinon image par défaut
-                $profileIcon = self::downloadBoxImage($Equipement['profile_icon'] ?? '', 'parental_', true);
-                if ($parental->getConfiguration('profile_icon', '') !== $profileIcon) {
-                    $parental->setConfiguration('profile_icon', $profileIcon);
-                    $parental->save(true);
-                }
-                $parental->AddCommand_json('parental', $order);
-            }
-            // Équipement Gestion réseau : liste de choix des profils "id|nom;id|nom", triée par nom (ordre alphabétique, sans tenir compte des majuscules)
-            asort($parental_profiles, SORT_NATURAL | SORT_FLAG_CASE);
-            // Profils de chaque appareil des équipements réseau, recalculés en entier avec tous les profils (profils supprimés retirés)
-            // "control_parental_list" : id => nom ; "control_parental" : noms séparés par des virgules (fenêtre d'information de l'appareil)
-            $parental_changed = 0;
-            foreach (Free_Refresh::networkCmdsByMac() as $networkMac => $cmdList) {
-                $parentalList = $profiles_by_mac[$networkMac] ?? array();
-                natcasesort($parentalList);
-                $text = implode(', ', $parentalList);
-                foreach ($cmdList as $networkCmd) {
-                    if ($networkCmd->getConfiguration('control_parental_list', array()) != $parentalList || (string) $networkCmd->getConfiguration('control_parental', '') !== $text) {
-                        $networkCmd->setConfiguration('control_parental_list', $parentalList);
-                        $networkCmd->setConfiguration('control_parental', $text);
-                        $networkCmd->save(true);
-                        $parental_changed++;
-                    }
-                }
-            }
-            log::add($_log, 'debug', ':fg-success:───▶︎ ' . (__('Mise à jour des profils des appareils', __FILE__)) . ' ::/fg: ' . $parental_changed);
-            // Option vide en tête : chaque choix réel déclenche l'envoi de sa valeur (la première option affichée ne peut pas être "choisie")
-            $parental_profile_list = '|' . __('-- Choisir --', __FILE__) . ';' . implode(';', array_map(function ($id, $name) {
-                return $id . '|' . $name;
-            }, array_keys($parental_profiles), $parental_profiles)) . ';none|' . __('Aucun profil (supprimer du profil actuel)', __FILE__); // "none" : appareil retiré de son profil
-            // Mise à jour de la liste de la commande "Sélection du contrôle parental" de Gestion réseau (créée par createEq_management)
-            $EqLogic = eqLogic::byLogicalId($logicalinfo['managementID'], 'Freebox_OS');
-            $profileCmd = is_object($EqLogic) ? $EqLogic->getCmd('action', 'profile_id') : null;
-            log::add($_log, 'debug', '───▶︎ ' . (__('Liste des profils', __FILE__)) . ' : ' . $parental_profile_list);
-            if (!is_object($profileCmd)) {
-                if (!$_refresh) {
-                    log::add($_log, 'debug', ':fg-warning:───▶︎ ' . (__('Commande "Sélection du contrôle parental" absente : relancer la recherche de Gestion réseau', __FILE__)) . ':/fg:');
-                }
-            } elseif ($profileCmd->getConfiguration('listValue', '') !== $parental_profile_list) {
-                $profileCmd->setConfiguration('listValue', $parental_profile_list);
-                $profileCmd->save(true);
-                log::add($_log, 'debug', ':fg-success:───▶︎ ' . (__('Mise à jour de la liste des profils du contrôle parental', __FILE__)) . ':/fg:');
-            } else {
-                log::add($_log, 'debug', ':fg-success:───▶︎ ' . (__('Liste des profils du contrôle parental inchangée', __FILE__)) . ':/fg:');
-            }
-        } else {
-            $parental_profile_list = '';
-            log::add($_log, 'debug', ':fg-warning: ───▶︎' . (__('Aucun contrôle parental', __FILE__)) . ' :/fg:──');
-        }
-        if (!$_refresh) {
-            log::add($_log, 'debug', '└────────────────────');
-        }
-        return $parental_profile_list;
-    }
-    private static function createEq_phone($logicalinfo, $templatecore_V4, $order = 0)
-    {
-        log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['phoneName'] . ' ──');
-        // Équipement décrit dans core/config/json/eq/phone.json, commandes dans core/config/json/cmd/phone.json
-        $phone = Freebox_OS::AddEqLogic_json('phone');
-        if (is_object($phone)) {
-            $phone->AddCommand_json('phone', $order);
-        }
+        // Listes de choix construites ici, remplacées dans core/config/json/cmd/management.json (option vide en tête : chaque choix réel déclenche l'envoi de sa valeur)
+        //    - types de périphérique (lan/browser/types, icônes téléchargées) ; $types['categories'] : liste "type|catégorie" disponible pour une autre commande select
+        $types = self::createEq_management_types();
+        //    - méthodes de modification, triées par libellé (ordre alphabétique des libellés traduits, sans tenir compte des majuscules)
+        $methods = array(
+            'PROFILE'       => __('Profil Parental : Ajouter / Supprimer / Changer de profil', __FILE__),
+            'MAC_FILTER'    => __('Filtrage MAC : Ajouter / Supprimer / Changer de liste', __FILE__),
+            'LEASE'         => __('IP fixe : Ajouter / Supprimer / Modifier', __FILE__),
+            'DEVICE'        => __('Modifier le nom / type de l\'appareil', __FILE__),
+            'POST_WOL'      => __('Wake on LAN', __FILE__)
+        );
+        asort($methods, SORT_NATURAL | SORT_FLAG_CASE);
+        $method_list = '|' . __('-- Choisir --', __FILE__) . ';' . implode(';', array_map(function ($value, $label) {
+            return $value . '|' . $label;
+        }, array_keys($methods), $methods));
+        //    - profils du contrôle parental
+        $values = array(
+            'host_type_list' => '|' . __('-- Choisir --', __FILE__) . ';' . $types['types'],
+            'method_list' => $method_list,
+            'parental_profile_list' => self::createEq_parental($logicalinfo, true),
+        );
+        $EqLogic->AddCommand_json('management', 0, array(), $values);
+        log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ ' . (__('La commande "Sélection appareil connecté" sera créée par l\'équipement', __FILE__)) . ' : ' . $logicalinfo['networkName'] . ' et/ou ' . $logicalinfo['networkwifiguestName']);
         log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
     }
-
-    public static function downloadBoxImage($_iconPath, $_prefix = '', $_card = false)
-    {
-        /** Liste des types de périphériques (lan/browser/types) et téléchargement des icônes
-         * $_refresh = true (Free_Refresh::refresh_management) : liste seule, sans icônes ni log détaillé
-         * Télécharge une image hébergée par la box (/resources/images/...) dans data/img/icons/<prefixe><nom>.png.
-         * $_card = true : image mise au format des icônes du plugin (voir boxImageCard).
-         * Renvoie le chemin web de l'image (plugins/Freebox_OS/data/img/icons/...), ou '' si indisponible.
-         */
-
-        $iconPath = (string) $_iconPath;
-        // On n'accepte que les images hébergées par la box
-        if (strpos($iconPath, '/resources/images/') !== 0) {
-            return '';
-        }
-        $name = preg_replace('/[^a-z0-9_]/i', '', pathinfo($iconPath, PATHINFO_FILENAME));
-        if ($name === '') {
-            return '';
-        }
-        // Nom de l'image mise au format : versionné par CARD_STYLE, se termine toujours par "_card.png" (testé par l'interface)
-        $fileName = $_prefix . $name . ($_card ? '_' . self::CARD_STYLE . '_card' : '') . '.png';
-        $destDir = __DIR__ . '/../../data/img/icons/';
-        $webPath = 'plugins/Freebox_OS/data/img/icons/' . $fileName;
-        if (file_exists($destDir . $fileName)) {
-            return $webPath;
-        }
-        $rawFile = $destDir . $_prefix . $name . '.png';
-        if ($_card) {
-            // Suppression des images d'un ancien style
-            foreach ((array) glob($destDir . $_prefix . $name . '_*card.png') as $oldCard) {
-                @unlink($oldCard);
-            }
-            // Image brute déjà téléchargée : mise au format sans nouvel appel à la box
-            if (file_exists($rawFile)) {
-                $raw = (string) file_get_contents($rawFile);
-                $card = self::boxImageCard($raw);
-                if ($card !== $raw && file_put_contents($destDir . $fileName, $card) !== false) {
-                    return $webPath;
-                }
-            }
-        }
-        $serveur = trim(config::byKey('FREEBOX_SERVER_IP', 'Freebox_OS'));
-        if ($serveur === '' || (!is_dir($destDir) && !mkdir($destDir, 0775, true))) {
-            return '';
-        }
-        try {
-            $http = new com_http('http://' . $serveur . $iconPath);
-            $content = $http->exec(10, 2);
-        } catch (Exception $e) {
-            log::add(Freebox_OS::LOG_EQ, 'debug', '[Download Icon] ' . $iconPath . ' : ' . $e->getMessage());
-            return '';
-        }
-        // Vérifie la signature PNG pour ne pas enregistrer une page d'erreur
-        if (is_string($content) && $_card && strncmp($content, "\x89PNG\r\n\x1a\n", 8) === 0) {
-            // Image brute conservée pour régénérer l'image si le style change
-            @file_put_contents($rawFile, $content);
-            $content = self::boxImageCard($content);
-        }
-        if (!is_string($content) || strncmp($content, "\x89PNG\r\n\x1a\n", 8) !== 0 || file_put_contents($destDir . $fileName, $content) === false) {
-            log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:───▶︎ [' . (__('Téléchargement des icônes', __FILE__)) . '] ::/fg: '  . $iconPath . ' - ' . (__('fichier invalide', __FILE__)));
-            return '';
-        }
-        log::add(Freebox_OS::LOG_EQ, 'debug', ':fg-info:───▶︎ [' . (__('Téléchargement des icônes', __FILE__)) . '] ::/fg: '  . $iconPath . ' ───▶︎ ' . $fileName);
-        return $webPath;
-    }
-
-    private static function boxImageCard($_png)
-    {
-        /**
-         * Met une image (PNG) au format des icônes du plugin (core/img/*.png : 309 x 348 px), avec le fond de airmedia.png :
-         * carré rouge de 309 px aux coins arrondis, image centrée en blanc avec une ombre portée en diagonale, marge transparente en bas.
-         * Sans l'extension GD, l'image est renvoyée telle quelle.
-         */
-
-        if (!function_exists('imagecreatefromstring') || !function_exists('imagecreatetruecolor')) {
-            return $_png;
-        }
-        $source = @imagecreatefromstring($_png);
-        if ($source === false) {
-            return $_png;
-        }
-        $width = 309;
-        $height = 348;
-        $radius = 28;
-        $padding = 45;
-        $card = imagecreatetruecolor($width, $height);
-        imagealphablending($card, false);
-        imagesavealpha($card, true);
-        imagefill($card, 0, 0, imagecolorallocatealpha($card, 0, 0, 0, 127));
-        // Carré arrondi rouge (couleurs de airmedia.png)
-        $background = imagecolorallocate($card, 155, 53, 53);
-        $shadow = imagecolorallocate($card, 107, 37, 37);
-        $last = $width - 1;
-        imagefilledrectangle($card, $radius, 0, $last - $radius, $last, $background);
-        imagefilledrectangle($card, 0, $radius, $last, $last - $radius, $background);
-        foreach (array(array($radius, $radius), array($last - $radius, $radius), array($radius, $last - $radius), array($last - $radius, $last - $radius)) as $center) {
-            imagefilledellipse($card, $center[0], $center[1], $radius * 2, $radius * 2, $background);
-        }
-        // Image centrée dans le carré, proportions conservées (calque transparent de la taille du carré)
-        $layer = imagecreatetruecolor($width, $width);
-        imagealphablending($layer, false);
-        imagesavealpha($layer, true);
-        imagefill($layer, 0, 0, imagecolorallocatealpha($layer, 0, 0, 0, 127));
-        $srcW = imagesx($source);
-        $srcH = imagesy($source);
-        $box = $width - 2 * $padding;
-        $scale = min($box / $srcW, $box / $srcH);
-        $dstW = (int) round($srcW * $scale);
-        $dstH = (int) round($srcH * $scale);
-        imagecopyresampled($layer, $source, (int) (($width - $dstW) / 2), (int) (($width - $dstH) / 2), 0, 0, $dstW, $dstH, $srcW, $srcH);
-        // Image passée en blanc (comme airmedia.png), transparence conservée
-        for ($y = 0; $y < $width; $y++) {
-            for ($x = 0; $x < $width; $x++) {
-                $alpha = (imagecolorat($layer, $x, $y) >> 24) & 0x7F;
-                if ($alpha < 127) {
-                    imagesetpixel($layer, $x, $y, imagecolorallocatealpha($layer, 255, 255, 255, $alpha));
-                }
-            }
-        }
-        // Ombre portée vers le bas à droite : un pixel est dans l'ombre si l'image ou l'ombre couvre son voisin en haut à gauche
-        $inShadow = array_fill(0, $width, false);
-        for ($y = 1; $y < $width; $y++) {
-            $row = array_fill(0, $width, false);
-            for ($x = 1; $x < $width; $x++) {
-                $opaque = ((imagecolorat($layer, $x - 1, $y - 1) >> 24) & 0x7F) < 64;
-                $row[$x] = $opaque || $inShadow[$x - 1];
-                if ($row[$x] && ((imagecolorat($card, $x, $y) >> 24) & 0x7F) < 64) {
-                    imagesetpixel($card, $x, $y, $shadow);
-                }
-            }
-            $inShadow = $row;
-        }
-        imagealphablending($card, true);
-        imagecopy($card, $layer, 0, 0, 0, 0, $width, $width);
-        ob_start();
-        imagepng($card);
-        $result = ob_get_clean();
-        // Images libérées : unset (imagedestroy obsolète depuis PHP 8.5, sans effet depuis PHP 8.0)
-        unset($source, $layer, $card);
-        return is_string($result) && $result !== '' ? $result : $_png;
-    }
-
-    public static function langLabel($code)
-    {
-        /**
-         * Libellé d'une langue de la box (code Freebox : fra, eng, ita) ; code brut si la langue est inconnue
-         */
-        $labels = array(
-            'fra' => __('Français', __FILE__),
-            'eng' => __('Anglais', __FILE__),
-            'ita' => __('Italien', __FILE__)
-        );
-        return $labels[$code] ?? $code;
-    }
-
-    public static function cleanHostName($name)
-    {
-        // Nom d'appareil réseau utilisable comme nom de commande Jeedom (caractères interdits remplacés)
-        $replace_device_type = array(
-            ' ' => ' ',
-            '/' => ' ',
-            '/\'+/' => ' ',
-            '\\' => ' ',
-            'É' => 'E',
-            '\"' => ' ',
-            "\'" => ' ',
-            "[" => '',
-            "]" => '',
-            "'" => ' '
-        );
-        return str_replace(array_keys($replace_device_type), $replace_device_type, (string) $name);
-    }
-
-    /**
-     * Nom d'un appareil réseau (lan/browser ou WebSocket) pour sa commande Jeedom, nettoyé par cleanHostName.
-     * primary_name vide : default_name, puis names[0]['name'], puis l2ident['id'] (adresse MAC), puis id ; nom de remplacement indiqué dans le log $_log.
-     */
-    public static function hostName($host, $_log = 'Freebox_OS')
-    {
-        $name = trim(self::cleanHostName($host['primary_name'] ?? ''));
-        if ($name !== '') {
-            return $name;
-        }
-        $mac = (($host['l2ident']['type'] ?? '') === 'mac_address') ? ($host['l2ident']['id'] ?? '') : '';
-        foreach (array('default_name' => $host['default_name'] ?? '', 'names[0][name]' => $host['names'][0]['name'] ?? '', 'l2ident[id]' => $mac, 'id' => $host['id'] ?? '') as $field => $value) {
-            $name = trim(self::cleanHostName($value));
-            if ($name !== '') {
-                log::add($_log, 'debug', '|  :fg-warning:└───▶︎ ' . __('Nom vide sur la Freebox (primary_name), nom de remplacement', __FILE__) . ' ::/fg: ' . $name . ' (' . $field . ') - ID : ' . ($host['id'] ?? ''));
-                return $name;
-            }
-        }
-        return '';
-    }
-
     public static function createEq_management_types($destDir = null, $_refresh = false)
     {
         // Aussi appelée directement par Free_Refresh (sans createEq)
@@ -935,54 +571,7 @@ class Free_CreateEq
             'name_by_type' => $nameByType
         );
     }
-
-    private static function createEq_management($logicalinfo, $templatecore_V4, $order = 0)
-    {
-        log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['managementName'] . ' ──');
-        // Équipement décrit dans core/config/json/eq/management.json
-        $EqLogic = Freebox_OS::AddEqLogic_json('management');
-        if (!is_object($EqLogic)) {
-            return;
-        }
-        // Listes de choix construites ici, remplacées dans core/config/json/cmd/management.json (option vide en tête : chaque choix réel déclenche l'envoi de sa valeur)
-        //    - types de périphérique (lan/browser/types, icônes téléchargées) ; $types['categories'] : liste "type|catégorie" disponible pour une autre commande select
-        $types = self::createEq_management_types();
-        //    - méthodes de modification, triées par libellé (ordre alphabétique des libellés traduits, sans tenir compte des majuscules)
-        $methods = array(
-            'PROFILE'       => __('Profil Parental : Ajouter / Supprimer / Changer de profil', __FILE__),
-            'MAC_FILTER'    => __('Filtrage MAC : Ajouter / Supprimer / Changer de liste', __FILE__),
-            'LEASE'         => __('IP fixe : Ajouter / Supprimer / Modifier', __FILE__),
-            'DEVICE'        => __('Modifier le nom / type de l\'appareil', __FILE__),
-            'POST_WOL'      => __('Wake on LAN', __FILE__)
-        );
-        asort($methods, SORT_NATURAL | SORT_FLAG_CASE);
-        $method_list = '|' . __('-- Choisir --', __FILE__) . ';' . implode(';', array_map(function ($value, $label) {
-            return $value . '|' . $label;
-        }, array_keys($methods), $methods));
-        //    - profils du contrôle parental
-        $values = array(
-            'host_type_list' => '|' . __('-- Choisir --', __FILE__) . ';' . $types['types'],
-            'method_list' => $method_list,
-            'parental_profile_list' => self::createEq_parental($logicalinfo, $templatecore_V4, 0, true),
-        );
-        $EqLogic->AddCommand_json('management', $order, array(), $values);
-        log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ ' . (__('La commande "Sélection appareil connecté" sera créée par l\'équipement', __FILE__)) . ' : ' . $logicalinfo['networkName'] . ' et/ou ' . $logicalinfo['networkwifiguestName']);
-        log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
-    }
-    private static function createEq_network($logicalinfo, $templatecore_V4,  $order = 0, $_network = 'LAN')
-    {
-        // Équipement standard : core/config/json/eq/network.json (LAN) ou eq/networkwifiguest.json (Wifi invité), commandes fixes dans core/config/json/cmd/network.json
-        $_file = ($_network == 'WIFIGUEST') ? 'networkwifiguest' : 'network';
-        log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo[$_file . 'Name'] . ': ──');
-        $EqLogic = Freebox_OS::AddEqLogic_json($_file);
-        if (is_object($EqLogic)) {
-            // Cron : 2 fois par heure si le WebSocket LAN met déjà à jour en temps réel (à la création comme à chaque recherche)
-            Free_Update::update_network('updateCron', $EqLogic, null);
-            $EqLogic->AddCommand_json('network', $order);
-        }
-        log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
-    }
-    private static function createEq_netshare($logicalinfo, $templatecore_V4, $order)
+    private static function createEq_netshare($logicalinfo)
     {
         log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['netshareName'] . ' ──');
         // Équipement décrit dans core/config/json/eq/netshare.json, commandes dans core/config/json/cmd/netshare.json
@@ -990,7 +579,7 @@ class Free_CreateEq
         if (!is_object($netshare)) {
             return;
         }
-        $netshare->AddCommand_json('netshare', $order);
+        $netshare->AddCommand_json('netshare');
         // Ancienne commande "Serveur TFTP ON OFF" (inversait l'état) remplacée par Activer / Désactiver
         $cmd = $netshare->getCmd('action', 'tftp_enabledToggle');
         if (is_object($cmd)) {
@@ -999,7 +588,20 @@ class Free_CreateEq
         }
         log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
     }
-    private static function createEq_network_SP($logicalinfo, $templatecore_V4, $order = 0, $_network = 'LAN', $IsVisible = true)
+    private static function createEq_network($logicalinfo, $_network = 'LAN')
+    {
+        // Équipement standard : core/config/json/eq/network.json (LAN) ou eq/networkwifiguest.json (Wifi invité), commandes fixes dans core/config/json/cmd/network.json
+        $_file = ($_network == 'WIFIGUEST') ? 'networkwifiguest' : 'network';
+        log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo[$_file . 'Name'] . ': ──');
+        $EqLogic = Freebox_OS::AddEqLogic_json($_file);
+        if (is_object($EqLogic)) {
+            // Cron : 2 fois par heure si le WebSocket LAN met déjà à jour en temps réel (à la création comme à chaque recherche)
+            Free_Update::update_network('updateCron', $EqLogic, null);
+            $EqLogic->AddCommand_json('network');
+        }
+        log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
+    }
+    private static function createEq_network_SP($logicalinfo, $_network = 'LAN', $IsVisible = true)
     {
         log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $_network . ' ──');
         if ($_network == 'LAN') {
@@ -1125,7 +727,216 @@ class Free_CreateEq
         }
         log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
     }
-    private static function createEq_system($logicalinfo, $templatecore_V4, $order = 0)
+    public static function createEq_parental($logicalinfo, $_refresh = false)
+    {
+        // Liste des profils seulement ($_refresh, aussi appelée par Free_Refresh) : log en cours (Freebox_OS::$logCreate)
+        if ($_refresh) {
+            return self::createEq_parental_run($logicalinfo, $_refresh, Freebox_OS::$logCreate);
+        }
+        // Création des équipements du contrôle parental : log à part Freebox_OS::LOG_PARENTAL (création des équipements et des commandes comprise)
+        log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-info:───▶︎ ' . $logicalinfo['parentalName'] . ' ::/fg: ' . __('détails dans le log', __FILE__) . ' ' . Freebox_OS::LOG_PARENTAL);
+        $previousLog = Freebox_OS::$logCreate;
+        Freebox_OS::$logCreate = Freebox_OS::LOG_PARENTAL;
+        try {
+            return self::createEq_parental_run($logicalinfo, $_refresh, Freebox_OS::LOG_PARENTAL);
+        } finally {
+            Freebox_OS::$logCreate = $previousLog;
+        }
+    }
+    private static function createEq_parental_run($logicalinfo, $_refresh, $_log)
+    {
+        // Aussi appelée directement par Free_Refresh (sans createEq)
+        self::$Free_API = self::$Free_API ?? new Free_API();
+        if (!$_refresh) {
+            log::add($_log, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['parentalName'] . ' ──');
+        } else {
+            log::add($_log, 'debug', '| :fg-info:───▶︎ ' . (__('Recherche des profils du contrôle parental', __FILE__)) . ':/fg:');
+        }
+        $result = self::$Free_API->universal_get('universalAPI', null, null, 'network_control', !$_refresh, !$_refresh, true, true);
+        if (isset($result['result'])) {
+            $parental_profiles = array(); // id => nom, pour la liste "Sélection du contrôle parental" de l'équipement Gestion réseau
+            $profiles_by_mac = array(); // adresse MAC => (id du profil => nom) : un appareil peut être dans plusieurs profils
+            // Toutes les images de profil proposées par la box (profile_01 à profile_12, /resources/images/profile/) : déjà là quand un profil change d'icône
+            if (!$_refresh) {
+                log::add($_log, 'debug', '| :fg-info:───▶︎ ' . __('Recherche des images des profils', __FILE__) . ' (profile_01 ' . __('à', __FILE__) . ' profile_12):/fg:');
+                $icons = 0;
+                for ($number = 1; $number <= 12; $number++) {
+                    if (self::downloadBoxImage(sprintf('/resources/images/profile/profile_%02d.png', $number), 'parental_', true) !== '') {
+                        $icons++;
+                    }
+                }
+                log::add($_log, 'debug', '| ───▶︎ ' . __('Images des profils disponibles', __FILE__) . ' : ' . $icons . ' / 12');
+            }
+            foreach ($result['result']  as $Equipement) {
+                if (isset($Equipement['profile_id'], $Equipement['profile_name'])) {
+                    $parental_profiles[$Equipement['profile_id']] = str_replace(array('|', ';'), ' ', $Equipement['profile_name']); // | et ; réservés au format de la liste
+                    // Adresses MAC du profil (chaînes ou objets selon la version de l'API)
+                    foreach ((array) ($Equipement['macs'] ?? array()) as $profileMac) {
+                        $profileMac = Free_Refresh::macKey(is_array($profileMac) ? ($profileMac['mac'] ?? ($profileMac['id'] ?? '')) : $profileMac);
+                        if ($profileMac !== '') {
+                            $profiles_by_mac[$profileMac][(string) $Equipement['profile_id']] = $Equipement['profile_name'];
+                        }
+                    }
+                }
+                if ($_refresh) {
+                    continue;
+                }
+                log::add($_log, 'debug', '| :fg-success:───▶︎ ' . (__('Début de création des commandes spécifiques pour le contrôle parental', __FILE__)) . ' :/fg:');
+                log::add($_log, 'debug', '| ───▶︎ ' . (__('Nom du contrôle parental', __FILE__)) . ' : ' . $Equipement['profile_name']);
+                // Un équipement par profil : core/config/json/eq/parental.json, commandes dans core/config/json/cmd/parental.json
+                $parental = Freebox_OS::AddEqLogic_json('parental', array('id' => $Equipement['profile_id'], 'name' => $Equipement['profile_name']));
+                if (!is_object($parental)) {
+                    continue;
+                }
+                // Image du profil (profile_icon fourni par network_control, comme les icônes des appareils réseau) : téléchargée depuis la box au format des icônes du plugin, sinon image par défaut
+                $profileIcon = self::downloadBoxImage($Equipement['profile_icon'] ?? '', 'parental_', true);
+                if ($parental->getConfiguration('profile_icon', '') !== $profileIcon) {
+                    $parental->setConfiguration('profile_icon', $profileIcon);
+                    $parental->save(true);
+                }
+                $parental->AddCommand_json('parental');
+            }
+            // Équipement Gestion réseau : liste de choix des profils "id|nom;id|nom", triée par nom (ordre alphabétique, sans tenir compte des majuscules)
+            asort($parental_profiles, SORT_NATURAL | SORT_FLAG_CASE);
+            // Profils de chaque appareil des équipements réseau, recalculés en entier avec tous les profils (profils supprimés retirés)
+            // "control_parental_list" : id => nom ; "control_parental" : noms séparés par des virgules (fenêtre d'information de l'appareil)
+            $parental_changed = 0;
+            foreach (Free_Refresh::networkCmdsByMac() as $networkMac => $cmdList) {
+                $parentalList = $profiles_by_mac[$networkMac] ?? array();
+                natcasesort($parentalList);
+                $text = implode(', ', $parentalList);
+                foreach ($cmdList as $networkCmd) {
+                    if ($networkCmd->getConfiguration('control_parental_list', array()) != $parentalList || (string) $networkCmd->getConfiguration('control_parental', '') !== $text) {
+                        $networkCmd->setConfiguration('control_parental_list', $parentalList);
+                        $networkCmd->setConfiguration('control_parental', $text);
+                        $networkCmd->save(true);
+                        $parental_changed++;
+                    }
+                }
+            }
+            log::add($_log, 'debug', ':fg-success:───▶︎ ' . (__('Mise à jour des profils des appareils', __FILE__)) . ' ::/fg: ' . $parental_changed);
+            // Option vide en tête : chaque choix réel déclenche l'envoi de sa valeur (la première option affichée ne peut pas être "choisie")
+            $parental_profile_list = '|' . __('-- Choisir --', __FILE__) . ';' . implode(';', array_map(function ($id, $name) {
+                return $id . '|' . $name;
+            }, array_keys($parental_profiles), $parental_profiles)) . ';none|' . __('Aucun profil (supprimer du profil actuel)', __FILE__); // "none" : appareil retiré de son profil
+            // Mise à jour de la liste de la commande "Sélection du contrôle parental" de Gestion réseau (créée par createEq_management)
+            $EqLogic = eqLogic::byLogicalId($logicalinfo['managementID'], 'Freebox_OS');
+            $profileCmd = is_object($EqLogic) ? $EqLogic->getCmd('action', 'profile_id') : null;
+            log::add($_log, 'debug', '───▶︎ ' . (__('Liste des profils', __FILE__)) . ' : ' . $parental_profile_list);
+            if (!is_object($profileCmd)) {
+                if (!$_refresh) {
+                    log::add($_log, 'debug', ':fg-warning:───▶︎ ' . (__('Commande "Sélection du contrôle parental" absente : relancer la recherche de Gestion réseau', __FILE__)) . ':/fg:');
+                }
+            } elseif ($profileCmd->getConfiguration('listValue', '') !== $parental_profile_list) {
+                $profileCmd->setConfiguration('listValue', $parental_profile_list);
+                $profileCmd->save(true);
+                log::add($_log, 'debug', ':fg-success:───▶︎ ' . (__('Mise à jour de la liste des profils du contrôle parental', __FILE__)) . ':/fg:');
+            } else {
+                log::add($_log, 'debug', ':fg-success:───▶︎ ' . (__('Liste des profils du contrôle parental inchangée', __FILE__)) . ':/fg:');
+            }
+        } else {
+            $parental_profile_list = '';
+            log::add($_log, 'debug', ':fg-warning: ───▶︎' . (__('Aucun contrôle parental', __FILE__)) . ' :/fg:──');
+        }
+        if (!$_refresh) {
+            log::add($_log, 'debug', '└────────────────────');
+        }
+        return $parental_profile_list;
+    }
+    private static function createEq_phone($logicalinfo)
+    {
+        log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['phoneName'] . ' ──');
+        // Équipement décrit dans core/config/json/eq/phone.json, commandes dans core/config/json/cmd/phone.json
+        $phone = Freebox_OS::AddEqLogic_json('phone');
+        if (is_object($phone)) {
+            $phone->AddCommand_json('phone');
+        }
+        log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
+    }
+    // Players TV : un équipement par player de la box (eq/player.json), commandes selon son statut (cmd/player.json)
+    private static function createEq_player($logicalinfo)
+    {
+        log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: ' . $logicalinfo['playerName'] . ' ──');
+        $Free_API = self::$Free_API ?? new Free_API();
+        $result = $Free_API->universal_get('universalAPI', null, null, 'player', false, true, true);
+        $nb_player = 1;
+        if (isset($result['result']) && is_array($result['result'])) {
+            $result = $result['result'];
+            if ($result != null) {
+                foreach ($result as $Equipement) {
+                    $_mac = $Equipement['mac'] ?? '';
+                    if (($Equipement['device_name'] ?? null) == null) {
+                        $_devicename = 'Player - ' . ($Equipement['id'] ?? '') . ' - ' . $_mac;
+                    } else {
+                        $_devicename = $Equipement['device_name'];
+                    }
+                    log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ ' . (__('Configuration du player', __FILE__)) . ' : ' . $nb_player . ' - ' . $_devicename);
+                    $player_ID = $_mac;
+                    $player_STATE = 'KO';
+                    $player_API_VERSION = '_';
+                    $player_ID_MAC = 'MAC';
+                    // Variantes des commandes (cmd/player.json) : api (version de l'API connue), running (statut disponible), router (box en mode routeur)
+                    $variants = array();
+                    if (!empty($Equipement['id'])) {
+                        $player_log =  ' ' . (__('Le statut du Player est-il disponible', __FILE__)) . ' : ';
+                        if (isset($Equipement['api_version'])) {
+                            $player_API_VERSION = 'v' . $Equipement['api_version'];
+                            $major = strstr($player_API_VERSION, '.', true);
+                            if ($major !== false) {
+                                $player_API_VERSION = $major;
+                            }
+                            $variants[] = 'api';
+                        }
+                        // Pas de requête de statut si la version de l'API du player est inconnue.
+                        $results_playerID = null;
+                        if ($player_API_VERSION !== '_') {
+                            $results_playerID = $Free_API->universal_get('universalAPI', null, null, 'player/' . $Equipement['id'] . '/api/' . $player_API_VERSION . '/status', true, true, false);
+                        }
+                        $player_ID = $Equipement['id'];
+                        if (is_array($results_playerID) && isset($results_playerID['power_state'])) {
+                            log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ :fg-info:' . __('État du player', __FILE__) . ' ::/fg: ' . $results_playerID['power_state']);
+                            if ($results_playerID['power_state'] == 'running' || $results_playerID['power_state'] == 'standby') {
+                                $player_STATE = 'OK';
+                            }
+                            $player_ID_MAC = 'ID';
+                        }
+                        log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . __('Player', __FILE__) . ' : ' . $_devicename . ' -- Id : ' . $Equipement['id'] . ':/fg:: ' . $player_log . '[  ' . $player_STATE . '  ]');
+                        if ($player_STATE == 'OK') {
+                            $variants[] = 'running';
+                            if (config::byKey('TYPE_FREEBOX_MODE', 'Freebox_OS') == 'router') {
+                                log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-success: ───▶︎ ' . (__('BOX EN MODE ROUTER : Création de la commande Adresse IPV4 du player', __FILE__)) . ':/fg:');
+                                $variants[] = 'router';
+                            } else {
+                                log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . (__('BOX EN MODE BRIDGE : Pas de création de la commande Adresse IPV4 du player', __FILE__)) . ':/fg:');
+                            }
+                        }
+                    }
+                    // Équipement (eq/player.json) puis commandes (cmd/player.json, liste des touches de la télécommande : Free_Remote)
+                    $EqLogic = Freebox_OS::AddEqLogic_json('player', array(
+                        'name' => $_devicename,
+                        'id' => $player_ID,
+                        'state' => $player_STATE,
+                        'id_mac' => $player_ID_MAC,
+                        'api_version' => $player_API_VERSION,
+                        'mac' => $_mac,
+                    ));
+                    if (!is_object($EqLogic)) {
+                        continue;
+                    }
+                    if (empty($Equipement['id'])) {
+                        log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . (__('Aucune info supplémentaire disponible pour le player ou absence d\'ID', __FILE__)) . ':/fg:');
+                    }
+                    $EqLogic->AddCommand_json('player', 0, $variants, array('remote_key_list' => Free_Remote::listValue()));
+                    log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ ' . (__('Fin de la configuration du player', __FILE__)) . ' : ' . $nb_player . ' / ' . $_devicename);
+                    $nb_player++;
+                }
+            } else {
+                log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . (__('Pas de', __FILE__)) . ' ' . $logicalinfo['playerName'] . ' ' . (__('sur votre box', __FILE__)) . ':/fg:');
+            }
+        }
+        log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
+    }
+    private static function createEq_system($logicalinfo)
     {
         log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '    .  $logicalinfo['systemName'] . ' ──');
         // Équipement décrit dans core/config/json/eq/system.json
@@ -1194,7 +1005,91 @@ class Free_CreateEq
         Free_Refresh::RefreshInformation($logicalinfo['systemID']);
         log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
     }
-    private static function createEq_VM($logicalinfo, $templatecore_V4, $order = 0)
+    private static function createEq_Type_Box($type_Log = 'info')
+    {
+        log::add(Freebox_OS::LOG_EQ, $type_Log, '┌── :fg-success: ' . (__('Vérification de la compatibilité de la box avec certaines options', __FILE__)) . ' :/fg:──');
+
+        // Récupération des informations
+        $router = self::$Free_API->universal_get('universalAPI', null, null, 'lan/config/', true, true, null);
+        $result = self::$Free_API->universal_get('universalAPI', null, null, 'system', true, true, null);
+        $model = (is_array($result) && isset($result['model_info'])) ? $result['model_info'] : array();
+        $mode = is_array($router) ? ($router['mode'] ?? '') : '';
+        $board = is_array($result) ? ($result['board_name'] ?? '') : '';
+
+        // Sauvegarde du mode réseau de la box
+        config::save('TYPE_FREEBOX_MODE', $mode, 'Freebox_OS');
+        log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Mode réseau', __FILE__)) . ' ::/fg: ' . $mode);
+
+        // Options de la box (model_info) : compatible seulement si la clé est présente ET à true
+        // clé => array(libellé du log, clé de configuration enregistrée ou null, textes Oui / Non du log)
+        $yesNo = array(__('Oui', __FILE__), __('Non', __FILE__));
+        $options = array(
+            'has_vm' => array(__('Box compatible avec les VM', __FILE__), 'FREEBOX_VM', $yesNo),
+            'has_eco_wifi' => array(__('Box compatible avec le mode Eco Wifi', __FILE__), 'FREEBOX_HAS_ECO_WFI', $yesNo),
+            'has_led_strip' => array(__('Box compatible avec les LED rouges', __FILE__), 'FREEBOX_LED_RD', $yesNo),
+            'has_status_led' => array(__('Box compatible avec éteindre la LED', __FILE__), null, $yesNo),
+            'has_lcd_orientation' => array(__('Box compatible avec l\'orientation du texte sur l\'afficheur', __FILE__), 'FREEBOX_LCD_TEXTE', $yesNo),
+            'has_home_automation' => array(__('Module domotique', __FILE__), null, array(__('Présent', __FILE__), __('Non présent', __FILE__))),
+        );
+        $Setting = array();
+        foreach ($options as $key => $option) {
+            $Setting[$key] = empty($model[$key]) ? 0 : 1;
+            log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . $option[0] . ' ::/fg: ' . $option[2][$Setting[$key] ? 0 : 1]);
+            if ($option[1] !== null) {
+                config::save($option[1], $Setting[$key], 'Freebox_OS');
+            }
+        }
+
+        // Domotique (tiles) : uniquement la Freebox Delta (fbxgw7r)
+        $Setting['has_home_box'] = ($board == 'fbxgw7r') ? 'OK' : 'KO';
+        if ($Setting['has_home_box'] == 'KO') {
+            // Box non compatible : désactivation et suppression du cron domotique
+            config::save('FREEBOX_TILES_CRON', 0, 'Freebox_OS');
+            if (Freebox_OS::cronDaemon('FreeboxGET', 'remove')) {
+                log::add(Freebox_OS::LOG_EQ, $type_Log, '| [  OK  ] - ' . (__('Suppression du cron domotique', __FILE__)));
+            }
+            log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Etat CRON Domotique', __FILE__)) . ' ::/fg: 0');
+        }
+        log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec la domotique', __FILE__)) . ' ::/fg: ' . $Setting['has_home_box']);
+        config::save('TYPE_FREEBOX_TILES', $Setting['has_home_box'], 'Freebox_OS');
+
+        // Compatibilité WebSocket : appareils réseau en mode routeur (LAN), VM si la box les gère
+        $websocket_types = array();
+        if ($mode == 'router') {
+            $websocket_types[] = 'LAN';
+        }
+        if ($Setting['has_vm']) {
+            $websocket_types[] = 'VM';
+        }
+        $Setting['websocket'] = !empty($websocket_types);
+        $Setting['websocket_type'] = implode(' + ', $websocket_types); // 'LAN', 'VM', 'LAN + VM' ou '' si non compatible
+        log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec le WebSocket', __FILE__)) . ' ::/fg: ' . ($Setting['websocket'] ? __('Oui', __FILE__) . ' (' . $Setting['websocket_type'] . ')' : __('Non', __FILE__)));
+        config::save('WEBSOCKET', $Setting['websocket'], 'Freebox_OS');
+        config::save('WEBSOCKET_TYPE', $Setting['websocket_type'], 'Freebox_OS');
+
+        // État du disque (null si la box ne le donne pas)
+        $Setting['disk_status'] = is_array($result) ? ($result['disk_status'] ?? null) : null;
+        if ($Setting['disk_status'] !== null) {
+            $disk_descriptions = array(
+                'not_detected' => __('Le disque n\'a pas été détecté', __FILE__),
+                'disabled' => __('Le disque est désactivé', __FILE__),
+                'initializing' => __('Le disque est en cours d\'initialisation', __FILE__),
+                'error' => __('Le disque n\'a pas pu être monté', __FILE__),
+                'active' => __('Le disque est prêt', __FILE__),
+            );
+            log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Etat du disque', __FILE__)) . ' ::/fg: ' . $Setting['disk_status'] . ' / ' . ($disk_descriptions[$Setting['disk_status']] ?? $Setting['disk_status']));
+        }
+
+        // Modèle de la box : board_name et pretty_name
+        config::save('TYPE_FREEBOX', $board, 'Freebox_OS');
+        log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ Board name ::/fg: ' . $board);
+        config::save('TYPE_FREEBOX_NAME', $model['pretty_name'] ?? '', 'Freebox_OS');
+        log::add(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Type de box', __FILE__)) . '  ::/fg: ' . ($model['pretty_name'] ?? ''));
+
+        log::add(Freebox_OS::LOG_EQ, $type_Log, '└────────────────────');
+        return $Setting;
+    }
+    private static function createEq_VM($logicalinfo)
     {
         log::add(Freebox_OS::LOG_EQ, 'debug', '| ──────▶︎ :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['VMName'] . ' ──');
         $result = self::$Free_API->universal_get('universalAPI', null, null, 'vm', true, true, false);
@@ -1211,11 +1106,11 @@ class Free_CreateEq
             // Un équipement par VM : core/config/json/eq/VM.json, commandes dans core/config/json/cmd/VM.json
             $_VM = Freebox_OS::AddEqLogic_json('VM', array('id' => $Equipement['id'], 'name' => $VM_name));
             if (is_object($_VM)) {
-                $_VM->AddCommand_json('VM', $order);
+                $_VM->AddCommand_json('VM');
             }
         }
     }
-    private static function createEq_wifi($logicalinfo, $templatecore_V4, $API_version, $order = 0)
+    private static function createEq_wifi($logicalinfo, $API_version)
     {
         log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['wifiName'] . ' ──');
         // Équipement décrit dans core/config/json/eq/wifi.json
@@ -1264,5 +1159,194 @@ class Free_CreateEq
             }
         }
         log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
+    }
+    private static function boxImageCard($_png)
+    {
+        /**
+         * Met une image (PNG) au format des icônes du plugin (core/img/*.png : 309 x 348 px), avec le fond de airmedia.png :
+         * carré rouge de 309 px aux coins arrondis, image centrée en blanc avec une ombre portée en diagonale, marge transparente en bas.
+         * Sans l'extension GD, l'image est renvoyée telle quelle.
+         */
+
+        if (!function_exists('imagecreatefromstring') || !function_exists('imagecreatetruecolor')) {
+            return $_png;
+        }
+        $source = @imagecreatefromstring($_png);
+        if ($source === false) {
+            return $_png;
+        }
+        $width = 309;
+        $height = 348;
+        $radius = 28;
+        $padding = 45;
+        $card = imagecreatetruecolor($width, $height);
+        imagealphablending($card, false);
+        imagesavealpha($card, true);
+        imagefill($card, 0, 0, imagecolorallocatealpha($card, 0, 0, 0, 127));
+        // Carré arrondi rouge (couleurs de airmedia.png)
+        $background = imagecolorallocate($card, 155, 53, 53);
+        $shadow = imagecolorallocate($card, 107, 37, 37);
+        $last = $width - 1;
+        imagefilledrectangle($card, $radius, 0, $last - $radius, $last, $background);
+        imagefilledrectangle($card, 0, $radius, $last, $last - $radius, $background);
+        foreach (array(array($radius, $radius), array($last - $radius, $radius), array($radius, $last - $radius), array($last - $radius, $last - $radius)) as $center) {
+            imagefilledellipse($card, $center[0], $center[1], $radius * 2, $radius * 2, $background);
+        }
+        // Image centrée dans le carré, proportions conservées (calque transparent de la taille du carré)
+        $layer = imagecreatetruecolor($width, $width);
+        imagealphablending($layer, false);
+        imagesavealpha($layer, true);
+        imagefill($layer, 0, 0, imagecolorallocatealpha($layer, 0, 0, 0, 127));
+        $srcW = imagesx($source);
+        $srcH = imagesy($source);
+        $box = $width - 2 * $padding;
+        $scale = min($box / $srcW, $box / $srcH);
+        $dstW = (int) round($srcW * $scale);
+        $dstH = (int) round($srcH * $scale);
+        imagecopyresampled($layer, $source, (int) (($width - $dstW) / 2), (int) (($width - $dstH) / 2), 0, 0, $dstW, $dstH, $srcW, $srcH);
+        // Image passée en blanc (comme airmedia.png), transparence conservée
+        for ($y = 0; $y < $width; $y++) {
+            for ($x = 0; $x < $width; $x++) {
+                $alpha = (imagecolorat($layer, $x, $y) >> 24) & 0x7F;
+                if ($alpha < 127) {
+                    imagesetpixel($layer, $x, $y, imagecolorallocatealpha($layer, 255, 255, 255, $alpha));
+                }
+            }
+        }
+        // Ombre portée vers le bas à droite : un pixel est dans l'ombre si l'image ou l'ombre couvre son voisin en haut à gauche
+        $inShadow = array_fill(0, $width, false);
+        for ($y = 1; $y < $width; $y++) {
+            $row = array_fill(0, $width, false);
+            for ($x = 1; $x < $width; $x++) {
+                $opaque = ((imagecolorat($layer, $x - 1, $y - 1) >> 24) & 0x7F) < 64;
+                $row[$x] = $opaque || $inShadow[$x - 1];
+                if ($row[$x] && ((imagecolorat($card, $x, $y) >> 24) & 0x7F) < 64) {
+                    imagesetpixel($card, $x, $y, $shadow);
+                }
+            }
+            $inShadow = $row;
+        }
+        imagealphablending($card, true);
+        imagecopy($card, $layer, 0, 0, 0, 0, $width, $width);
+        ob_start();
+        imagepng($card);
+        $result = ob_get_clean();
+        // Images libérées : unset (imagedestroy obsolète depuis PHP 8.5, sans effet depuis PHP 8.0)
+        unset($source, $layer, $card);
+        return is_string($result) && $result !== '' ? $result : $_png;
+    }
+    public static function cleanHostName($name)
+    {
+        // Nom d'appareil réseau utilisable comme nom de commande Jeedom (caractères interdits remplacés)
+        $replace_device_type = array(
+            ' ' => ' ',
+            '/' => ' ',
+            '/\'+/' => ' ',
+            '\\' => ' ',
+            'É' => 'E',
+            '\"' => ' ',
+            "\'" => ' ',
+            "[" => '',
+            "]" => '',
+            "'" => ' '
+        );
+        return str_replace(array_keys($replace_device_type), $replace_device_type, (string) $name);
+    }
+    public static function downloadBoxImage($_iconPath, $_prefix = '', $_card = false)
+    {
+        /** Liste des types de périphériques (lan/browser/types) et téléchargement des icônes
+         * $_refresh = true (Free_Refresh::refresh_management) : liste seule, sans icônes ni log détaillé
+         * Télécharge une image hébergée par la box (/resources/images/...) dans data/img/icons/<prefixe><nom>.png.
+         * $_card = true : image mise au format des icônes du plugin (voir boxImageCard).
+         * Messages dans le log en cours (Freebox_OS::$logCreate : log de la recherche, du contrôle parental...).
+         * Renvoie le chemin web de l'image (plugins/Freebox_OS/data/img/icons/...), ou '' si indisponible.
+         */
+
+        $iconPath = (string) $_iconPath;
+        // On n'accepte que les images hébergées par la box
+        if (strpos($iconPath, '/resources/images/') !== 0) {
+            return '';
+        }
+        $name = preg_replace('/[^a-z0-9_]/i', '', pathinfo($iconPath, PATHINFO_FILENAME));
+        if ($name === '') {
+            return '';
+        }
+        // Nom de l'image mise au format : versionné par CARD_STYLE, se termine toujours par "_card.png" (testé par l'interface)
+        $fileName = $_prefix . $name . ($_card ? '_' . self::CARD_STYLE . '_card' : '') . '.png';
+        $destDir = __DIR__ . '/../../data/img/icons/';
+        $webPath = 'plugins/Freebox_OS/data/img/icons/' . $fileName;
+        if (file_exists($destDir . $fileName)) {
+            return $webPath;
+        }
+        $rawFile = $destDir . $_prefix . $name . '.png';
+        if ($_card) {
+            // Suppression des images d'un ancien style
+            foreach ((array) glob($destDir . $_prefix . $name . '_*card.png') as $oldCard) {
+                @unlink($oldCard);
+            }
+            // Image brute déjà téléchargée : mise au format sans nouvel appel à la box
+            if (file_exists($rawFile)) {
+                $raw = (string) file_get_contents($rawFile);
+                $card = self::boxImageCard($raw);
+                if ($card !== $raw && file_put_contents($destDir . $fileName, $card) !== false) {
+                    return $webPath;
+                }
+            }
+        }
+        $serveur = trim(config::byKey('FREEBOX_SERVER_IP', 'Freebox_OS'));
+        if ($serveur === '' || (!is_dir($destDir) && !mkdir($destDir, 0775, true))) {
+            return '';
+        }
+        try {
+            $http = new com_http('http://' . $serveur . $iconPath);
+            $content = $http->exec(10, 2);
+        } catch (Exception $e) {
+            log::add(Freebox_OS::$logCreate, 'debug', '| [Download Icon] ' . $iconPath . ' : ' . $e->getMessage());
+            return '';
+        }
+        // Vérifie la signature PNG pour ne pas enregistrer une page d'erreur
+        if (is_string($content) && $_card && strncmp($content, "\x89PNG\r\n\x1a\n", 8) === 0) {
+            // Image brute conservée pour régénérer l'image si le style change
+            @file_put_contents($rawFile, $content);
+            $content = self::boxImageCard($content);
+        }
+        if (!is_string($content) || strncmp($content, "\x89PNG\r\n\x1a\n", 8) !== 0 || file_put_contents($destDir . $fileName, $content) === false) {
+            log::add(Freebox_OS::$logCreate, 'debug', '| :fg-info:───▶︎ [' . (__('Téléchargement des icônes', __FILE__)) . '] ::/fg: '  . $iconPath . ' - ' . (__('fichier invalide', __FILE__)));
+            return '';
+        }
+        log::add(Freebox_OS::$logCreate, 'debug', '| :fg-info:───▶︎ [' . (__('Téléchargement des icônes', __FILE__)) . '] ::/fg: '  . $iconPath . ' ───▶︎ ' . $fileName);
+        return $webPath;
+    }
+    /**
+     * Nom d'un appareil réseau (lan/browser ou WebSocket) pour sa commande Jeedom, nettoyé par cleanHostName.
+     * primary_name vide : default_name, puis names[0]['name'], puis l2ident['id'] (adresse MAC), puis id ; nom de remplacement indiqué dans le log $_log.
+     */
+    public static function hostName($host, $_log = 'Freebox_OS')
+    {
+        $name = trim(self::cleanHostName($host['primary_name'] ?? ''));
+        if ($name !== '') {
+            return $name;
+        }
+        $mac = (($host['l2ident']['type'] ?? '') === 'mac_address') ? ($host['l2ident']['id'] ?? '') : '';
+        foreach (array('default_name' => $host['default_name'] ?? '', 'names[0][name]' => $host['names'][0]['name'] ?? '', 'l2ident[id]' => $mac, 'id' => $host['id'] ?? '') as $field => $value) {
+            $name = trim(self::cleanHostName($value));
+            if ($name !== '') {
+                log::add($_log, 'debug', '|  :fg-warning:└───▶︎ ' . __('Nom vide sur la Freebox (primary_name), nom de remplacement', __FILE__) . ' ::/fg: ' . $name . ' (' . $field . ') - ID : ' . ($host['id'] ?? ''));
+                return $name;
+            }
+        }
+        return '';
+    }
+    public static function langLabel($code)
+    {
+        /**
+         * Libellé d'une langue de la box (code Freebox : fra, eng, ita) ; code brut si la langue est inconnue
+         */
+        $labels = array(
+            'fra' => __('Français', __FILE__),
+            'eng' => __('Anglais', __FILE__),
+            'ita' => __('Italien', __FILE__)
+        );
+        return $labels[$code] ?? $code;
     }
 }

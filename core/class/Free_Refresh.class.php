@@ -21,6 +21,7 @@ require_once __DIR__  . '/../../../../core/php/core.inc.php';
 class Free_Refresh
 {
     // $typerefresh : 'rules' pour un profil du contrôle parental = pauses planifiées lues aussi et renvoyées (fenêtre des pauses planifiées)
+    //               'action' pour un player = après une action, seulement l'état, l'application, la chaîne et le volume
     public static function RefreshInformation($_freeboxID, $typerefresh = null)
     {
         $Free_API = new Free_API();
@@ -108,7 +109,7 @@ class Free_Refresh
                     Free_Refresh::refresh_phone($EqLogics, $Free_API);
                     break;
                 case 'player':
-                    Free_Refresh::refresh_player($EqLogics, $Free_API);
+                    Free_Refresh::refresh_player($EqLogics, $Free_API, null, null, null, null, null, null, $typerefresh === 'action');
                     break;
                 case 'netshare':
                     Free_Refresh::refresh_netshare($EqLogics, $Free_API);
@@ -160,7 +161,7 @@ class Free_Refresh
             }
         }
         // Mise à jour de la liste "Sélection du contrôle parental" (sans création d'équipement)
-        Free_CreateEq::createEq_parental(Freebox_OS::getlogicalinfo(), null, 0, true); // actualisation de la liste des profils : aucune commande créée, pas de template
+        Free_CreateEq::createEq_parental(Freebox_OS::getlogicalinfo(), true); // actualisation de la liste des profils : aucune commande créée
         $search = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/', true, true, true);
         $DHCP_list = null;
         $staticLeases = array(); // Adresses MAC avec une IP fixe
@@ -1467,12 +1468,14 @@ class Free_Refresh
             }
         }
     }
-    private static function refresh_player($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null)
+    // $_action à true (après une action) : liste des players et adresse IP non relues, seulement si la version de l'API du player est connue
+    private static function refresh_player($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null, $_action = false)
     {
+        $_action = $_action && $EqLogics->getConfiguration('player_API_VERSION', '_') != '_';
         log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Le statut du Player est-il disponible', __FILE__)) . ' ? :/fg:: [  ' . $EqLogics->getConfiguration('player') . '  ]');
         $IP_update = null;
-        $results_players = $Free_API->universal_get('universalAPI', null, null, 'player/', true, true, true);
-        $results_players = $results_players['result'];
+        $results_players = $_action ? array() : $Free_API->universal_get('universalAPI', null, null, 'player/', true, true, true);
+        $results_players = $results_players['result'] ?? array();
         foreach ($results_players as $results_player) {
             if ($EqLogics->getConfiguration('player_MAC_ADDRESS') === $results_player['mac']) {
                 log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Player trouvé', __FILE__)) . ':/fg:');
@@ -1508,7 +1511,7 @@ class Free_Refresh
                 Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultTV, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
                 //Application
                 $list = 'package';
-                $para_Value = array('package__fr.freebox.tv' => 'app:fr.freebox.tv', 'package__fr.freebox.replay' => 'vodservice://replay', 'package__com.netflix' => 'https://www.netflix.com', 'package__com.primevideo' => 'https://www.primevideo.com', 'package__com.youtube.tv' => 'https://www.youtube.com', 'package__fr.freebox.pvr' => 'pvr://', 'package__fr.freebox.radio' => 'app:fr.freebox.radiofr.freebox.radio');
+                $para_Value = array('package__fr.freebox.tv' => 'app:fr.freebox.tv', 'package__fr.freebox.replay' => 'vodservice://replay', 'package__com.netflix' => 'https://www.netflix.com', 'package__com.primevideo' => 'https://www.primevideo.com', 'package__com.youtube.tv' => 'https://www.youtube.com', 'package__fr.freebox.pvr' => 'pvr://', 'package__fr.freebox.radio' => 'app:fr.freebox.radio');
                 if (isset($results_playerID['foreground_app'])) {
                     $result = $results_playerID['foreground_app'];
                     Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultTV, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
@@ -1521,15 +1524,23 @@ class Free_Refresh
                 }
                 $list = 'playback_state';
                 $para_resultTV = array('nb' => 0, 1 => null, 2 => null, 3 => null);
-                $para_Value = array('playback_state__paused' => (__('Pause', __FILE__)), 'playback_state__stopped' => (__('stop', __FILE__)), 'playback_state__playing' => (__('Play / Pause', __FILE__)));
+                // Codes de la liste "Contrôle player" (play, pause, stop) : le choix en cours est retrouvé dans la liste ; libellés affichés par le widget
+                $para_Value = array('playback_state__paused' => 'pause', 'playback_state__stopped' => 'stop', 'playback_state__playing' => 'play');
                 Free_Refresh::refresh_VALUE($EqLogics, $resultTV, $list, $para_resultTV, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
+                // Sous-titres : actifs si une piste est choisie (subtitleIndex de 0 ou plus, -1 = aucun), inactifs hors lecture
+                $subtitle = ((int) ($results_playerID['foreground_app']['context']['player']['subtitleIndex'] ?? -1) >= 0) ? 1 : 0;
+                log::add('Freebox_OS', 'debug', '───▶︎ ' . __('Sous-titres', __FILE__) . ' : ' . $subtitle);
+                $EqLogics->checkAndUpdateCmd('subtitle', $subtitle);
                 if (isset($results_playerID['foreground_app']['context']['channel'])) {
                     $list = 'channelNumber,channelName';
                     $para_resultTV = array('nb' => 0, 1 => null, 2 => null, 3 => null);
                     $resultTV = $results_playerID['foreground_app']['context']['channel'];
                     Free_Refresh::refresh_VALUE($EqLogics, $resultTV, $list, $para_resultTV, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
                 } else {
+                    // Pas sur la TV (ex. Netflix) : chaîne vidée, pour ne pas afficher l'ancienne
                     log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('Il n\'est pas possible de récupérer', __FILE__)) . ' ::/fg: ' . 'Le numéro de la chaîne et son nom');
+                    $EqLogics->checkAndUpdateCmd('channelName', '');
+                    $EqLogics->checkAndUpdateCmd('channelNumber', '');
                 }
                 $results_player_info = $Free_API->universal_get('universalAPI', null, null, 'player/' . $EqLogics->getConfiguration('action') . '/api/' . $player_API_VERSION . '/control/volume', true, true, false);
                 $list = 'volume,mute';
@@ -1542,13 +1553,22 @@ class Free_Refresh
         } else {
             log::add('Freebox_OS', 'debug', ':fg-info:' . (__('Il n\'est pas possible de récupérer le status du Player', __FILE__)) . ':/fg:');
         }
-        if (config::byKey('TYPE_FREEBOX_MODE', 'Freebox_OS') == 'router') {
+        if ($_action) {
+            // Après une action : adresse IP et télécommande non relues
+        } elseif (config::byKey('TYPE_FREEBOX_MODE', 'Freebox_OS') == 'router') {
             log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('BOX EN MODE ROUTER : Création de la commande Adresse IPV4 du player', __FILE__)) . ':/fg:');
             if ($IP_update == true) {
                 // Récupération IP
                 log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Récupération de l\'adresse IP', __FILE__)) . ':/fg:');
                 $_networkinterface = 'pub' . '/ether-' . $results_player_ID;
                 $result_network_ping = $Free_API->universal_get('universalAPI', null, null, 'lan/browser/' . $_networkinterface, true, true, false);
+                // Télécommande (protocole HID) : adresse et port annoncés par le player (info mdns "Service: hid"), le port change
+                $hid = is_array($result_network_ping) ? Free_Remote::address($result_network_ping) : null;
+                if ($hid !== null && $hid !== $EqLogics->getConfiguration('player_HID', '')) {
+                    $EqLogics->setConfiguration('player_HID', $hid);
+                    $EqLogics->save(true);
+                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . __('Adresse de la télécommande du player', __FILE__) . ' ::/fg: ' . $hid);
+                }
                 if (isset($result_network_ping['l3connectivities'])) {
                     $result_network_ping = $result_network_ping['l3connectivities'];
                     foreach ($result_network_ping as $result_network_IP) {
@@ -1571,7 +1591,7 @@ class Free_Refresh
     }
     private static function refresh_freeplug($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null)
     {
-        $list = 'net_role,rx_rate,tx_rate,model,net_id,eth_port_status,has_network';
+        $list = 'net_role,rx_rate,tx_rate,model,net_id,eth_port_status,has_network,eth_speed,eth_full_duplex,local,inactive';
         $para_Value = array('net_role__cco' => (__('Coordinateur', __FILE__)), 'net_role__pco' => (__('Coordinateur proxy', __FILE__)), 'net_role__sta' => (__('Station', __FILE__)));
         $result = $Free_API->universal_get('universalAPI', $EqLogics->getLogicalId(), null, 'freeplug', true, true, true);
         $para_resultFPL = array('nb' => 1, 1 => 'result', 2 => null, 3 => null);

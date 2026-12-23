@@ -26,7 +26,7 @@ class Freebox_OS extends eqLogic
 	// Logs à part du plugin : le nom doit commencer par "Freebox_OS_" suivi de lettres seulement,
 	// pour être listé dans les logs du plugin et suivre son niveau de log
 	const LOG_WS = 'Freebox_OS_WS'; // WebSocket (Free_WS)
-	const LOG_EQ = 'Freebox_OS_EQ'; // Recherche des équipements (Free_CreateEq, Free_CreateTV)
+	const LOG_EQ = 'Freebox_OS_EQ'; // Recherche des équipements (Free_CreateEq)
 	const LOG_TILES = 'Freebox_OS_Tiles'; // Recherche des équipements domotique (Free_CreateTil)
 	const LOG_PARENTAL = 'Freebox_OS_Parental'; // Création des équipements du contrôle parental (Free_CreateEq::createEq_parental)
 	// Log des fonctions de création d'équipements et de commandes (AddEqLogic_json, AddEqLogic, AddCommand_json, AddCommand) :
@@ -1026,7 +1026,7 @@ class Freebox_OS extends eqLogic
 	 * Valeurs : {id, value} de la commande info, suivies en direct par le template ; choix gardés dans le cache (ex. AirMedia) : value, redessiné par refreshWidget.
 	 * Seules les commandes visibles sont reprises (case "Afficher" de la commande).
 	 */
-	private function widgetDescription($_key)
+	private function widgetDescription($_key, $_version = 'dashboard')
 	{
 		// Commande visible (ou toute commande avec $_any), sinon null
 		$cmd = function ($_type, $_logicalId, $_any = false) {
@@ -1051,11 +1051,32 @@ class Freebox_OS extends eqLogic
 			}
 			return $list;
 		};
-		// Ligne d'info : une valeur (options : unit, map, round, prefix, alert), hideEmpty / hideZero / bar dans $_item
-		$info = function ($_logicalId, $_label, $_icon = '', $_part = array(), $_item = array()) use ($cmd, $ref) {
+		// Statistiques d'une info numérique historisée (min | moyenne | max sur la période de calcul du core), mêmes conditions que les widgets du core :
+		// option "Afficher statistiques sur les widgets" de Jeedom et case "Afficher les statistiques" de la commande (Dashboard ou Mobile)
+		$stats = function ($_cmd) use ($_version) {
+			if (config::byKey('displayStatsWidget') != 1 || $_cmd->getIsHistorized() != 1 || $_cmd->getSubType() != 'numeric' || $_cmd->getDisplay('showStatsOn' . $_version, 1) != 1) return null;
+			$hours = (int) config::byKey('historyCalculPeriod');
+			$statistique = $_cmd->getStatistique(date('Y-m-d H:i:s', strtotime('-' . $hours . ' hour')), date('Y-m-d H:i:s'));
+			// Pas d'historique sur la période : valeur actuelle partout (comme le core)
+			if (empty($statistique['min']) && empty($statistique['avg']) && empty($statistique['max'])) {
+				$statistique = array_fill_keys(array('min', 'avg', 'max'), floatval($_cmd->execCmd()));
+			}
+			// Tendance sur sa propre période du core, seuils du core : monte, descend ou stable
+			$tendance = $_cmd->getTendance(date('Y-m-d H:i:s', strtotime('-' . (int) config::byKey('historyCalculTendance') . ' hour')), date('Y-m-d H:i:s'));
+			if ($tendance > config::byKey('historyCalculTendanceThresholddMax')) {
+				$trend = 'fas fa-arrow-up';
+			} elseif ($tendance < config::byKey('historyCalculTendanceThresholddMin')) {
+				$trend = 'fas fa-arrow-down';
+			} else {
+				$trend = 'fas fa-minus';
+			}
+			return array('min' => round(floatval($statistique['min']), 1), 'avg' => round(floatval($statistique['avg']), 1), 'max' => round(floatval($statistique['max']), 1), 'hours' => $hours, 'trend' => $trend);
+		};
+		// Ligne d'info : une valeur (options : unit, map, round, prefix, alert), hideEmpty / hideZero / bar dans $_item ; statistiques avant la valeur (option du core)
+		$info = function ($_logicalId, $_label, $_icon = '', $_part = array(), $_item = array()) use ($cmd, $ref, $stats) {
 			$info = $cmd('info', $_logicalId);
 			if (!is_object($info)) return null;
-			return array_merge(array('type' => 'info', 'label' => $_label, 'icon' => $_icon, 'parts' => array(array_merge(array('ref' => $ref($info), 'unit' => $info->getUnite()), $_part))), $_item);
+			return array_merge(array('type' => 'info', 'label' => $_label, 'icon' => $_icon, 'parts' => array(array_merge(array('ref' => $ref($info), 'unit' => $info->getUnite()), $_part)), 'stats' => $stats($info)), $_item);
 		};
 		// Interrupteur : info d'état + commandes On / Off visibles
 		$toggle = function ($_state, $_on, $_off, $_label, $_icon) use ($cmd, $ref) {
@@ -1107,8 +1128,9 @@ class Freebox_OS extends eqLogic
 			return array('type' => 'list', 'label' => $_label, 'icon' => $_icon, 'lines' => $_lines, 'counts' => $_counts, 'state' => $_state, 'empty' => $_empty);
 		};
 		// $_fold : éléments suivant le premier repliés par défaut (clic sur le premier pour les déplier)
-		$section = function ($_title, $_items, $_tools = array(), $_fold = false) {
-			return array('title' => $_title, 'items' => array_values(array_filter($_items)), 'tools' => array_values(array_filter($_tools)), 'fold' => $_fold);
+		// $_style : classe fbx-<style> de la partie (ex. remote : télécommande, touches rondes sur fond sombre)
+		$section = function ($_title, $_items, $_tools = array(), $_fold = false, $_style = '') {
+			return array('title' => $_title, 'items' => array_values(array_filter($_items)), 'tools' => array_values(array_filter($_tools)), 'fold' => $_fold, 'style' => $_style);
 		};
 		$yesNo = array('1' => __('Oui', __FILE__), '0' => __('Non', __FILE__));
 		$head = array('icon' => '', 'img' => '', 'title' => '', 'sub' => array(), 'badge' => null);
@@ -1443,12 +1465,18 @@ class Freebox_OS extends eqLogic
 				$role = $ref($cmd('info', 'net_role'));
 				$head = array('icon' => 'fas fa-plug', 'title' => __('Freeplug', __FILE__), 'sub' => array(array('ref' => $ref($cmd('info', 'model')))), 'badge' => ($role !== null) ? array('parts' => array(array('ref' => $role)), 'color' => 'info', 'title' => __('Rôle sur le réseau CPL', __FILE__)) : null);
 				$connected = array('1' => __('Connecté', __FILE__), '0' => __('Déconnecté', __FILE__));
+				// Port Ethernet : état puis vitesse sur la même ligne (ex. "Connecté · 1000 Mb/s")
+				$ethernet = $info('eth_port_status', __('Port Ethernet', __FILE__), 'fas fa-ethernet', array('map' => array('up' => __('Connecté', __FILE__), 'down' => __('Déconnecté', __FILE__), 'unknown' => __('Inconnu', __FILE__)), 'alert' => 'down'));
+				$speed = $cmd('info', 'eth_speed');
+				if ($ethernet !== null && is_object($speed)) $ethernet['parts'][] = array('ref' => $ref($speed), 'unit' => $speed->getUnite());
 				// Débits : -1 quand la box ne les connaît pas (ligne masquée)
 				$sections[] = $section('', array(
 					$info('has_network', __('Réseau CPL', __FILE__), 'fas fa-network-wired', array('map' => $connected, 'alert' => '0')),
-					$info('eth_port_status', __('Port Ethernet', __FILE__), 'fas fa-ethernet', array('map' => array('up' => __('Connecté', __FILE__), 'down' => __('Déconnecté', __FILE__), 'unknown' => __('Inconnu', __FILE__)), 'alert' => 'down')),
+					$ethernet,
+					$info('local', __('Branché sur la Freebox', __FILE__), 'fas fa-server', array('map' => $yesNo)),
 					$info('rx_rate', __('Réception', __FILE__), 'fas fa-arrow-down icon_green', array('map' => array('-1' => '')), array('hideEmpty' => true)),
 					$info('tx_rate', __('Émission', __FILE__), 'fas fa-arrow-up icon_blue', array('map' => array('-1' => '')), array('hideEmpty' => true)),
+					$info('inactive', __('Inactif depuis', __FILE__), 'far fa-clock', array(), array('hideEmpty' => true)),
 					$buttons(array($button('reset', 'fas fa-sync', __('Redémarrer', __FILE__), 'warning', __('Redémarrer le Freeplug ? Les appareils branchés dessus seront coupés pendant le redémarrage.', __FILE__)))),
 				));
 				break;
@@ -1457,12 +1485,16 @@ class Freebox_OS extends eqLogic
 				// Télécommande : l'API du player n'a pas de touches (flèches, OK, menu) : chaînes (ouverture de "tv:?channel=N"), volume, mute, lecture (mediactrl), applications
 				// En-tête : état de la lecture en sous-titre, badge Allumé / Veille
 				$power = $ref($cmd('info', 'power_state'));
-				$head = array('icon' => 'fas fa-tv', 'title' => __('Player TV', __FILE__), 'sub' => array(array('ref' => $ref($cmd('info', 'playback_state')))), 'badge' => ($power !== null) ? array('parts' => array(array('ref' => $power)), 'colors' => array('running' => array(__('Allumé', __FILE__), 'success'), 'standby' => array(__('Veille', __FILE__), 'warning')), 'title' => __('État du player', __FILE__)) : null);
-				// Touches des chaînes et du volume : commande action visible + son info d'état (même règle que les curseurs)
+				// Sous-titre : état de la lecture (codes play / pause / stop), puis numéro et nom de la chaîne en cours (vides hors de la TV)
+				$playback = array('play' => __('Lecture', __FILE__), 'pause' => __('Pause', __FILE__), 'stop' => __('Arrêt', __FILE__));
+				$head = array('icon' => 'fas fa-tv', 'title' => __('Player TV', __FILE__), 'sub' => array_values(array_filter(array(
+					($r = $ref($cmd('info', 'playback_state'))) ? array('ref' => $r, 'map' => $playback) : null,
+					($r = $ref($cmd('info', 'channelNumber', true))) ? array('ref' => $r, 'map' => array('0' => ''), 'prefix' => __('Chaîne', __FILE__) . ' ') : null,
+					($r = $ref($cmd('info', 'channelName'))) ? array('ref' => $r) : null,
+				))), 'badge' => ($power !== null) ? array('parts' => array(array('ref' => $power)), 'colors' => array('running' => array(__('Allumé', __FILE__), 'success'), 'standby' => array(__('Veille', __FILE__), 'warning')), 'title' => __('État du player', __FILE__)) : null);
+				// Touches des chaînes : commande action visible + son info d'état (même règle que les curseurs)
 				$channel = $cmd('action', 'channel');
 				$channelState = $cmd('info', 'channelNumber', true);
-				$volume = $cmd('action', 'volume');
-				$volumeState = $cmd('info', 'volume', true);
 				$empty = array('empty' => true);
 				// Touche + / - : valeur de l'info plus le pas, dans les limites de la commande (envoyée comme un curseur)
 				$delta = function ($_action, $_state, $_step, $_icon, $_label) use ($ref, $empty) {
@@ -1476,54 +1508,135 @@ class Freebox_OS extends eqLogic
 				$muteOn = $cmd('action', 'muteOn');
 				$muteOff = $cmd('action', 'muteOff');
 				$muteState = $cmd('info', 'mute', true);
-				$mute = (is_object($muteOn) && is_object($muteOff) && is_object($muteState)) ? array('icon' => 'fas fa-volume-mute', 'label' => __('Mute', __FILE__), 'toggle' => array('ref' => $ref($muteState), 'on' => $muteOn->getId(), 'off' => $muteOff->getId())) : $empty;
-				$remote = array(
-					$delta($channel, $channelState, 1, 'fas fa-chevron-up', __('Chaîne suivante', __FILE__)), $digit(1), $digit(2), $digit(3), $delta($volume, $volumeState, 5, 'fas fa-volume-up', __('Monter le volume', __FILE__)),
-					$delta($channel, $channelState, -1, 'fas fa-chevron-down', __('Chaîne précédente', __FILE__)), $digit(4), $digit(5), $digit(6), $delta($volume, $volumeState, -5, 'fas fa-volume-down', __('Baisser le volume', __FILE__)),
-					$empty, $digit(7), $digit(8), $digit(9), $mute,
-					$empty, is_object($channel) ? array('back' => true, 'icon' => 'fas fa-backspace', 'label' => __('Effacer', __FILE__)) : $empty, $digit(0), is_object($channel) ? array('enter' => true, 'text' => 'OK', 'label' => __('Changer de chaîne', __FILE__)) : $empty, $empty,
-				);
-				// Écran : numéro et nom de la chaîne en cours
-				$screen = array_values(array_filter(array($ref($channelState), $ref($cmd('info', 'channelName')))));
-				$sections[] = $section('', array(
-					(count(array_filter($remote, function ($_key) {
-						return empty($_key['empty']);
-					})) > 0) ? array('type' => 'keys', 'cols' => 5, 'keys' => $remote, 'screen' => array('parts' => array_map(function ($_ref) {
-						return array('ref' => $_ref);
-					}, $screen)), 'digits' => is_object($channel) ? array('id' => $channel->getId(), 'max' => (float) $channel->getConfiguration('maxValue', 3500), 'length' => 4, 'delay' => 2000) : null) : null,
-				));
-				// Touches de lecture : seulement les commandes de la liste "Contrôle player" (commande mediactrl)
-				$mediactrl = $cmd('action', 'mediactrl');
-				$media = array();
-				if (is_object($mediactrl)) {
-					$codes = array_map(function ($_entry) {
-						return trim($_entry['value']);
-					}, $listValue($mediactrl));
-					foreach (
-						array(
-							'prev' => array('fas fa-step-backward', __('Précédent', __FILE__)),
-							'play_pause' => array('fas fa-play', __('Lecture - Pause', __FILE__)),
-							'stop' => array('fas fa-stop', __('Stop', __FILE__)),
-							'next' => array('fas fa-step-forward', __('Suivant', __FILE__)),
-							'record' => array('fas fa-circle icon_red', __('Enregistrement', __FILE__)),
-							'select_audio_track' => array('fas fa-headphones', __('Piste audio', __FILE__)),
-							'select_srt_track' => array('fas fa-closed-captioning', __('Sous-titres', __FILE__)),
-							'select_stream' => array('fas fa-sliders-h', __('Qualité du flux', __FILE__)),
-						) as $code => $key
-					) {
-						if (in_array($code, $codes, true)) $media[] = array('id' => $mediactrl->getId(), 'icon' => $key[0], 'label' => $key[1], 'options' => array('select' => $code));
-					}
-				}
-				$sections[] = $section('', array(
-					empty($media) ? null : array('type' => 'keys', 'cols' => 4, 'keys' => $media),
-					$slider('volume', 'volume', __('Volume', __FILE__), 'fas fa-volume-down'),
-					$select('app', 'package', __('Application', __FILE__), 'fas fa-th', __('-- Choisir --', __FILE__)),
-				));
+				$mute = (is_object($muteOn) && is_object($muteOff) && is_object($muteState)) ? array('icon' => 'fas fa-volume-mute', 'label' => __('Mute', __FILE__), 'ref' => $ref($muteState), 'on' => $muteOn->getId(), 'off' => $muteOff->getId()) : null;
+				// Disponibilité du player en premier (sous l'en-tête)
 				$sections[] = $section('', array(
 					$info('reachable', __('Disponible sur le réseau', __FILE__), 'fas fa-wifi', array('map' => $yesNo)),
 					$info('last_time_reachable', __('Disponible depuis le', __FILE__), 'far fa-clock', array(), array('hideEmpty' => true)),
 					$info('api_available', __('API disponible', __FILE__), 'fas fa-plug', array('map' => $yesNo)),
 					$info('addr', __('Adresse IP', __FILE__), 'fas fa-network-wired', array(), array('hideEmpty' => true)),
+				));
+				// Télécommande : touches rondes sur fond sombre (section de style remote), dans l'ordre de la télécommande Freebox :
+				// mute et power, écran, pavé numérique entre les capsules du volume et des chaînes, touches de couleur, croix de navigation, lecture
+				// Touches de navigation (EN TEST) : commande "Touche télécommande" (Free_Remote), touches de la méthode active seulement
+				// (HTTP si le code télécommande est saisi, sinon HID si le player a annoncé son adresse) ; touches de couleur : HTTP seulement
+				$remoteKey = $cmd('action', 'remote_key');
+				$http = preg_replace('/\D/', '', (string) $this->getConfiguration('player_remote_code', '')) !== '';
+				$navigable = is_object($remoteKey) && ($http || $this->getConfiguration('player_HID', '') !== '');
+				$all = Free_Remote::keys();
+				$nav = function ($_code, $_icon, $_text = null) use ($remoteKey, $all, $http, $navigable, $empty) {
+					$key = $all[$_code] ?? null;
+					if (!$navigable || $key === null || ($http ? $key[4] : $key[0]) === null) return $empty;
+					$entry = array('id' => $remoteKey->getId(), 'label' => $key[3], 'options' => array('select' => $_code));
+					if ($_icon !== '') $entry['icon'] = $_icon;
+					if ($_text !== null) $entry['text'] = $_text;
+					return $entry;
+				};
+				// Touches de lecture : seulement les commandes de la liste "Contrôle player" (commande mediactrl), plusieurs icônes séparées par |
+				$mediactrl = $cmd('action', 'mediactrl');
+				$codes = is_object($mediactrl) ? array_map(function ($_entry) {
+					return trim($_entry['value']);
+				}, $listValue($mediactrl)) : array();
+				$media = function ($_code, $_icon, $_label) use ($mediactrl, $codes, $empty) {
+					return in_array($_code, $codes, true) ? array('id' => $mediactrl->getId(), 'icon' => $_icon, 'label' => $_label, 'options' => array('select' => $_code)) : $empty;
+				};
+				// Touche allumée (animée) quand l'info $_state vaut 1 (ex. CC : sous-titres actifs)
+				$lit = function ($_key, $_state) use ($cmd, $ref) {
+					$state = $ref($cmd('info', $_state, true));
+					return (empty($_key['empty']) && $state !== null) ? $_key + array('state' => $state) : $_key;
+				};
+				// Rangée gardée si au moins une touche ; $_compact : cases vides retirées et une colonne par touche
+				$keys = function ($_keys, $_cols, $_extra = array(), $_compact = false) {
+					if ($_compact) $_keys = array_values(array_filter($_keys, function ($_key) {
+						return empty($_key['empty']);
+					}));
+					$active = array_filter($_keys, function ($_key) {
+						return empty($_key['empty']) && !isset($_key['caption']);
+					});
+					if (empty($active)) return null;
+					return array_merge(array('type' => 'keys', 'cols' => $_compact ? count($_keys) : $_cols, 'keys' => $_keys), $_extra);
+				};
+				// Volume + / - (pas de 5) à gauche des chiffres, chaînes + / - à droite : capsules (+ en haut, nom au milieu, - en bas)
+				$volUp = $delta($cmd('action', 'volume'), $cmd('info', 'volume', true), 5, 'fas fa-plus', __('Monter le volume', __FILE__));
+				$volDown = $delta($cmd('action', 'volume'), $cmd('info', 'volume', true), -5, 'fas fa-minus', __('Baisser le volume', __FILE__));
+				$chUp = $delta($channel, $channelState, 1, 'fas fa-plus', __('Chaîne suivante', __FILE__));
+				$chDown = $delta($channel, $channelState, -1, 'fas fa-minus', __('Chaîne précédente', __FILE__));
+				$caption = function ($_key, $_text) use ($empty) {
+					return empty($_key['empty']) ? array('caption' => $_text) : $empty;
+				};
+				// Haut (top) ou bas (bottom) d'une capsule
+				$cap = function ($_key, $_part) {
+					return empty($_key['empty']) ? $_key + array('cap' => $_part) : $_key;
+				};
+				$muteKey = ($mute !== null) ? array('icon' => $mute['icon'], 'label' => $mute['label'], 'toggle' => array('ref' => $mute['ref'], 'on' => $mute['on'], 'off' => $mute['off'])) : $empty;
+				// Touches des applications (commande "app", valeurs de sa liste) : icône (ou texte et style) par application, application en cours (info package) entourée
+				$appCmd = $cmd('action', 'app');
+				$appState = $ref($cmd('info', 'package', true));
+				$appKeys = array();
+				if (is_object($appCmd)) {
+					$appIcons = array(
+						'app:fr.freebox.tv' => array('icon' => 'fas fa-tv', 'label' => __('Freebox TV', __FILE__)),
+						'app:fr.freebox.radio' => array('icon' => 'fas fa-broadcast-tower'),
+						'https://www.netflix.com' => array('text' => 'N', 'style' => 'netflix'),
+						'https://www.primevideo.com' => array('icon' => 'fab fa-amazon'),
+						'https://www.youtube.com' => array('icon' => 'fab fa-youtube icon_red'),
+						'pvr://' => array('icon' => 'fas fa-film'),
+						'vodservice://replay' => array('icon' => 'fas fa-history'),
+					);
+					foreach ($listValue($appCmd) as $entry) {
+						$value = trim($entry['value']);
+						$app = $appIcons[$value] ?? array('icon' => 'fas fa-th');
+						$appKeys[] = array_merge(array('id' => $appCmd->getId(), 'label' => $entry['label'], 'options' => array('select' => $value)), $app, ($appState !== null) ? array('active' => array('ref' => $appState, 'value' => $value)) : array());
+					}
+				}
+				// Écran : numéro et nom de la chaîne en cours, ou numéro en cours de saisie
+				$screenParts = array_map(function ($_ref) {
+					return array('ref' => $_ref, 'map' => array('0' => ''));
+				}, array_values(array_filter(array($ref($channelState), $ref($cmd('info', 'channelName'))))));
+				// Touche power : reste active quand le player n'est pas allumé (pour le rallumer)
+				$powerKey = $nav('power', 'fas fa-power-off icon_red');
+				if (empty($powerKey['empty'])) $powerKey['keep'] = true;
+				$remote = $section('', array(
+					$keys(array($muteKey, $powerKey), 2, array(), true),
+					$keys(array(
+						$cap($volUp, 'top'), $digit(1), $digit(2), $digit(3), $cap($chUp, 'top'),
+						$caption($volUp, 'VOL'), $digit(4), $digit(5), $digit(6), $caption($chUp, 'CH'),
+						$cap($volDown, 'bottom'), $digit(7), $digit(8), $digit(9), $cap($chDown, 'bottom'),
+						$empty, is_object($channel) ? array('back' => true, 'icon' => 'fas fa-backspace', 'label' => __('Effacer', __FILE__)) : $empty, $digit(0), is_object($channel) ? array('enter' => true, 'text' => 'OK', 'label' => __('Changer de chaîne', __FILE__)) : $empty, $empty,
+					), 5, array('screen' => array('parts' => $screenParts), 'digits' => is_object($channel) ? array('id' => $channel->getId(), 'max' => (float) $channel->getConfiguration('maxValue', 3500), 'length' => 4, 'delay' => 2000) : null)),
+					$keys(array($nav('red', 'fas fa-circle icon_red'), $nav('green', 'fas fa-circle icon_green'), $nav('yellow', 'fas fa-circle icon_yellow'), $nav('blue', 'fas fa-circle icon_blue')), 4),
+					$keys(array(
+						$empty, $nav('up', 'fas fa-caret-up'), $empty,
+						$nav('left', 'fas fa-caret-left'), $nav('ok', '', 'OK'), $nav('right', 'fas fa-caret-right'),
+						$empty, $nav('down', 'fas fa-caret-down'), $empty,
+					), 3, array('style' => 'dpad')),
+					// Touche Free seule sur sa ligne, en grande capsule
+					$keys(array($nav('free', '', 'Free')), 1, array('style' => 'free'), true),
+					$keys(array($nav('back', 'fas fa-undo-alt'), $nav('menu', 'fas fa-bars'), $nav('info', 'fas fa-info')), 3, array(), true),
+					$keys(array(
+						$media('prev', 'fas fa-step-backward', __('Précédent', __FILE__)), $media('play_pause', 'fas fa-play|fas fa-pause', __('Lecture - Pause', __FILE__)), $media('next', 'fas fa-step-forward', __('Suivant', __FILE__)),
+						$nav('rewind', 'fas fa-backward'), $media('stop', 'fas fa-stop', __('Stop', __FILE__)), $nav('forward', 'fas fa-forward'),
+					), 3),
+					$keys(array(
+						$media('record', 'fas fa-circle icon_red', __('Enregistrement', __FILE__)), $media('select_audio_track', 'fas fa-headphones', __('Piste audio', __FILE__)),
+						$lit($media('select_srt_track', 'fas fa-closed-captioning', __('Sous-titres', __FILE__)), 'subtitle'), $media('select_stream', 'fas fa-sliders-h', __('Qualité du flux', __FILE__)),
+					), 4, array(), true),
+					// Applications : une touche par application de la commande "Lancer Application", toutes sur une ligne (touches plus petites), application en cours entourée en vert
+					$keys($appKeys, 0, array('style' => 'apps'), true),
+				), array(), false, 'remote');
+				// Player pas allumé (info power_state différente de running) : touches désactivées, sauf power
+				if ($power !== null) $remote['off'] = array('ref' => $power, 'value' => 'running');
+				$sections[] = $remote;
+				// Application : "Freebox TV" au lieu du libellé de la commande ("Allumer la TV avec la dernière chaîne"), qui décrit l'action et pas l'application en cours
+				$app = $select('app', 'package', __('Application', __FILE__), 'fas fa-th', __('-- Choisir --', __FILE__));
+				if ($app !== null) {
+					foreach ($app['list'] as $index => $entry) {
+						if (trim($entry['value']) === 'app:fr.freebox.tv') $app['list'][$index]['label'] = __('Freebox TV', __FILE__);
+					}
+				}
+				// Volume : capsule VOL de la télécommande (pas de curseur en double)
+				$sections[] = $section('', array($app));
+				$sections[] = $section('', array(
 					$buttons(array($button('reboot', 'fas fa-sync', __('Redémarrer', __FILE__), 'warning', __('Redémarrer le player ?', __FILE__)))),
 				));
 				break;
@@ -1572,6 +1685,18 @@ class Freebox_OS extends eqLogic
 			case 'parental':
 				$icon = (string) $this->getConfiguration('profile_icon', '');
 				$head = array('icon' => ($icon === '') ? 'fas fa-child' : '', 'img' => $icon, 'title' => $this->getName(), 'sub' => array(array('text' => __('Contrôle parental', __FILE__))), 'badge' => null);
+				// Choix de l'image du profil (commande "Icône du profil") : clic sur l'image de l'en-tête, images déjà téléchargées seulement (recherche du contrôle parental)
+				$pickCmd = $cmd('action', 'profile_icon');
+				if (is_object($pickCmd)) {
+					$pick = array();
+					foreach ($listValue($pickCmd) as $entry) {
+						$file = sprintf('parental_profile_%02d_', (int) $entry['value']) . Free_CreateEq::CARD_STYLE . '_card.png';
+						if (file_exists(__DIR__ . '/../../data/img/icons/' . $file)) {
+							$pick[] = array('value' => trim($entry['value']), 'label' => $entry['label'], 'img' => 'plugins/Freebox_OS/data/img/icons/' . $file);
+						}
+					}
+					if (!empty($pick)) $head['pick'] = array('id' => $pickCmd->getId(), 'label' => __('Changer l\'image du profil', __FILE__), 'list' => $pick);
+				}
 				$state = $ref($cmd('info', 'current_mode'));
 				if ($state !== null) {
 					$head['badge'] = array('parts' => array(array('ref' => $state)), 'colors' => array(
@@ -1627,13 +1752,13 @@ class Freebox_OS extends eqLogic
 					$info('ipv4', __('Adresse IP', __FILE__), 'fas fa-network-wired', array(), array('hideEmpty' => true)),
 					$info('cloudinit_hostname', __('Nom d\'hôte', __FILE__), 'fas fa-tag', array(), array('hideEmpty' => true)),
 				));
-				// Ressources de la box pour les VM (communes à toutes les VM) : "utilisé / total" et barre de remplissage
+				// Ressources de la box pour les VM (communes à toutes les VM) : "utilisé / total", sans barre
 				$resources = array();
 				foreach (array(array('used_memory', 'total_memory', __('Mémoire', __FILE__), 'fas fa-memory'), array('used_cpus', 'total_cpus', __('vCPU', __FILE__), 'fas fa-microchip')) as $item) {
 					$used = $cmd('info', $item[0]);
 					$total = $cmd('info', $item[1], true);
 					if (!is_object($used) || !is_object($total)) continue;
-					$resources[] = array('type' => 'info', 'label' => $item[2], 'icon' => $item[3], 'sep' => ' / ', 'parts' => array(array('ref' => $ref($used)), array('ref' => $ref($total), 'unit' => $total->getUnite())), 'bar' => array('rate' => false, 'maxRef' => $ref($total), 'warn' => 75, 'full' => 90));
+					$resources[] = array('type' => 'info', 'label' => $item[2], 'icon' => $item[3], 'sep' => ' / ', 'parts' => array(array('ref' => $ref($used)), array('ref' => $ref($total), 'unit' => $total->getUnite())));
 				}
 				if (!empty($resources)) $sections[] = $section(__("Ressources de la box (toutes les VM)", __FILE__), $resources);
 				// Ports USB : texte de la box quand aucun port n'est connecté ignoré
@@ -1665,6 +1790,7 @@ class Freebox_OS extends eqLogic
 			'admin' => (isConnect('admin') || ($_key == 'VM' && $this->getConfiguration('vmUserControl', 0) == 1)) ? 1 : 0,
 			'txt' => array(
 				'readOnly' => __('Réservé aux administrateurs', __FILE__),
+				'stats' => __('Minimum | Moyenne | Maximum sur %s h', __FILE__),
 			),
 		);
 	}
@@ -1683,6 +1809,7 @@ class Freebox_OS extends eqLogic
 		}
 		// Version du style commun (date du fichier) : le navigateur charge le nouveau desktop/css/Freebox_OS.css après une mise à jour au lieu de garder l'ancien en cache
 		$replace['#fbx_css_v#'] = (int) @filemtime(__DIR__ . '/../../desktop/css/Freebox_OS.css');
+		$replace['#fbx_remote_css_v#'] = (int) @filemtime(__DIR__ . '/../../desktop/css/Freebox_OS_remote.css'); // télécommande du player
 		// Bouton Rafraîchir toujours affiché, que la commande "refresh" soit visible ou non
 		$refreshCmd = $this->getCmd('action', 'refresh');
 		$replace['#refresh_id#'] = is_object($refreshCmd) ? $refreshCmd->getId() : '';
@@ -1752,7 +1879,7 @@ class Freebox_OS extends eqLogic
 
 		// Widget universel (template "eqLogic_freebox") : Système, Téléphone, Téléchargements, Freebox débits, Wifi, Afficheur LCD, Disques, Contrôle parental, VM, Air Média, Player TV, Freeplug
 		if (in_array($logicalId, array('system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'airmedia', 'player', 'freeplug'), true)) {
-			$data = $this->widgetDescription($logicalId);
+			$data = $this->widgetDescription($logicalId, jeedom::versionAlias($_version));
 			$replace['#fbx_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
 			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'eqLogic_freebox', 'Freebox_OS')));
 		}

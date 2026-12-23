@@ -89,7 +89,8 @@ class Free_Update
                 if ($logicalId != 'refresh') {
                     Free_Update::update_player($logicalId, $logicalId_eq, $Free_API, $_options);
                 }
-                Free_Refresh::RefreshInformation($logicalId_eq->getId());
+                // Après une action : rafraîchissement léger (état, application, chaîne, volume) ; Rafraîchir : complet
+                Free_Refresh::RefreshInformation($logicalId_eq->getId(), ($logicalId != 'refresh') ? 'action' : null);
                 break;
             case 'management':
                 $typerefresh = Free_Update::update_management($logicalId, $logicalId_eq, $Free_API, $_options);
@@ -839,6 +840,26 @@ class Free_Update
                 return $Free_API->universal_put(null, 'universal_put', $_options['rule_id'], null, 'network_control/' . $profileId . '/rules/', 'PUT', $_options['rule']);
             case 'rule_delete':
                 return $Free_API->universal_put(null, 'universal_put', $_options['rule_id'], null, 'network_control/' . $profileId . '/rules/', 'DELETE', null);
+            case 'profile_icon':
+                // Image du profil : numéro 1 à 12 (images profile_01 à profile_12 de la box), envoyée avec le nom actuel du profil (PUT profile/{id}, comme l'exemple de l'API)
+                $number = (int) ($_options['select'] ?? 0);
+                if ($number >= 1 && $number <= 12) {
+                    $data = array('url' => sprintf('/resources/images/profile/profile_%02d.png', $number));
+                    $current = $Free_API->universal_get('universalAPI', null, null, 'profile/' . $profileId, true, true, false);
+                    if (is_array($current) && isset($current['name'])) {
+                        $data['name'] = $current['name'];
+                    }
+                    $Free_API->universal_put(null, 'universal_put', $profileId, null, 'profile/', 'PUT', $data);
+                    // Image pas changée : nouvel essai avec le champ "icon" (nom donné par la description de l'objet dans l'API, les exemples utilisent "url")
+                    $after = $Free_API->universal_get('universalAPI', null, null, 'profile/' . $profileId, true, true, false);
+                    if (is_array($after) && ($after['url'] ?? '') !== $data['url']) {
+                        $data['icon'] = $data['url'];
+                        unset($data['url']);
+                        $Free_API->universal_put(null, 'universal_put', $profileId, null, 'profile/', 'PUT', $data);
+                    }
+                }
+                // Image de l'équipement mise à jour par le rafraîchissement d'UpdateAction (profile_icon de network_control)
+                return null;
         }
         // Mode actuel du profil (commande info liée)
         $cmd = cmd::byid($_cmd->getvalue());
@@ -863,7 +884,7 @@ class Free_Update
             // Chrono du widget : remis à zéro à chaque changement de mode, nouvelle heure de fin pour un mode temporaire
             $logicalId_eq->checkAndUpdateCmd('override_until', ($logicalId == 'tempDenied') ? $profile['override_until'] : 0);
         }
-        Free_Refresh::RefreshInformation($logicalId_eq->getId());
+        // Rafraîchissement fait par UpdateAction après l'action (un seul)
         return null;
     }
     private static function update_player($logicalId, $logicalId_eq, $Free_API, $_options)
@@ -923,6 +944,10 @@ class Free_Update
                 );
                 $playerURL = '/api/' . $player_API_VERSION . '/control/volume/';
                 $Free_API->universal_put(null, 'universal_put', null, null, 'player/' . $ID_Player .  $playerURL, 'PUT', $option);
+                break;
+            case 'remote_key':
+                // Touche de télécommande (flèches, OK, retour...) : Free_Remote (HTTP avec le code télécommande, sinon HID)
+                Free_Remote::press($logicalId_eq, $_options['select'] ?? '');
                 break;
             case "uuid":
                 $channeluuid = 'tv:?channel.tv?' . $_options['select'];

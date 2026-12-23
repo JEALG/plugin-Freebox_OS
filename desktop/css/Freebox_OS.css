@@ -25,6 +25,12 @@
 .fbx-widget .fbx-head { display: flex; align-items: center; gap: 8px; }
 .fbx-widget .fbx-head > i { font-size: 22px; color: rgb(205, 30, 37); }
 .fbx-widget .fbx-head > img { width: 32px; height: 32px; object-fit: contain; }
+/* Choix de l'image de l'en-tête (ex. profil du contrôle parental) : grille sous l'en-tête, image en cours entourée en vert */
+.fbx-widget .fbx-head > .cursor:hover { opacity: .8; }
+.fbx-widget .fbx-pick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding: 8px 0 4px; }
+.fbx-widget .fbx-pick img { width: 100%; height: auto; cursor: pointer; border-radius: 6px; opacity: .75; transition: opacity .15s, transform .1s; }
+.fbx-widget .fbx-pick img:hover { opacity: 1; transform: scale(1.05); }
+.fbx-widget .fbx-pick img.fbx-on { opacity: 1; outline: 2px solid rgb(150, 201, 39); outline-offset: 1px; }
 .fbx-widget .fbx-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /* Texte secondaire (sous-titre, titre de partie) */
 .fbx-widget .fbx-muted { font-size: 11px; opacity: .7; overflow-wrap: anywhere; }
@@ -43,6 +49,8 @@
 .fbx-widget .fbx-info { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
 .fbx-widget .fbx-info > span:first-child { opacity: .7; overflow-wrap: anywhere; }
 .fbx-widget .fbx-info > span:last-child { text-align: right; overflow-wrap: anywhere; }
+.fbx-widget .fbx-info > .fbx-stats { margin-left: auto; font-size: 10px; opacity: .55; white-space: nowrap; } /* statistiques (min | moyenne | max) collées à gauche de la valeur */
+.fbx-widget .fbx-info > .fbx-stats i.fbx-trend { width: auto; margin: 0 0 0 5px; font-size: 10px; } /* icône de tendance après les statistiques */
 /* Icônes des libellés : même largeur pour aligner les textes */
 .fbx-widget .fbx-info i, .fbx-widget .fbx-line > span i, .fbx-widget .fbx-switch > span i { width: 16px; margin-right: 6px; text-align: center; }
 .fbx-widget .fbx-info i.fbx-arrow { width: 10px; margin: 0 0 0 4px; font-size: 10px; opacity: .6; } /* partie repliée (option fold) : flèche après le libellé */
@@ -121,8 +129,14 @@
 .fbx-widget .fbx-keys { display: grid; grid-template-columns: repeat(var(--fbx-cols, 3), minmax(0, 1fr)); gap: 4px; }
 .fbx-widget .fbx-keys > .btn { min-width: 0; padding: 5px 0; }
 .fbx-widget .fbx-keys > .fbx-key-empty { display: block; }
-/* Touche à deux états (ex. mute) : icône en rouge quand l'état est actif */
-.fbx-widget .fbx-keys > .btn.fbx-on i, #div_displayObject .fbx-widget .fbx-keys > .btn.fbx-on i { color: rgb(220, 70, 60) !important; }
+.fbx-widget .fbx-keys > .btn i + i { margin-left: 2px; }
+/* Touche ou bouton à deux états (ex. mute du player, à côté du curseur du volume) : icône en rouge quand l'état est actif */
+.fbx-widget .fbx-keys > .btn.fbx-on i, #div_displayObject .fbx-widget .fbx-keys > .btn.fbx-on i,
+.fbx-widget .fbx-slider > .btn.fbx-on i, #div_displayObject .fbx-widget .fbx-slider > .btn.fbx-on i { color: rgb(220, 70, 60) !important; }
+/* Boutons - / + et mute autour du curseur : sans rétrécir */
+.fbx-widget .fbx-slider > .btn { flex: 0 0 auto; }
+
+/* Télécommande du player (partie fbx-remote) : feuille de style à part, desktop/css/Freebox_OS_remote.css */
 
 /* ---------- Widget universel : listes dépliables (appareils, vacances, pauses planifiées...) ---------- */
 /* Ligne de titre : icône, libellé et flèche à gauche, nombre d'éléments à droite ; clic = déplier */

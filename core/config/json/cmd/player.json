@@ -1,12 +1,12 @@
 {
-    // Commandes de l'équipement Player TV, créées dans cet ordre par Freebox_OS::AddCommand_json.
-    // Fichier prêt pour Free_CreateTV::createTV_player, qui crée encore les commandes par Freebox_OS::AddCommand.
+    // Commandes de l'équipement Player TV, créées dans cet ordre par Freebox_OS::AddCommand_json (appelé par Free_CreateEq::createEq_player).
     // Toutes les clés sont listées : clé en commentaire (//) = valeur par défaut, affichée après les deux-points (rôle des clés : voir cmd/phone.json).
     // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/Freebox_OS/core/config/json/cmd/player.json).
     // Variantes (freebox.variant_cmd) à demander par AddCommand_json :
     //   - api : version de l'API donnée par la box (commande api_version)
-    //   - running : statut du player disponible, power_state = running ou standby (commandes de power_state à reboot)
+    //   - running : statut du player disponible, power_state = running ou standby (commandes de power_state à remote_key)
     //   - router : box en mode routeur (commande addr), à demander avec la variante running
+    // Valeur remplacée par Free_CreateEq avant la lecture : %remote_key_list% = Free_Remote::listValue() (touches de la télécommande, commande remote_key).
     // Réglages de création seulement : un choix modifié ensuite par l'utilisateur est conservé.
     //
     // freebox : réglages propres au plugin pour tout le fichier
@@ -465,6 +465,47 @@
                 "variant_cmd": {"running": {"freebox": {"create": true}}},
             },
         },
+        // Sous-titres actifs (1) ou non (0), lus dans le statut du player (subtitleIndex) : touche CC du widget animée quand ils sont actifs
+        {
+            "name": "{{Sous-titres}}",
+            "logicalId": "subtitle",
+            "type": "info",
+            "subtype": "binary",
+            // "template": "",
+            // "unit": "",
+            // "generic_type": "",
+            "visible": false,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-closed-captioning",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                // "iconName": false,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {"running": {"freebox": {"create": true}}},
+            },
+        },
         // Action : contrôle de la lecture (liste de choix)
         {
             "name": "{{Contrôle player}}",
@@ -752,6 +793,47 @@
                 "variant_cmd": {"running": {"freebox": {"create": true}}},
             },
         },
+        // Action : touche de la télécommande (EN TEST, Free_Remote : flèches, OK, retour, menu, couleurs...), liste construite par Free_Remote::listValue
+        {
+            "name": "{{Touche télécommande}}",
+            "logicalId": "remote_key",
+            "type": "action",
+            "subtype": "select",
+            // "template": "",
+            // "unit": "",
+            // "generic_type": "",
+            // "visible": true,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-gamepad",
+                "lineBefore": true,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                "listValue": "%remote_key_list%",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {"running": {"freebox": {"create": true}}},
+            },
+        },
         // Adresse IPv4 du player : seulement box en mode routeur (variante router, à demander avec la variante running)
         {
             "name": "{{Adresse IPV4 du player}}",
@@ -791,47 +873,6 @@
                 // "order": "",
                 // "wifiCard": false,
                 "variant_cmd": {"router": {"freebox": {"create": true}}},
-            },
-        },
-        // Liste des chaînes : non créée (comme la commande en commentaire dans Free_CreateTV), liste remplie par Free_CreateTV::listTV_player
-        {
-            "name": "{{Liste des chaînes}}",
-            "logicalId": "uuid",
-            "type": "action",
-            "subtype": "select",
-            // "template": "",
-            // "unit": "",
-            // "generic_type": "",
-            // "visible": true,
-            // "historized": false,
-            // "link": "",
-            "display": {
-                "icon": "fas fa-tv icon_green",
-                "lineBefore": true,
-                // "lineAfter": false,
-                "iconName": true,
-                // "hideName": false,
-                // "invertBinary": false,
-                // "parameters": {},
-            },
-            "configuration": {
-                // "invertBinary": false,
-                // "invertSlide": false,
-                // "min": "",
-                // "max": "",
-                "repeat": false,
-                // "calcul": "",
-                // "historizeRound": "",
-                // "request": "",
-                // "listValue": "",
-                // "linkLogicalId": "",
-            },
-            "freebox": {
-                "create": false,
-                // "forceDisplay": false,
-                // "order": "",
-                // "wifiCard": false,
-                // "variant_cmd": {},
             },
         },
         // Player disponible sur le réseau (ordre 100, en fin d'équipement)

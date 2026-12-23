@@ -327,6 +327,15 @@ $eqLogics = eqLogic::byType($plugin->getId());
 									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="vmUserControl" />{{Autoriser les non-administrateurs}}</label>
 								</div>
 							</div>
+							<!-- Player : code télécommande réseau (touches de navigation par la télécommande HTTP du player) -->
+							<div class="form-group PLAYER_REMOTE" style="display:none;">
+								<label class="col-sm-4 control-label">{{Code télécommande réseau}}
+									<sup><i class="fas fa-question-circle" title="{{Code à 8 chiffres du player : Réglages > Système > Informations > Code télécommande réseau. Saisi : touches envoyées par la télécommande réseau du player. Vide : touches envoyées par le protocole HID du player (sans code).}}"></i></sup>
+								</label>
+								<div class="col-sm-2">
+									<input type="text" inputmode="numeric" maxlength="8" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="player_remote_code" placeholder="12345678" />
+								</div>
+							</div>
 							<!-- Air Média : taille maximale d'un fichier envoyé depuis le widget (bouton "Choisir un fichier") -->
 							<div class="form-group AIRMEDIA_SIZE" style="display:none;">
 								<label class="col-sm-4 control-label">{{Taille maximale d'un fichier envoyé}}
