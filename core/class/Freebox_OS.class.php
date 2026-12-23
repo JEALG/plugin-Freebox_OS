@@ -2088,6 +2088,16 @@ class Freebox_OS extends eqLogic
 			} else {
 				$type_eq = $eqLogic->getLogicalId();
 			}
+			// Option "Widget dédié" (configuration dedicatedWidget) remplacée par la case "Template de widget" du core (display widgetTmpl) :
+			// avant les contrôles de version, pour tous les équipements
+			if ($eqLogic->getConfiguration('dedicatedWidget', '') !== '') {
+				if ($eqLogic->getDisplay('widgetTmpl', '') === '') {
+					$eqLogic->setDisplay('widgetTmpl', ($eqLogic->getConfiguration('dedicatedWidget') == 1) ? 1 : 0);
+				}
+				$eqLogic->setConfiguration('dedicatedWidget', null);
+				$eqLogic->save(true);
+				log::add('Freebox_OS', 'debug', '│ ' . __('Template de widget', __FILE__) . ' : ' . $eqLogic->getName() . ' ───▶︎ ' . $eqLogic->getDisplay('widgetTmpl'));
+			}
 			$oldVersion = $eqLogic->getConfiguration('VersionLogicalID', 0);
 			if ($oldVersion == $eq_version) continue;
 			// Version inchangée pour les groupes dont $Update_EQ_VERSION_xxx vaut false dans updateConfig (install.php)

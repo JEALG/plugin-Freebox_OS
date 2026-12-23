@@ -1105,30 +1105,6 @@ class Free_CreateEq
 
         // Création de l'équipement
         $EqLogic = Freebox_OS::AddEqLogic($logicalinfo['managementName'], $logicalinfo['managementID'], 'default', false, null, null, null, '0 0 1 1 *', null, null, 'system', true, null, true);
-        // Options DHCP : commandes "Basculer" remplacées par une commande On et une commande Off (créées plus bas)
-        foreach (array('sticky_assign', 'always_broadcast', 'ignore_out_of_range_hint') as $dhcpOption) {
-            $toggleCmd = $EqLogic->getCmd('action', $dhcpOption . 'Toggle');
-            if (is_object($toggleCmd)) {
-                log::add('Freebox_OS', 'debug', '| :fg-warning:───▶︎ ' . (__('Suppression de la commande', __FILE__)) . ' ::/fg: ' . $toggleCmd->getName() . ' (' . $dhcpOption . 'Toggle)');
-                $toggleCmd->remove();
-            }
-        }
-        // Nettoyage : les choix sont mémorisés dans le cache (Free_Update::update_management), plus dans des commandes info
-        foreach (array('host_info', 'host_type_info', 'method_info', 'add_del_ip_info', 'primary_name_info', 'comment_info', 'profile_id_info', 'mac_filter_info') as $infoId) {
-            $infoCmd = $EqLogic->getCmd('info', $infoId);
-            if (!is_object($infoCmd)) {
-                continue;
-            }
-            // Commandes action liées à cette info : lien retiré
-            foreach ($EqLogic->getCmd('action') as $actionCmd) {
-                if ((string) $actionCmd->getValue() === (string) $infoCmd->getId()) {
-                    $actionCmd->setValue('');
-                    $actionCmd->save(true);
-                }
-            }
-            log::add('Freebox_OS', 'debug', '| :fg-warning:───▶︎ ' . (__('Suppression de la commande', __FILE__)) . ' ::/fg: ' . $infoCmd->getName() . ' (' . $infoId . ')');
-            $infoCmd->remove();
-        }
         // Création des commandes pour le type de périphérique
         $result = self::createEq_management_types();
         // Option vide en tête : chaque choix réel déclenche l'envoi de sa valeur

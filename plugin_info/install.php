@@ -26,37 +26,7 @@ function Freebox_OS_update()
 	$search = updateConfig();
 
 	// Anciens fichiers supprimés après la copie des nouveaux (pre_update s'exécute avec l'ancienne version du plugin)
-	// Anciens widgets qui ne sont plus utilisés (AirMedia mobile, formulaires d'actions de scénario, widgets dédiés)
-	$template = dirname(__FILE__) . '/../core/template/';
-	$oldFiles = array(
-		'mobile/cmd.info.string.AirMedia_Recever.html',
-		'mobile/cmd.action.message.AirMedia_Stop.html',
-		'mobile/cmd.action.message.AirMedia_Start.html',
-		'scenario/cmd.dhcp.html',
-		'scenario/cmd.mac_filter.html',
-		'scenario/cmd.port_forwarding.html',
-		'scenario/cmd.WakeonLAN.html'
-	);
-	// Widgets dédiés remplacés par le widget universel eqLogic_freebox.html,
-	// et anciens noms des widgets d'équipement (renommés eqLogic_freebox, eqLogic_management, eqLogic_netshare)
-	foreach (array('dashboard', 'mobile') as $version) {
-		foreach (array('system', 'phone', 'downloads', 'connexion', 'wifi', 'lcd', 'disk', 'parental', 'freebox', 'management', 'netshare') as $name) {
-			$oldFiles[] = $version . '/' . $name . '.html';
-		}
-	}
-	foreach ($oldFiles as $oldFile) {
-		if (file_exists($template . $oldFile)) {
-			unlink($template . $oldFile);
-		}
-	}
-	if (is_dir($template . 'scenario') && count(scandir($template . 'scenario')) == 2) {
-		rmdir($template . 'scenario');
-	}
-	// Ancien nom de la feuille de style commune des widgets et fenêtres (renommée desktop/css/Freebox_OS.css)
-	$oldCss = dirname(__FILE__) . '/../desktop/css/widget.css';
-	if (file_exists($oldCss)) {
-		unlink($oldCss);
-	}
+	removeOldFiles();
 
 	// Anciens crons
 	Freebox_OS::cronDaemon('RefreshToken', 'remove');
@@ -82,88 +52,59 @@ function Freebox_OS_update()
 		$plugin = plugin::byId('Freebox_OS');
 		log::add('Freebox_OS', 'debug', '│ ' . (__('Mise à jour Plugin', __FILE__)));
 
-		/*$WifiEX = 0;
-		foreach (eqLogic::byLogicalId('Wifi', 'Freebox_OS', true) as $eqLogic) {
-			$WifiEX = 1;
-			log::add('Freebox_OS', 'debug', '│ Etape 1/3 : Migration Wifi déjà faite (' . $WifiEX . ')');
-		}
-		if ($WifiEX != 1) {
-			$Wifi = Freebox_OS::AddEqLogic('Wifi', 'wifi', 'default', false, null, null);
-			$link_IA = $Wifi->getId();
-			log::add('Freebox_OS', 'debug', '│ Etape 1/3 : Création Equipement WIFI -- ID N° : ' . $link_IA);
-		}*/
-
 		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 1/3 : ' . (__('Mise à jour des nouveautées + corrections des commandes', __FILE__)));
 
 
 		log::add('Freebox_OS', 'debug', '[WARNING] - ' . (__('DEBUT DE NETTOYAGE LORS MIGRATION DE BOX', __FILE__)));
 		if (config::byKey('TYPE_FREEBOX', 'Freebox_OS') == 'fbxgw9r') {
-			// Amélioration - Suppression des commandes en cas de migration de freebox de la delta a l'ultra
-			removeLogicId('temp_cpu_cp_master');
-			removeLogicId('temp_cpu_ap');
-			removeLogicId('temp_cpu_cp_slave');
-			removeLogicId('temp_hdd0'); // Température disque Dur
-			removeLogicId('temp_t1');
-			removeLogicId('temp_t2');
-			removeLogicId('temp_t3');
-			removeLogicId('fan1_speed');
-			// Amélioration - Suppression des commandes en cas de migration de freebox de la revolution a l'ultra
-			removeLogicId('temp_cpum');
-			removeLogicId('temp_cpub');
-			removeLogicId('temp_sw');
-			removeLogicId('tx_used_rate_xdsl');
-			removeLogicId('rx_used_rate_xdsl');
-			removeLogicId('rx_max_rate_xdsl');
+			foreach (
+				array(
+					// Amélioration - Suppression des commandes en cas de migration de freebox de la delta a l'ultra
+					'temp_cpu_cp_master',
+					'temp_cpu_ap',
+					'temp_cpu_cp_slave',
+					'temp_hdd0', // Température disque Dur
+					'temp_t1',
+					'temp_t2',
+					'temp_t3',
+					'fan1_speed',
+					// Amélioration - Suppression des commandes en cas de migration de freebox de la revolution a l'ultra
+					'temp_cpum',
+					'temp_cpub',
+					'temp_sw',
+					'tx_used_rate_xdsl',
+					'rx_used_rate_xdsl',
+					'rx_max_rate_xdsl'
+				) as $oldId
+			) {
+				removeLogicId($oldId);
+			}
+		}
+		// Gestion réseau : options DHCP "Basculer" remplacées par une commande On et une commande Off (créées par le scan),
+		// choix mémorisés dans le cache (Free_Update::update_management) et plus dans des commandes info
+		foreach (array('sticky_assignToggle', 'always_broadcastToggle', 'ignore_out_of_range_hintToggle', 'host_info', 'host_type_info', 'method_info', 'add_del_ip_info', 'primary_name_info', 'comment_info', 'profile_id_info', 'mac_filter_info') as $oldId) {
+			removeLogicId($oldId, 'management');
 		}
 		log::add('Freebox_OS', 'debug', '[  OK  ] - ' . (__('FIN DE NETTOYAGE LORS MIGRATION DE BOX', __FILE__)));
 
 		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 2/3 : ' . (__('Changement de nom de certains équipements', __FILE__)));
 		$eqLogics = eqLogic::byType($plugin->getId());
-		foreach ($eqLogics as $eqLogic) {
+		// Commandes renommées : ancien logicalId => array(nouveau logicalId ou null, nouveau nom ou null)
+		$renames = array(
 			// Changement Id pour Wifi
-			UpdateLogicalId($eqLogic, 'listblack', 'blacklist', null);
-			UpdateLogicalId($eqLogic, 'listwhite', 'whitelist', null);
-			UpdateLogicalId($eqLogic, 'wifimac_filter_state', 'mac_filter_state', null);
-			UpdateLogicalId($eqLogic, 'wifiPlanning', 'use_planning', null);
-			//Changement Téléphonie 20240725
-			UpdateLogicalId($eqLogic, 'nbmissed', 'missed', null);
-			UpdateLogicalId($eqLogic, 'nbaccepted', 'accepted', null);
-			UpdateLogicalId($eqLogic, 'nboutgoing', 'outgoing', null);
-			//Changement Nom Support Mode Éco-WiFi 20250111
-			UpdateLogicalId($eqLogic, 'has_eco_wifi', null, null, __('Support Mode Éco-WiFi', __FILE__));
-			UpdateLogicalId($eqLogic, 'planning_mode', null, null, __('Etat Mode de veille planning', __FILE__));
-			UpdateLogicalId($eqLogic, 'wifiPlanningOn', 'use_planningOn', null, null);
-			UpdateLogicalId($eqLogic, 'wifiPlanningOff', 'use_planningOff', null, null);
-			UpdateLogicalId($eqLogic, 'wifiOn', 'wifiStatutOn', null, null);
-			UpdateLogicalId($eqLogic, 'wifiOff', 'wifiStatutOff', null, null);
-			// Option "Widget dédié" (configuration dedicatedWidget) remplacée par la case "Template de widget" du core (display widgetTmpl)
-			if ($eqLogic->getConfiguration('dedicatedWidget', '') !== '') {
-				if ($eqLogic->getDisplay('widgetTmpl', '') === '') {
-					$eqLogic->setDisplay('widgetTmpl', ($eqLogic->getConfiguration('dedicatedWidget') == 1) ? 1 : 0);
+			//'listblack' => array('blacklist', null),
+		);
+		// $renames vide : aucune modification
+		if (!empty($renames)) {
+			foreach ($eqLogics as $eqLogic) {
+				foreach ($renames as $from => $rename) {
+					UpdateLogicalId($eqLogic, $from, $rename[0], null, $rename[1]);
 				}
-				$eqLogic->setConfiguration('dedicatedWidget', null);
-				$eqLogic->save(true);
-				log::add('Freebox_OS', 'debug', '│ ' . __('Template de widget', __FILE__) . ' : ' . $eqLogic->getName() . ' ───▶︎ ' . $eqLogic->getDisplay('widgetTmpl'));
 			}
 		}
 		$eq_version = config::byKey('FREEBOX_EQ_VERSION', 'Freebox_OS');
 		Freebox_OS::updateLogicalID($eq_version, $search);
 		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 3/3 : ' . (__('Mise à jour du paramétrage Plugin tiles', __FILE__)));
-		if ($eq_version === '2') {
-			/* CRON GLOBAL TITLES
-			if (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK') {
-				$Config_KEY = config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS');
-				if (empty($Config_KEY)) {
-					config::save('FREEBOX_TILES_CRON', '1', 'Freebox_OS');
-					Free_CreateTil::createTil('SetSettingTiles');
-				}
-			}*/
-			/* UPDATE CMD BY CMD
-			$Config_KEY = config::byKey('FREEBOX_TILES_CmdbyCmd', 'Freebox_OS');
-			if (empty($Config_KEY)) {
-				config::save('FREEBOX_TILES_CmdbyCmd', '1', 'Freebox_OS');
-			}*/
-		}
 
 		//message::add('Freebox_OS', '{{Cette mise nécessite de lancer les divers Scans afin de bénéficier des nouveautés et surtout des correctifs}}');
 	} catch (Exception $e) {
@@ -205,17 +146,66 @@ function updateLogicalId($eqLogic, $from, $to, $_historizeRound = null, $name = 
 		$Cmd->save(true);
 	}
 }
-function removeLogicId($cmdDel)
+// Suppression d'une commande sur tous les équipements, ou seulement sur l'équipement $eqLogicalId
+// Commandes action liées à la commande supprimée : lien retiré
+function removeLogicId($cmdDel, $eqLogicalId = null)
 {
 	$eqLogics = eqLogic::byType('Freebox_OS');
 	foreach ($eqLogics as $eqLogic) {
+		if ($eqLogicalId !== null && $eqLogic->getLogicalId() !== $eqLogicalId) {
+			continue;
+		}
 		$cmd = $eqLogic->getCmd(null, $cmdDel);
 		if (is_object($cmd)) {
+			foreach ($eqLogic->getCmd('action') as $actionCmd) {
+				if ((string) $actionCmd->getValue() === (string) $cmd->getId()) {
+					$actionCmd->setValue('');
+					$actionCmd->save(true);
+				}
+			}
+			log::add('Freebox_OS', 'debug', '│ ' . __('Suppression de la commande', __FILE__) . ' : ' . $cmd->getName() . ' (' . $cmdDel . ') - ' . $eqLogic->getName());
 			$cmd->remove();
 		}
 	}
 }
 
+// Anciens fichiers du plugin qui ne sont plus utilisés : chemins depuis la racine du plugin, à compléter à chaque suppression de fichier
+// Appelée par Freebox_OS_update(), après la copie des nouveaux fichiers ; dossier vidé par la suppression retiré lui aussi
+function removeOldFiles()
+{
+	$oldFiles = array(
+		// AirMedia mobile
+		'core/template/mobile/cmd.info.string.AirMedia_Recever.html',
+		'core/template/mobile/cmd.action.message.AirMedia_Stop.html',
+		'core/template/mobile/cmd.action.message.AirMedia_Start.html',
+		// Formulaires d'actions de scénario
+		'core/template/scenario/cmd.dhcp.html',
+		'core/template/scenario/cmd.mac_filter.html',
+		'core/template/scenario/cmd.port_forwarding.html',
+		'core/template/scenario/cmd.WakeonLAN.html',
+		// Ancien nom de la feuille de style commune des widgets et fenêtres (renommée desktop/css/Freebox_OS.css)
+		'desktop/css/widget.css',
+	);
+	// Widgets dédiés remplacés par le widget universel eqLogic_freebox.html,
+	// et anciens noms des widgets d'équipement (renommés eqLogic_freebox, eqLogic_management, eqLogic_netshare)
+	foreach (array('dashboard', 'mobile') as $version) {
+		foreach (array('system', 'phone', 'downloads', 'connexion', 'wifi', 'lcd', 'disk', 'parental', 'freebox', 'management', 'netshare') as $name) {
+			$oldFiles[] = 'core/template/' . $version . '/' . $name . '.html';
+		}
+	}
+	$root = dirname(__FILE__) . '/../';
+	foreach ($oldFiles as $oldFile) {
+		if (!file_exists($root . $oldFile)) {
+			continue;
+		}
+		unlink($root . $oldFile);
+		log::add('Freebox_OS', 'debug', '│ ' . __('Suppression du fichier', __FILE__) . ' : ' . $oldFile);
+		$dir = dirname($root . $oldFile);
+		if (count(scandir($dir)) == 2) {
+			rmdir($dir);
+		}
+	}
+}
 function updateConfig()
 {
 	//Info version API 	
@@ -237,50 +227,23 @@ function updateConfig()
 
 	// Version des équipements (VersionLogicalID) : écrite à la création et à chaque recherche, comparée par updateLogicalID lors de la mise à jour du plugin
 	config::save('FREEBOX_EQ_VERSION', $EQ_VERSION, 'Freebox_OS');
-	$Config_KEY = 'FREEBOX_SERVER_IP';
-	$Config_value = 'mafreebox.freebox.fr';
-	$Config = config::byKey($Config_KEY, 'Freebox_OS');
-	if (empty($Config)) {
-		config::save($Config_KEY, $Config_value, 'Freebox_OS');
+	// Valeurs par défaut : enregistrées seulement si la clé est vide
+	$defaults = array(
+		'FREEBOX_SERVER_IP' => 'mafreebox.freebox.fr',
+		'FREEBOX_SERVER_APP_NAME' => 'Plugin Freebox OS',
+		'FREEBOX_SERVER_APP_ID' => 'plugin.freebox.jeedom',
+		'FREEBOX_API' => $FREEBOX_API,
+		'FREEBOX_SERVER_DEVICE_NAME' => config::byKey('name'),
+		'FREEBOX_REBOOT_DEAMON' => false,
+	);
+	foreach ($defaults as $key => $value) {
+		if (empty(config::byKey($key, 'Freebox_OS'))) {
+			config::save($key, $value, 'Freebox_OS');
+		}
 	}
-	$Config_KEY = 'FREEBOX_SERVER_APP_NAME';
-	$Config_value = 'Plugin Freebox OS';
-	$Config = config::byKey($Config_KEY, 'Freebox_OS');
-	if (empty($Config)) {
-		config::save($Config_KEY, $Config_value, 'Freebox_OS');
-	}
-	$Config_KEY = 'FREEBOX_SERVER_APP_ID';
-	$Config_value = 'plugin.freebox.jeedom';
-	$Config = config::byKey($Config_KEY, 'Freebox_OS');
-	if (empty($Config)) {
-		config::save($Config_KEY, $Config_value, 'Freebox_OS');
-	}
-	$Config_KEY = 'FREEBOX_API';
-	$Config_value = $FREEBOX_API;
-	$Config = config::byKey($Config_KEY, 'Freebox_OS');
-	if (empty($Config)) {
-		config::save($Config_KEY, $Config_value, 'Freebox_OS');
-	}
-	$Config_KEY = 'FREEBOX_API_DEFAUT';
-	$Config_value = $FREEBOX_API;
-	$Config = config::byKey($Config_KEY, 'Freebox_OS');
-	if (empty($Config)) {
-		config::save($Config_KEY, $Config_value, 'Freebox_OS');
-	}
-	if (config::byKey($Config, 'Freebox_OS', 0) != $$Config_value) {
-		config::save($Config_KEY, $Config_value, 'Freebox_OS');
-	}
-	$Config_KEY = 'FREEBOX_SERVER_DEVICE_NAME';
-	$Config_value = config::byKey("name");
-	$Config = config::byKey($Config_KEY, 'Freebox_OS');
-	if (empty($Config)) {
-		config::save($Config_KEY, $Config_value, 'Freebox_OS');
-	}
-	$Config_KEY = 'FREEBOX_REBOOT_DEAMON';
-	$Config_value = FALSE;
-	$Config = config::byKey($Config_KEY, 'Freebox_OS');
-	if (empty($Config)) {
-		config::save($Config_KEY, $Config_value, 'Freebox_OS');
+	// Version de l'API par défaut : toujours celle du plugin
+	if (config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS') != $FREEBOX_API) {
+		config::save('FREEBOX_API_DEFAUT', $FREEBOX_API, 'Freebox_OS');
 	}
 	$version = 1;
 	if (config::byKey('FREEBOX_CONFIG_V', 'Freebox_OS', 0) != $version) {
