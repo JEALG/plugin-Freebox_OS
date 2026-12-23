@@ -312,27 +312,20 @@ function Good() {
 }
 
 function progress(ProgressPourcent) {
+    // Comme la barre de la page Mises à jour du core : rayures animées (active) et bleu (info) pendant la progression, vert sans animation à la fin, rouge sans animation en cas d'erreur
+    var bar = $('#div_progressbar');
     if (ProgressPourcent == -1) {
-        $('#div_progressbar').removeClass('progress-bar-success progress-bar-info progress-bar-warning');
-        $('#div_progressbar').addClass('active progress-bar-danger');
-        $('#div_progressbar').width('100%');
-        $('#div_progressbar').attr('aria-valuenow', 100);
-        $('#div_progressbar').html('N/A');
+        bar.removeClass('active progress-bar-success progress-bar-info progress-bar-warning').addClass('progress-bar-danger');
+        bar.width('100%').attr('aria-valuenow', 100).html('N/A');
         return;
     }
     if (ProgressPourcent == 100) {
-        $('#div_progressbar').removeClass('active progress-bar-animated progress-bar-info progress-bar-danger progress-bar-warning');
-        $('#div_progressbar').addClass('progress-bar-success');
-        $('#div_progressbar').width(ProgressPourcent + '%');
-        $('#div_progressbar').attr('aria-valuenow', ProgressPourcent);
-        $('#div_progressbar').html('{{FIN}}');
+        bar.removeClass('active progress-bar-info progress-bar-danger progress-bar-warning').addClass('progress-bar-success');
+        bar.width('100%').attr('aria-valuenow', 100).html('{{FIN}}');
         return;
     }
-    $('#div_progressbar').removeClass('active progress-bar-animated progress-bar-info progress-bar-danger progress-bar-warning');
-    $('#div_progressbar').addClass('progress-bar-success');
-    $('#div_progressbar').width(ProgressPourcent + '%');
-    $('#div_progressbar').attr('aria-valuenow', ProgressPourcent);
-    $('#div_progressbar').html(ProgressPourcent + '%');
+    bar.removeClass('progress-bar-success progress-bar-danger progress-bar-warning').addClass('active progress-bar-info');
+    bar.width(ProgressPourcent + '%').attr('aria-valuenow', ProgressPourcent).html(ProgressPourcent + '%');
 }
 
 function GetSetting() {
