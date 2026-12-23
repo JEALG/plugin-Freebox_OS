@@ -473,6 +473,79 @@
 					});
 					box.appendChild(row);
 				},
+				// Touches (télécommande) : grille de cols colonnes, écran facultatif au-dessus (valeurs de screen, ou chiffres en cours de saisie)
+				// Touche : options (valeur fixe, ex. {select: 'play_pause'}), delta (info + pas, envoyé en {slider}), toggle (info + On / Off),
+				// digit (chiffre ajouté à la saisie), enter (envoi de la saisie), back (effacer le dernier chiffre), empty (case vide)
+				// Saisie : envoyée à la commande digits.id ({slider: nombre}) par la touche enter ou après digits.delay ms sans nouvelle touche
+				keys: function(item, box) {
+					var screen = null, typed = '', timer = null;
+					if (item.screen) {
+						screen = el('div', 'fbx-screen');
+						box.appendChild(screen);
+					}
+					var paintScreen = function() {
+						if (!screen) return;
+						screen.textContent = (typed !== '') ? typed : join(item.screen.parts);
+						screen.classList.toggle('fbx-typing', typed !== '');
+					};
+					var send = function(node) {
+						clearTimeout(timer);
+						var value = parseInt(typed, 10);
+						typed = '';
+						paintScreen();
+						if (!item.digits || isNaN(value)) return;
+						if (item.digits.max !== undefined) value = Math.min(value, item.digits.max);
+						run(item.digits.id, node, {slider: value});
+					};
+					var grid = el('div', 'fbx-keys');
+					grid.style.setProperty('--fbx-cols', item.cols || 3);
+					item.keys.forEach(function(key) {
+						if (key.empty) return grid.appendChild(el('span', 'fbx-key-empty'));
+						var button = el('button', 'btn btn-sm ' + (key.style ? 'fbx-' + key.style : 'btn-default'));
+						button.type = 'button';
+						button.setAttribute('data-role', 'none');
+						if (key.icon) button.innerHTML = '<i class="' + key.icon + '"></i>';
+						if (key.text !== undefined) button.appendChild(document.createTextNode(key.text));
+						button.title = admin ? (key.label || '') : T.readOnly;
+						lock(button);
+						if (key.toggle) {
+							var paint = function() {
+								button.classList.remove('fbx-wait');
+								button.classList.toggle('fbx-on', get(key.toggle.ref) == 1);
+							};
+							paint();
+							watch(key.toggle.ref, paint);
+						}
+						button.addEventListener('click', function() {
+							if (!admin) return;
+							if (key.digit !== undefined) {
+								typed = (typed + key.digit).slice(-(item.digits && item.digits.length || 4));
+								paintScreen();
+								clearTimeout(timer);
+								timer = setTimeout(function() { send(button); }, (item.digits && item.digits.delay) || 2000);
+							} else if (key.back) {
+								typed = typed.slice(0, -1);
+								paintScreen();
+							} else if (key.enter) {
+								send(button);
+							} else if (key.toggle) {
+								run((get(key.toggle.ref) == 1) ? key.toggle.off : key.toggle.on, button);
+							} else if (key.delta) {
+								// Valeur suivante calculée sur la valeur connue (mise à jour tout de suite : plusieurs appuis rapides s'additionnent)
+								var value = Math.max(key.delta.min, Math.min(key.delta.max, number(key.delta.ref) + key.delta.step));
+								val[key.delta.ref.id] = String(value);
+								(painters[key.delta.ref.id] || []).forEach(function(fn) { fn(); });
+								run(key.id, button, {slider: value});
+							} else {
+								confirmThen(key.confirm, function() { run(key.id, button, key.options); });
+							}
+						});
+						grid.appendChild(button);
+					});
+					paintScreen();
+					if (item.screen) item.screen.parts.forEach(function(part) { watch(part.ref, paintScreen); });
+					box.appendChild(grid);
+				},
 				// Liste dépliable : état facultatif, nombre (commandes ou nombre de lignes), lignes en gras si nouvelles
 				list: function(item, box) {
 					var row = el('div', 'fbx-group');

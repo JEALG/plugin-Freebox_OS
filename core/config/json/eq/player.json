@@ -1,0 +1,38 @@
+{
+    // Équipement Player TV (un par player), créé ou mis à jour par Freebox_OS::AddEqLogic_json (voir cette fonction pour le rôle de chaque clé).
+    // Fichier prêt pour Free_CreateTV::createTV_player, qui crée encore l'équipement par Freebox_OS::AddEqLogic.
+    // Toutes les clés sont listées : clé en commentaire (//) = valeur par défaut, affichée après les deux-points.
+    // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/Freebox_OS/core/config/json/eq/player.json).
+    // Valeurs remplacées par Free_CreateTV avant la lecture :
+    //   - %name% : nom du player (device_name, sinon "Player - id - mac")
+    //   - %id% : identifiant du player (id, sinon adresse MAC)
+    //   - %state% : statut du player (OK si power_state = running ou standby, sinon KO)
+    //   - %id_mac% : ID si le statut du player est disponible, sinon MAC
+    //   - %api_version% : version majeure de l'API du player (ex. v8), sinon _
+    //   - %mac% : adresse MAC du player
+    // Clés : name, logicalId, category, room ; freebox (propres au plugin) : tiles, direct ; display : widgetTmpl ; configuration : autorefresh, group, type, action, logicalID_equip, player, playerConfig
+    "name": "%name%",
+    "logicalId": "player_%id%",
+    "category": "multimedia",
+    // "room": "",
+    "freebox": {
+        "tiles": true,
+        "direct": true,
+    },
+    "display": {
+        // "widgetTmpl": false,
+    },
+    "configuration": {
+        "autorefresh": "*/5 * * * *",
+        "group": "system",
+        "type": "player",
+        "action": "%id%",
+        "logicalID_equip": "%id%",
+        "player": "%state%",
+        "playerConfig": {
+            "player_ID_MAC": "%id_mac%",
+            "player_API_VERSION": "%api_version%",
+            "player_MAC_ADDRESS": "%mac%",
+        },
+    },
+}

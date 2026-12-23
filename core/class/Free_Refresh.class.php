@@ -35,6 +35,7 @@ class Free_Refresh
             Free_Refresh::refresh_titles_global($EqLogics, $Free_API);
         }
         if (is_object($EqLogics) && $EqLogics->getIsEnable()) {
+            $Free_API->eqName = $EqLogics->getName();
             if ($_freeboxID != 'Tiles_global') {
                 log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' : ' . $EqLogics->getName() . ' :/fg: ◀︎───────────');
             }
@@ -417,7 +418,8 @@ class Free_Refresh
     private static function refresh_airmedia($EqLogics, $Free_API)
     {
         Free_Refresh::airmedia_config($EqLogics, $Free_API);
-        Free_Refresh::airmedia_receivers($EqLogics, $Free_API, true);
+        // Players repris du cache (24 h), lus sur la box seulement si le cache est vide : relus par la commande Rafraîchir (Free_Update)
+        Free_Refresh::airmedia_receivers($EqLogics, $Free_API);
     }
     /**
      * Serveur AirMedia de la Freebox : état (activé ou non) lu sur la box (airmedia/config/), mis dans la commande "Serveur AirMedia".
@@ -431,10 +433,10 @@ class Free_Refresh
         }
     }
     /**
-     * AirMedia : players lus sur la box ($_read à true : rafraîchissement, création) ou repris du cache (relus s'il est vide).
+     * AirMedia : players lus sur la box ($_read à true : commande Rafraîchir, création) ou repris du cache (relus s'il est vide).
      * Met à jour les listes des commandes "Choix du Player AirMedia" et "Choix du Media" (types pris en charge par le player choisi : photo, vidéo),
      * efface le type de média choisi s'il n'est pas pris en charge par le player, redessine le widget si une liste change ($_widget à true).
-     * Cache des players gardé 24 h : relu à chaque rafraîchissement (5 min), utilisé par le widget pour les types de média de chaque player.
+     * Cache des players gardé 24 h : repris par le cron (5 min), utilisé par le widget pour les types de média de chaque player.
      * Choix mémorisés dans le cache Freebox_OS::airmedia_choice::<id de l'équipement> (Free_Update::update_airmedia).
      * Renvoie les players (tableau vide si la box ne répond pas).
      */
@@ -805,6 +807,8 @@ class Free_Refresh
 
                         $Cmd = $EqLogics->getCmd('info', $result['id']);
                         if ($Command->getLogicalId() != $result['id']) continue;
+                        // Nom de l'appareil (nom de remplacement si primary_name est vide : jamais de nom de commande vide)
+                        $result['primary_name'] = Free_CreateEq::hostName($result, 'Freebox_OS');
 
                         if (isset($result['access_point'])) {
                             $name_connectivity_type = $result['access_point']['connectivity_type'];
@@ -1568,7 +1572,7 @@ class Free_Refresh
     private static function refresh_freeplug($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null)
     {
         $list = 'net_role,rx_rate,tx_rate,model,net_id,eth_port_status,has_network';
-        $para_Value = array('net_role__cco' => (__('Coordinateur', __FILE__)), 'net_role__sta' => (__('Station', __FILE__)));
+        $para_Value = array('net_role__cco' => (__('Coordinateur', __FILE__)), 'net_role__pco' => (__('Coordinateur proxy', __FILE__)), 'net_role__sta' => (__('Station', __FILE__)));
         $result = $Free_API->universal_get('universalAPI', $EqLogics->getLogicalId(), null, 'freeplug', true, true, true);
         $para_resultFPL = array('nb' => 1, 1 => 'result', 2 => null, 3 => null);
         if (isset($result['result']['id'])) {

@@ -53,7 +53,7 @@
                 // "variant_cmd": {},
             },
         },
-        // Rôle du Freeplug sur le réseau CPL (masquée)
+        // Rôle du Freeplug sur le réseau CPL
         {
             "name": "{{Rôle}}",
             "logicalId": "net_role",
@@ -62,7 +62,7 @@
             "template": "core::line",
             // "unit": "",
             // "generic_type": "",
-            "visible": false,
+            // "visible": true,
             // "historized": false,
             // "link": "",
             "display": {
@@ -94,7 +94,7 @@
                 // "variant_cmd": {},
             },
         },
-        // Modèle du Freeplug (masquée)
+        // Modèle du Freeplug
         {
             "name": "{{Modèle}}",
             "logicalId": "model",
@@ -103,7 +103,7 @@
             "template": "core::line",
             // "unit": "",
             // "generic_type": "",
-            "visible": false,
+            // "visible": true,
             // "historized": false,
             // "link": "",
             "display": {
@@ -135,7 +135,7 @@
                 // "variant_cmd": {},
             },
         },
-        // Statut du port Ethernet (masquée)
+        // Statut du port Ethernet
         {
             "name": "{{Statut Ethernet}}",
             "logicalId": "eth_port_status",
@@ -144,7 +144,7 @@
             "template": "core::line",
             // "unit": "",
             // "generic_type": "",
-            "visible": false,
+            // "visible": true,
             // "historized": false,
             // "link": "",
             "display": {
@@ -176,7 +176,7 @@
                 // "variant_cmd": {},
             },
         },
-        // Freeplug connecté au réseau (masquée)
+        // Freeplug connecté au réseau
         {
             "name": "{{Freeplug connecté}}",
             "logicalId": "has_network",
@@ -185,11 +185,93 @@
             "template": "core::line",
             // "unit": "",
             // "generic_type": "",
-            "visible": false,
+            // "visible": true,
             // "historized": false,
             // "link": "",
             "display": {
                 // "icon": "",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                // "create": true,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
+        // Débit en réception, des Freeplug vers le Freeplug coordinateur (Mb/s, -1 si non disponible)
+        {
+            "name": "{{Débit réception}}",
+            "logicalId": "rx_rate",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "Mb/s",
+            // "generic_type": "",
+            // "visible": true,
+            "historized": true,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-arrow-down icon_green",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                // "create": true,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
+        // Débit en émission, du Freeplug coordinateur vers les Freeplug (Mb/s, -1 si non disponible)
+        {
+            "name": "{{Débit émission}}",
+            "logicalId": "tx_rate",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "Mb/s",
+            // "generic_type": "",
+            // "visible": true,
+            "historized": true,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-arrow-up icon_blue",
                 // "lineBefore": false,
                 // "lineAfter": false,
                 "iconName": true,

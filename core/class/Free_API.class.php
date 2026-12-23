@@ -11,6 +11,8 @@ class Free_API
     private $track_id;
     private $app_token;
     private $API_version;
+    // Nom de l'équipement traité (refresh, action), ajouté au log d'une erreur de requête
+    public $eqName = '';
 
     public function __construct()
     {
@@ -26,7 +28,7 @@ class Free_API
         $Config_KEY = config::byKey('FREEBOX_API', 'Freebox_OS');
         if (empty($Config_KEY)) {
             $this->API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-            log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Version API Non Défini Compatible avec la Freebox', __FILE__)) . ' : ' . $this->API_version);
+            log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('Version API Non Défini Compatible avec la Freebox', __FILE__)) . ' : ' . $this->API_version);
         } else {
             $this->API_version = config::byKey('FREEBOX_API', 'Freebox_OS');
         }
@@ -38,7 +40,7 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = $this->serveur . '/api/' . $API_version . '/login/authorize/';
             $http = new com_http($_URL);
@@ -58,7 +60,7 @@ class Free_API
             }
             return $result;
         } catch (Exception $e) {
-            log::add('Freebox_OS', 'error', '[Freebox TrackId] : ' . $e->getCode());
+            log::add(Freebox_OS::$logCreate, 'error', '[Freebox TrackId] : ' . $e->getCode());
         }
     }
 
@@ -68,7 +70,7 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = $this->serveur . '/api/' . $API_version . '/login/authorize/';
             $http = new com_http($_URL . $this->track_id);
@@ -78,7 +80,7 @@ class Free_API
             }
             return $result;
         } catch (Exception $e) {
-            log::add('Freebox_OS', 'error', '[Freebox Autorisation] : ' . $e->getCode());
+            log::add(Freebox_OS::$logCreate, 'error', '[Freebox Autorisation] : ' . $e->getCode());
         }
     }
 
@@ -88,12 +90,12 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = $this->serveur . '/api/' . $API_version . '/login/';
             $http = new com_http($_URL);
             $json = $http->exec(30, 2);
-            log::add('Freebox_OS', 'debug', ' OK  [Freebox Password]');
+            log::add(Freebox_OS::$logCreate, 'debug', ' OK  [Freebox Password]');
             $json_connect = json_decode($json, true);
             if (!is_array($json_connect) || empty($json_connect['success']) || !isset($json_connect['result']['challenge'])) {
                 return false;
@@ -101,7 +103,7 @@ class Free_API
             cache::set('Freebox_OS::Challenge', $json_connect['result']['challenge'], 0);
             return true;
         } catch (Exception $e) {
-            log::add('Freebox_OS', 'error', '[Freebox Password] : ' . $e->getCode());
+            log::add(Freebox_OS::$logCreate, 'error', '[Freebox Password] : ' . $e->getCode());
             return false;
         }
     }
@@ -129,7 +131,7 @@ class Free_API
             }
             // Endpoint de vérification.
             $url = 'http://' . $this->serveur . '/api/' . $API_version . '/connection/';
-            log::add('Freebox_OS', 'debug', '[Session Check] URL : ' . $url);
+            log::add(Freebox_OS::$logCreate, 'debug', '[Session Check] URL : ' . $url);
             // Requête GET authentifiée avec com_http.
             $http = new com_http($url);
             $http->setHeader(array(
@@ -140,20 +142,20 @@ class Free_API
             $content = $http->exec(15, 1);
             // Vérification du contenu reçu.
             if ($content === false || $content == '') {
-                log::add('Freebox_OS', 'debug', ' KO  [Session Check] ' . (__('La réponse est vide', __FILE__)));
+                log::add(Freebox_OS::$logCreate, 'debug', ' KO  [Session Check] ' . (__('La réponse est vide', __FILE__)));
                 return 'error';
             }
             // Décodage JSON.
             $result = json_decode($content, true);
 
             if (!is_array($result) || !isset($result['success'])) {
-                log::add('Freebox_OS', 'warning', ' KO  [Session Check] ' . (__('La réponse est invalide', __FILE__)) . ' : ' . $content);
+                log::add(Freebox_OS::$logCreate, 'warning', ' KO  [Session Check] ' . (__('La réponse est invalide', __FILE__)) . ' : ' . $content);
                 return 'error';
             }
             // SESSION_TOKEN valide.
             if ($result['success'] === true) {
                 cache::set('Freebox_OS::SessionCheck', $tokenHash, 300);
-                log::add('Freebox_OS', 'debug', ' OK  [Session Check] ' . (__('Le token est valide', __FILE__)));
+                log::add(Freebox_OS::$logCreate, 'debug', ' OK  [Session Check] ' . (__('Le token est valide', __FILE__)));
                 return 'valid';
             }
 
@@ -163,15 +165,15 @@ class Free_API
                 if (is_object($sessionCheck)) {
                     $sessionCheck->remove();
                 }
-                log::add('Freebox_OS', 'debug', ' KO  [Session Check] ' . (__('Le token est invalide', __FILE__)));
+                log::add(Freebox_OS::$logCreate, 'debug', ' KO  [Session Check] ' . (__('Le token est invalide', __FILE__)));
                 return 'invalid';
             }
             // Autre erreur Freebox.
-            log::add('Freebox_OS', 'warning', '[Session Check] Échec : ' . json_encode($result));
+            log::add(Freebox_OS::$logCreate, 'warning', '[Session Check] Échec : ' . json_encode($result));
 
             return 'error';
         } catch (Exception $e) {
-            log::add('Freebox_OS', 'error', ' KO  [Session Check] : ' . $e->getMessage());
+            log::add(Freebox_OS::$logCreate, 'error', ' KO  [Session Check] : ' . $e->getMessage());
             return 'error';
         }
     }
@@ -188,7 +190,7 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = $this->serveur . '/api/' . $API_version . '/login/session/';
             $http = new com_http($_URL);
@@ -198,7 +200,7 @@ class Free_API
                 'password' => hash_hmac('sha1', $challenge->getValue(''), $this->app_token)
             )));
             $json = $http->exec(30, 2);
-            log::add('Freebox_OS', 'debug', ' OK  [Freebox Open Session]');
+            log::add(Freebox_OS::$logCreate, 'debug', ' OK  [Freebox Open Session]');
             $result = json_decode($json, true);
 
             if (!is_array($result) || empty($result['success']) || empty($result['result']['session_token'])) {
@@ -207,15 +209,15 @@ class Free_API
                 if ($this->ErrorLoop < 5) {
                     return $this->getFreeboxOpenSession();
                 }
-                log::add('Freebox_OS', 'debug', ' KO  [Freebox Etat Session]');
+                log::add(Freebox_OS::$logCreate, 'debug', ' KO  [Freebox Etat Session]');
                 return false;
             }
             $this->ErrorLoop = 0;
             cache::set('Freebox_OS::SessionToken', $result['result']['session_token'], 0);
-            log::add('Freebox_OS', 'debug', ' OK  [Freebox Etat Session]');
+            log::add(Freebox_OS::$logCreate, 'debug', ' OK  [Freebox Etat Session]');
             return true;
         } catch (Exception $e) {
-            log::add('Freebox_OS', 'error', '[Freebox Open Session] : ' . $e->getCode());
+            log::add(Freebox_OS::$logCreate, 'error', '[Freebox Open Session] : ' . $e->getCode());
             return false;
         }
     }
@@ -231,7 +233,7 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = $this->serveur . '/api/' . $API_version . '/login/session';
             $http = new com_http($_URL);
@@ -240,11 +242,11 @@ class Free_API
                 'password' => hash_hmac('sha1', $challenge->getValue(''), $this->app_token)
             )));
             $json = $http->exec(30, 2);
-            log::add('Freebox_OS', 'debug', '[get Freebox Open Session Data] : ' . $json);
+            log::add(Freebox_OS::$logCreate, 'debug', '[get Freebox Open Session Data] : ' . $json);
             $result = json_decode($json, true);
             return $result;
         } catch (Exception $e) {
-            log::add('Freebox_OS', 'error', '[get Freebox Open Session Data] : ' . $e->getCode());
+            log::add(Freebox_OS::$logCreate, 'error', '[get Freebox Open Session Data] : ' . $e->getCode());
         }
     }
 
@@ -257,34 +259,34 @@ class Free_API
             // Vérification du SESSION_TOKEN.
             $sessionStatus = $this->checkSessionToken();
             if ($sessionStatus === 'error') {
-                log::add('Freebox_OS', 'error', ' KO  ' . '[Freebox Fetch] : ' . (__('Impossible de vérifier la session', __FILE__)));
+                log::add(Freebox_OS::$logCreate, 'error', ' KO  ' . '[Freebox Fetch] : ' . (__('Impossible de vérifier la session', __FILE__)));
                 return false;
             }
             // Renouvellement si le token est invalide ou absent.
             if ($sessionStatus === 'invalid') {
-                log::add('Freebox_OS', 'debug', ' KO  ' . (__('Le token est invalide', __FILE__)) . ' : ' .  (__('Renouvellement nécessaire', __FILE__)));
+                log::add(Freebox_OS::$logCreate, 'debug', ' KO  ' . (__('Le token est invalide', __FILE__)) . ' : ' .  (__('Renouvellement nécessaire', __FILE__)));
                 $this->close_session();
 
                 if ($this->getFreeboxOpenSession() === false) {
-                    log::add('Freebox_OS', 'error', ' KO  ' . (__('Impossible de renouveler le Token', __FILE__)));
+                    log::add(Freebox_OS::$logCreate, 'error', ' KO  ' . (__('Impossible de renouveler le Token', __FILE__)));
                     return false;
                 }
 
                 $session_token = cache::byKey('Freebox_OS::SessionToken');
                 $token = is_object($session_token) ? $session_token->getValue('') : '';
                 if ($token == '') {
-                    log::add('Freebox_OS', 'error', ' KO  ' . '[Freebox Fetch] : ' . (__('Le Token est absent après renouvellement', __FILE__)));
+                    log::add(Freebox_OS::$logCreate, 'error', ' KO  ' . '[Freebox Fetch] : ' . (__('Le Token est absent après renouvellement', __FILE__)));
                     return false;
                 }
 
                 cache::set('Freebox_OS::SessionCheck', hash('sha256', $token), 300);
-                log::add('Freebox_OS', 'debug', ' OK  ' . (__('Le token a été renouvelé', __FILE__)));
+                log::add(Freebox_OS::$logCreate, 'debug', ' OK  ' . (__('Le token a été renouvelé', __FILE__)));
             }
             // Récupération du token.
             $session_token = cache::byKey('Freebox_OS::SessionToken');
             $token = is_object($session_token) ? $session_token->getValue('') : '';
             if ($token == '') {
-                log::add('Freebox_OS', 'error', ' KO  ' . '[Freebox Fetch] : ' . (__('Le Token est introuvable', __FILE__)));
+                log::add(Freebox_OS::$logCreate, 'error', ' KO  ' . '[Freebox Fetch] : ' . (__('Le Token est introuvable', __FILE__)));
                 return false;
             }
 
@@ -297,7 +299,7 @@ class Free_API
             if ($Type_log['log_request'] != false) {
                 $params_log = empty($params) ? '' : json_encode($params);
                 $requetURL = '[Freebox Request Connexion] : ' . $method . ' ' . (__('sur l\'adresse', __FILE__)) . ' : ' . $url . $params_log;
-                log::add('Freebox_OS', 'debug', $requetURL);
+                log::add(Freebox_OS::$logCreate, 'debug', $requetURL);
             }
 
             // Requête via com_http (core Jeedom).
@@ -330,7 +332,7 @@ class Free_API
                 $Type_log['log_result'] = true;
             }
             if ($Type_log['log_result'] != false) {
-                log::add('Freebox_OS', 'debug', '[Freebox Request Result] : ' . str_replace(array("\r", "\n"), '', (string) $content));
+                log::add(Freebox_OS::$logCreate, 'debug', '[Freebox Request Result] : ' . str_replace(array("\r", "\n"), '', (string) $content));
             }
 
             $result = json_decode($content, true);
@@ -348,7 +350,8 @@ class Free_API
                     $log_level_color_start = ':fg-warning: ───▶︎ ';
                     $log_level_color_end = ':/fg:';
                 }
-                log::add('Freebox_OS', $msg['log_level'], $log_level_color_start . $msg['msg_box1'] . ' ───▶︎ ' . $log_level_color_end . (__('Code Erreur', __FILE__)) . ' = ' . $errCode);
+                // Requête entre parenthèses (ex. api/v16/airmedia/receivers) et nom de l'équipement, pour retrouver la requête en erreur
+                log::add(Freebox_OS::$logCreate, $msg['log_level'], $log_level_color_start . $msg['msg_box1'] . ' (' . ltrim($api_url, '/') . ') ───▶︎ ' . $log_level_color_end . (($this->eqName !== '') ? $this->eqName . ' : ' : '') . (__('Code Erreur', __FILE__)) . ' = ' . $errCode);
 
                 if ($msg['return_result'] === false) {
                     return false;
@@ -360,10 +363,10 @@ class Free_API
                     }
                     $this->close_session();
                     if ($this->getFreeboxOpenSession() === false) {
-                        log::add('Freebox_OS', 'error', ' KO  ' . (__('Impossible de renouveler le Token', __FILE__)));
+                        log::add(Freebox_OS::$logCreate, 'error', ' KO  ' . (__('Impossible de renouveler le Token', __FILE__)));
                         return false;
                     }
-                    log::add('Freebox_OS', $msg['log_level'], $msg['msg_box2'] . ' : ' . $errCode);
+                    log::add(Freebox_OS::$logCreate, $msg['log_level'], $msg['msg_box2'] . ' : ' . $errCode);
                     // La requête initiale n'est pas rejouée.
                     return 'auth_required';
                 } elseif ($msg['return_result'] == 'result') {
@@ -375,7 +378,7 @@ class Free_API
             }
             return $result;
         } catch (Exception $e) {
-            log::add('Freebox_OS', 'error', '[Freebox Request] : ' . $e->getMessage());
+            log::add(Freebox_OS::$logCreate, 'error', '[Freebox Request] : ' . $e->getMessage());
             return false;
         }
     }
@@ -413,6 +416,10 @@ class Free_API
             ),
             'unknown_target' => array(
                 array('url' => array('/airmedia/receivers/'), 'text' => __('Erreur AirMedia : player introuvable (éteint ou hors de portée)', __FILE__)),
+            ),
+            // internal : code absent de la documentation de l'API, renvoyé par la Freebox au hasard pour la liste des players AirMedia (log en debug)
+            'internal' => array(
+                array('url' => array('/airmedia/'), 'text' => __('Erreur AirMedia : erreur interne de la Freebox, players AirMedia indisponibles pour le moment', __FILE__), 'level' => 'Debug'),
             ),
             'auth_required' => array(
                 'text'   => __('[Redémarrage session à cause de l\'erreur]', __FILE__),
@@ -535,7 +542,7 @@ class Free_API
                 $result['log_level']     = $rule['level'] ?? $result['log_level'];
                 $result['return_result'] = $rule['return'] ?? false;
                 if (isset($rule['log'])) {
-                    log::add('Freebox_OS', 'debug', ':fg-warning: ───▶︎ ' . $rule['log'] . ':/fg: : ' . $api_url);
+                    log::add(Freebox_OS::$logCreate, 'debug', ':fg-warning: ───▶︎ ' . $rule['log'] . ':/fg: : ' . $api_url);
                 }
                 break;
             }
@@ -545,7 +552,7 @@ class Free_API
 
     public function close_session()
     {
-        //log::add('Freebox_OS', 'debug', ' OK  ' . (__('Fermeture de la session', __FILE__)));
+        //log::add(Freebox_OS::$logCreate, 'debug', ' OK  ' . (__('Fermeture de la session', __FILE__)));
 
         try {
             // Suppression du challenge.
@@ -561,13 +568,13 @@ class Free_API
             // Récupération du SESSION_TOKEN.
             $session_token = cache::byKey('Freebox_OS::SessionToken');
             if (!is_object($session_token) || $session_token->getValue('') == '') {
-                log::add('Freebox_OS', 'debug', ' OK  ' . __('Aucune session à fermer', __FILE__));
+                log::add(Freebox_OS::$logCreate, 'debug', ' OK  ' . __('Aucune session à fermer', __FILE__));
                 return;
             }
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             }
             $_URL = $this->serveur . '/api/' . $API_version . '/login/logout/';
             $http = new com_http($_URL);
@@ -580,14 +587,14 @@ class Free_API
 
             $result = json_decode($json, true);
             // Log de la réponse brute de la Freebox (" OK  " devant si la fermeture est confirmée)
-            log::add('Freebox_OS', 'debug', ((isset($result['success']) && $result['success'] === true) ? ' OK  ' : '') . '[Freebox Close Session] : ' . $json);
+            log::add(Freebox_OS::$logCreate, 'debug', ((isset($result['success']) && $result['success'] === true) ? ' OK  ' : '') . '[Freebox Close Session] : ' . $json);
             // Analyse du résultat de la fermeture.
             if (isset($result['success']) && $result['success'] === true) {
-                log::add('Freebox_OS', 'debug', ' OK  ' . __('La session avec la FREEBOX est correctement fermée', __FILE__));
+                log::add(Freebox_OS::$logCreate, 'debug', ' OK  ' . __('La session avec la FREEBOX est correctement fermée', __FILE__));
             } elseif (isset($result['error_code']) && $result['error_code'] === 'invalid_session') {
-                log::add('Freebox_OS', 'debug', ' OK  ' . __('La session avec la FREEBOX est déjà fermée ou invalide', __FILE__));
+                log::add(Freebox_OS::$logCreate, 'debug', ' OK  ' . __('La session avec la FREEBOX est déjà fermée ou invalide', __FILE__));
             } else {
-                log::add('Freebox_OS', 'warning', ' KO  ' . __('La fermeture de la session Freebox n’a pas été confirmée', __FILE__));
+                log::add(Freebox_OS::$logCreate, 'warning', ' KO  ' . __('La fermeture de la session Freebox n’a pas été confirmée', __FILE__));
             }
             // Suppression du SESSION_TOKEN.
             $SessionToken = cache::byKey('Freebox_OS::SessionToken');
@@ -596,21 +603,21 @@ class Free_API
             }
             return $json;
         } catch (Exception $e) {
-            log::add('Freebox_OS', 'debug', '[Freebox Close Session] : ' . $e->getCode() . ' ' . (__('ou session déjà fermée', __FILE__)));
+            log::add(Freebox_OS::$logCreate, 'debug', '[Freebox Close Session] : ' . $e->getCode() . ' ' . (__('ou session déjà fermée', __FILE__)));
         }
     }
 
     public function PortForwarding($id, $fonction = "GET", $active = null, $Mac = null, $fields = null, $lan_ip = null)
     {
         $id = strtoupper(str_replace("ether-", "", $id));
-        log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Lecture des ports', __FILE__)) . ' : ' . (__('Adresse Mac', __FILE__)) . ' : ' . $Mac . ' - ' . (__('fonction', __FILE__)) . ' ' . $fonction . ' - ' . (__('action', __FILE__)) . ' ' . $active);
+        log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('Lecture des ports', __FILE__)) . ' : ' . (__('Adresse Mac', __FILE__)) . ' : ' . $Mac . ' - ' . (__('fonction', __FILE__)) . ' ' . $fonction . ' - ' . (__('action', __FILE__)) . ' ' . $active);
 
         if ($fonction == "GET") {
             // Liste des redirections (requête commune universal_get)
             $PortForwarding = $this->universal_get('universalAPI', null, null, 'fw/redir/', true, true, true);
             // Erreur ou retour inattendu (false, chaîne d'erreur, 'service_down'...)
             if (!is_array($PortForwarding)) {
-                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Aucune donnée', __FILE__)));
+                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('Aucune donnée', __FILE__)));
                 return false;
             }
             $result = array();
@@ -644,7 +651,7 @@ class Free_API
                     ));
                 }
             }
-            log::add('Freebox_OS', 'debug', '───▶︎ ' . __('Redirections de ports', __FILE__) . ' : ' . count($result) . ' / ' . count($ports) . ' (MAC : ' . $Mac . ' - IP : ' . ($lan_ip ?: $hostIp) . ')');
+            log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . __('Redirections de ports', __FILE__) . ' : ' . count($result) . ' / ' . count($ports) . ' (MAC : ' . $Mac . ' - IP : ' . ($lan_ip ?: $hostIp) . ')');
             return $result;
         } elseif ($fonction == "PUT") {
             if ($active == 1 || $active == 0) {
@@ -711,7 +718,7 @@ class Free_API
         $API_version = $this->API_version;
         if ($API_version == null) {
             $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-            log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+            log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
         }
         if ($id != null) {
             $id = '/' . $id;
@@ -735,7 +742,7 @@ class Free_API
                 $config_log = 'Traitement de la Mise à jour de l\'id ';
                 break;
             default:
-                log::add('Freebox_OS', 'debug', ' KO  [universal_get] ' . __('Type de requête inconnu', __FILE__) . ' : ' . $update);
+                log::add(Freebox_OS::$logCreate, 'debug', ' KO  [universal_get] ' . __('Type de requête inconnu', __FILE__) . ' : ' . $update);
                 return false;
         }
         $Type_log = array("log_request" => $log_request, "log_result" => $log_result);
@@ -749,7 +756,7 @@ class Free_API
         }
         if (isset($result['success'])) {
             if ($config_log != null && $id != null && $id != '/all' && $log_request == true) {
-                log::add('Freebox_OS', 'debug', '───▶︎:fg-info: ' . $config_log . ' ::/fg: ' . $id);
+                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎:fg-info: ' . $config_log . ' ::/fg: ' . $id);
             }
             if (!isset($result['result'])) {
                 return null;
@@ -799,7 +806,7 @@ class Free_API
                     $config = 'api/' . $API_version . '/' . $_options;
                     $fonction = "POST";
                 }
-                log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Type de requête', __FILE__)) . ' ::/fg: ' . $fonction);
+                log::add(Freebox_OS::$logCreate, 'debug', ':fg-info:───▶︎ ' . (__('Type de requête', __FILE__)) . ' ::/fg: ' . $fonction);
                 $return = $this->fetch('/' . $config, $_options_2, $fonction, $Type_log);
                 return (is_array($return) && isset($return['success'])) ? $return['success'] : $return;
             case 'set_tiles':
@@ -809,7 +816,7 @@ class Free_API
                 break;
         }
         if ($config === null) {
-            log::add('Freebox_OS', 'debug', ' KO  [universal_put] ' . __('Type de requête inconnu', __FILE__) . ' : ' . $update);
+            log::add(Freebox_OS::$logCreate, 'debug', ' KO  [universal_put] ' . __('Type de requête inconnu', __FILE__) . ' : ' . $update);
             return false;
         }
         // Conversion des valeurs 0 / 1 en booléens attendus par la Freebox
@@ -828,7 +835,7 @@ class Free_API
             $return = $this->fetch('/' . $config . $nodeId . '/' . $id, $parametre, "PUT", $Type_log);
         } else {
             if ($config_log != null) {
-                log::add('Freebox_OS', 'debug', '───▶︎ ' . $config_log . ' ' . (__('avec la valeur', __FILE__)) . ' : ' . $parametre);
+                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . $config_log . ' ' . (__('avec la valeur', __FILE__)) . ' : ' . $parametre);
             }
             $requet = ($cmd_config != null) ? array($cmd_config => $parametre) : null;
             $return = $this->fetch('/' . $config . '/', $requet, $fonction, $Type_log);

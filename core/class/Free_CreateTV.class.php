@@ -24,15 +24,22 @@ class Free_CreateTV
     {
         $logicalinfo = Freebox_OS::getlogicalinfo();
         $templatecore_V4  = 'core::';
-        switch ($create) {
-            default:
-                Free_CreateTV::createTV_player($logicalinfo, $templatecore_V4);
-                break;
+        // Recherche des Players : détails dans le log Freebox_OS::LOG_EQ (création des commandes comprise)
+        $previousLog = Freebox_OS::$logCreate;
+        Freebox_OS::$logCreate = Freebox_OS::LOG_EQ;
+        try {
+            switch ($create) {
+                default:
+                    Free_CreateTV::createTV_player($logicalinfo, $templatecore_V4);
+                    break;
+            }
+        } finally {
+            Freebox_OS::$logCreate = $previousLog;
         }
     }
     private static function createTV_player($logicalinfo, $templatecore_V4)
     {
-        log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: ' . $logicalinfo['playerName'] . ' ──');
+        log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: ' . $logicalinfo['playerName'] . ' ──');
         $Free_API = new Free_API();
         $TemplatePlayer = 'Freebox_OS::Player';
         $order = 0;
@@ -48,7 +55,7 @@ class Free_CreateTV
                     } else {
                         $_devicename = $Equipement['device_name'];
                     }
-                    log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Configuration du player', __FILE__)) . ' : ' . $nb_player . ' - ' . $_devicename);
+                    log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ ' . (__('Configuration du player', __FILE__)) . ' : ' . $nb_player . ' - ' . $_devicename);
                     $player_ID = $_mac;
                     $player_STATE = 'KO';
                     $player_API_VERSION = '_';
@@ -69,13 +76,13 @@ class Free_CreateTV
                         }
                         $player_ID = $Equipement['id'];
                         if (is_array($results_playerID) && isset($results_playerID['power_state'])) {
-                            log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-info:' . __('État du player', __FILE__) . ' ::/fg: ' . $results_playerID['power_state']);
+                            log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ :fg-info:' . __('État du player', __FILE__) . ' ::/fg: ' . $results_playerID['power_state']);
                             if ($results_playerID['power_state'] == 'running' || $results_playerID['power_state'] == 'standby') {
                                 $player_STATE = 'OK';
                             }
                             $player_ID_MAC = 'ID';
                         }
-                        log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . __('Player', __FILE__) . ' : ' . $_devicename . ' -- Id : ' . $Equipement['id'] . ':/fg:: ' . $player_log . '[  ' . $player_STATE . '  ]');
+                        log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . __('Player', __FILE__) . ' : ' . $_devicename . ' -- Id : ' . $Equipement['id'] . ':/fg:: ' . $player_log . '[  ' . $player_STATE . '  ]');
                         $Player_config = array(
                             "player_ID_MAC" =>  $player_ID_MAC,
                             "player_API_VERSION" => $player_API_VERSION,
@@ -127,10 +134,10 @@ class Free_CreateTV
                             $EqLogic->AddCommand(__('Mute Off', __FILE__), 'muteOff', 'action', 'other', 'core::toggleLine', null, 'SWITCH_OFF', 1,  $Mute, 'mute', 0, $iconmuteoff, 1, null, null, $order++, '0', true, 'never', null, true, null, null, null, null, null, null, null, null);
                             $EqLogic->AddCommand(__('Redémarrage', __FILE__), 'reboot', 'action', 'other',  $templatecore_V4 . 'line', null, null, 1, 'default', 'default', 0, $iconReboot, true, 'default', 'default',   $order++, '0', true, null, null, true, null, null, null, null, null, null, true, null, null, null, null, null, null, null, null, null, null);
                             if (config::byKey('TYPE_FREEBOX_MODE', 'Freebox_OS') == 'router') {
-                                log::add('Freebox_OS', 'debug', '|:fg-success: ───▶︎ ' . (__('BOX EN MODE ROUTER : Création de la commande Adresse IPV4 du player', __FILE__)) . ':/fg:');
+                                log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-success: ───▶︎ ' . (__('BOX EN MODE ROUTER : Création de la commande Adresse IPV4 du player', __FILE__)) . ':/fg:');
                                 $EqLogic->AddCommand(__('Adresse IPV4 du player', __FILE__), 'addr', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
                             } else {
-                                log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . (__('BOX EN MODE BRIDGE : Pas de création de la commande Adresse IPV4 du player', __FILE__)) . ':/fg:');
+                                log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . (__('BOX EN MODE BRIDGE : Pas de création de la commande Adresse IPV4 du player', __FILE__)) . ':/fg:');
                             }
                         }
                     } else {
@@ -143,7 +150,7 @@ class Free_CreateTV
                         if (!is_object($EqLogic)) {
                             continue;
                         }
-                        log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . (__('Aucune info supplémentaire disponible pour le player ou absence d\'ID', __FILE__)) . ':/fg:');
+                        log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . (__('Aucune info supplémentaire disponible pour le player ou absence d\'ID', __FILE__)) . ':/fg:');
                     }
                     $order = 0;
                     $EqLogic->AddCommand(__('Mac', __FILE__), 'mac', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
@@ -151,18 +158,18 @@ class Free_CreateTV
                     $EqLogic->AddCommand(__('Disponible sur le réseau', __FILE__), 'reachable', 'info', 'binary', null, null, null, 1, 'default', 'default', 0, null, 1, 'default', 'default', $order++, '0', false, false);
                     $EqLogic->AddCommand(__('Disponible depuis le', __FILE__), 'last_time_reachable', 'info', 'string', null, null, null, 1, 'default', 'default', 0, null, 1, 'default', 'default', $order++, '0', false, false);
                     $EqLogic->AddCommand(__('API Disponible', __FILE__), 'api_available', 'info', 'binary', null, null, null, 1, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
-                    log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Fin de la configuration du player', __FILE__)) . ' : ' . $nb_player . ' / ' . $_devicename);
+                    log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ ' . (__('Fin de la configuration du player', __FILE__)) . ' : ' . $nb_player . ' / ' . $_devicename);
                     $nb_player++;
                 }
             } else {
-                log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . (__('Pas de', __FILE__)) . ' ' . $logicalinfo['playerName'] . ' ' . (__('sur votre box', __FILE__)) . ':/fg:');
+                log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . (__('Pas de', __FILE__)) . ' ' . $logicalinfo['playerName'] . ' ' . (__('sur votre box', __FILE__)) . ':/fg:');
             }
         }
-        log::add('Freebox_OS', 'debug', '└────────────────────');
+        log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
     }
     private static function listTV_player($logicalinfo, $templatecore_V4)
     {
-        log::add('Freebox_OS', 'debug', '┌── :fg-success:' . (__('Début de création de la liste des chaines TV', __FILE__)) . ' ::/fg: ' . ' ──');
+        log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création de la liste des chaines TV', __FILE__)) . ' ::/fg: ' . ' ──');
         $Free_API = new Free_API();
         $result = $Free_API->universal_get('universalAPI', null, null, 'tv/channels/', true, true, true);
         $list = null;
@@ -177,7 +184,7 @@ class Free_CreateTV
                 }
             }
         }
-        log::add('Freebox_OS', 'debug', '└────────────────────');
+        log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
         return $list;
     }
 }

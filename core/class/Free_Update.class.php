@@ -27,6 +27,7 @@ class Free_Update
             //log::add('Freebox_OS', 'debug', '│ Connexion sur la freebox pour mise à jour de : ' . $logicalId_name);
         }
         $Free_API = new Free_API();
+        $Free_API->eqName = is_object($logicalId_eq) ? $logicalId_eq->getName() : '';
         $updated = null; // retour de la box pour 'planning' (fenêtre planning), null sinon
 
         if ($logicalId_eq->getconfiguration('type') == 'parental' || $logicalId_eq->getConfiguration('type') == 'player'  || $logicalId_eq->getConfiguration('type') == 'freeplug' || $logicalId_eq->getConfiguration('type') == 'VM') {
@@ -36,8 +37,9 @@ class Free_Update
         }
         switch ($update) {
             case 'airmedia':
-                // Rafraîchir : players relus sur la box ; autres commandes : choix mémorisé ou envoi (Start / Stop), sans relecture
+                // Rafraîchir : players relus sur la box (le cron les reprend du cache) ; autres commandes : choix mémorisé ou envoi (Start / Stop), sans relecture
                 if ($logicalId == 'refresh') {
+                    Free_Refresh::airmedia_receivers($logicalId_eq, $Free_API, true);
                     Free_Refresh::RefreshInformation($logicalId_eq->getId());
                     log::add('Freebox_OS', 'debug', '└─────────');
                 } else {
@@ -237,6 +239,7 @@ class Free_Update
     public static function airmedia_upload($_eqLogic, $_file, $_name)
     {
         $Free_API = new Free_API();
+        $Free_API->eqName = $_eqLogic->getName();
         self::airmedia_cleanup($_eqLogic, $Free_API, true);
         // Premier disque de la Freebox (première partition montée)
         $disks = self::airmedia_disks($Free_API);

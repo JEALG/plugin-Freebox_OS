@@ -57,12 +57,12 @@ class Free_WS
             $events = self::getEvents();
             if (empty($events)) {
                 // Aucun événement compatible avec la box : inutile d'ouvrir la connexion
-                log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Aucun événement compatible avec la box', __FILE__));
+                log::add(Freebox_OS::LOG_WS, 'debug', '[WebSocket] ' . __('Aucun événement compatible avec la box', __FILE__));
                 return;
             }
             $ws->connect(self::getSessionToken());
             $ws->send(json_encode(array('action' => 'register', 'events' => $events)));
-            log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Connecté, abonnement aux événements', __FILE__) . ' : ' . implode(', ', $events));
+            log::add(Freebox_OS::LOG_WS, 'debug', '[WebSocket] ' . __('Connecté, abonnement aux événements', __FILE__) . ' : ' . implode(', ', $events));
             $connectedAt = time();
             self::saveStatus(true, $connectedAt, $events);
             // (Re)connexion : rafraîchissement complet des équipements réseau pour rattraper les événements manqués pendant la coupure
@@ -75,12 +75,13 @@ class Free_WS
             while (true) {
                 // Arrêt demandé par Freebox_OS::cronDaemon (stop) : sortie propre (sans kill du processus)
                 if (Freebox_OS::cronDaemon('Freebox_WebSocket', 'stopRequested')) {
-                    log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Arrêt demandé', __FILE__));
+                    log::add(Freebox_OS::LOG_WS, 'debug', '[WebSocket] ' . __('Arrêt demandé', __FILE__));
                     break;
                 }
                 $message = $ws->receive(5);
                 if ($message !== null) {
-                    log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Reçu', __FILE__) . ' : ' . str_replace(array("\r", "\n"), ' ', $message));
+                    // Messages reçus de la box : comme tout le WebSocket, log à part Freebox_OS::LOG_WS (même niveau de log que le plugin, listé dans les logs du plugin)
+                    log::add(Freebox_OS::LOG_WS, 'debug', '[WebSocket] ' . __('Reçu', __FILE__) . ' : ' . str_replace(array("\r", "\n"), ' ', $message));
                     // "one json per line" : un message peut contenir plusieurs lignes JSON
                     foreach (explode("\n", $message) as $line) {
                         $line = trim($line);
@@ -91,7 +92,7 @@ class Free_WS
                         if (is_array($data)) {
                             self::handle($data);
                         } else {
-                            log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Message non JSON ignoré', __FILE__) . ' : ' . $line);
+                            log::add(Freebox_OS::LOG_WS, 'debug', '[WebSocket] ' . __('Message non JSON ignoré', __FILE__) . ' : ' . $line);
                         }
                     }
                 }
@@ -109,7 +110,7 @@ class Free_WS
                 }
             }
         } catch (Throwable $e) {
-            log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Déconnecté', __FILE__) . ' : ' . $e->getMessage());
+            log::add(Freebox_OS::LOG_WS, 'debug', '[WebSocket] ' . __('Déconnecté', __FILE__) . ' : ' . $e->getMessage());
             self::saveStatus(false, null, array(), $e->getMessage());
         }
         $ws->close();
@@ -129,10 +130,10 @@ class Free_WS
                 continue;
             }
             try {
-                log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Resynchronisation après connexion', __FILE__) . ' : ' . $eqLogic->getName());
+                log::add(Freebox_OS::LOG_WS, 'debug', '[WebSocket] ' . __('Resynchronisation après connexion', __FILE__) . ' : ' . $eqLogic->getName());
                 Free_Refresh::RefreshInformation($eqLogic->getId());
             } catch (Throwable $e) {
-                log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Resynchronisation impossible', __FILE__) . ' : ' . $e->getMessage());
+                log::add(Freebox_OS::LOG_WS, 'debug', '[WebSocket] ' . __('Resynchronisation impossible', __FILE__) . ' : ' . $e->getMessage());
             }
         }
     }
@@ -198,7 +199,7 @@ class Free_WS
         $action = $data['action'] ?? '';
         if ($action === 'register') {
             if (($data['success'] ?? false) === true) {
-                log::add('Freebox_OS', 'debug', ' OK  [WebSocket] ' . __('Abonnement accepté', __FILE__));
+                log::add(Freebox_OS::LOG_WS, 'debug', ' OK  [WebSocket] ' . __('Abonnement accepté', __FILE__));
             } else {
                 // Session refusée : on force la vérification du token à la prochaine connexion
                 cache::delete('Freebox_OS::SessionCheck');
@@ -222,10 +223,10 @@ class Free_WS
                 break;
             case 'vm_disk_task_done':
                 // Fin d'une tâche disque (création / redimensionnement) : le résultat ne contient pas l'id de la VM
-                log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Tâche disque VM terminée', __FILE__) . ' : ' . ($result['type'] ?? '') . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+                log::add(Freebox_OS::LOG_WS, 'debug', '[WebSocket] ' . __('Tâche disque VM terminée', __FILE__) . ' : ' . ($result['type'] ?? '') . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
                 break;
             default:
-                log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Événement non géré', __FILE__) . ' : ' . $event);
+                log::add(Freebox_OS::LOG_WS, 'debug', '[WebSocket] ' . __('Événement non géré', __FILE__) . ' : ' . $event);
         }
     }
 
@@ -256,7 +257,8 @@ class Free_WS
     // Nouveau nom de commande d'après le nom Freebox (mêmes règles que le scan), ou null si inchangé
     private static function networkCmdName($eqLogic, $cmd, $host, $mac)
     {
-        $name = trim(Free_CreateEq::cleanHostName($host['primary_name'] ?? ''));
+        // Nom de l'appareil (nom de remplacement si primary_name est vide)
+        $name = Free_CreateEq::hostName($host, Freebox_OS::LOG_WS);
         if ($name === '') {
             return null;
         }
@@ -285,7 +287,7 @@ class Free_WS
     private static function updateLanHost($host, $reachableEvent, $data = array())
     {
         if (empty($host['id'])) {
-            log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Événement réseau sans identifiant d\'appareil, ignoré', __FILE__) . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            log::add(Freebox_OS::LOG_WS, 'debug', '[WebSocket] ' . __('Événement réseau sans identifiant d\'appareil, ignoré', __FILE__) . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             return;
         }
         // Entrée fantôme de la box (MAC 00:00:00:00:00:00, sans nom) : ignorée sans message
@@ -310,7 +312,7 @@ class Free_WS
         foreach (array($logicalinfo['networkID'], $logicalinfo['networkwifiguestID']) as $eqLogicalId) {
             $eqLogic = eqLogic::byLogicalId($eqLogicalId, 'Freebox_OS');
             if (!is_object($eqLogic) || !$eqLogic->getIsEnable()) {
-                log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Équipement absent ou désactivé', __FILE__) . ' : ' . $eqLogicalId);
+                log::add(Freebox_OS::LOG_WS, 'debug', '[WebSocket] ' . __('Équipement absent ou désactivé', __FILE__) . ' : ' . $eqLogicalId);
                 continue;
             }
             $cmd = $eqLogic->getCmd('info', $host['id']);
@@ -327,7 +329,7 @@ class Free_WS
             if ($eqLogic->getConfiguration('UpdateName') != 1) {
                 $newName = self::networkCmdName($eqLogic, $cmd, $host, $mac);
                 if ($newName !== null) {
-                    log::add('Freebox_OS', 'debug', ':fg-info:[WebSocket]:/fg: ' . __('Nom différent sur la Freebox', __FILE__) . ' : ' . $cmd->getName() . ' ───▶︎ ' . $newName);
+                    log::add(Freebox_OS::LOG_WS, 'debug', ':fg-info:[WebSocket]:/fg: ' . __('Nom différent sur la Freebox', __FILE__) . ' : ' . $cmd->getName() . ' ───▶︎ ' . $newName);
                     $cmd->setName($newName);
                     $save = true;
                 }
@@ -369,11 +371,11 @@ class Free_WS
                 // Commande masquée / affichée : widget rafraîchi même si l'ordre ne change pas
                 Free_Refresh::sortNetworkCmds($eqLogic, array($host['id'] => $active), false, $visibilityChanged);
             }
-            log::add('Freebox_OS', 'debug', ':fg-info:[WebSocket]:/fg::fg-success: ' . ($host['primary_name'] ?? $host['id']) . ' ::/fg:  ' . ($active ? __('connecté', __FILE__) : __('déconnecté', __FILE__)) . ($ipv4 !== null ? ' (' . $ipv4 . ')' : '') . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            log::add(Freebox_OS::LOG_WS, 'debug', ':fg-info:[WebSocket]:/fg::fg-success: ' . ($host['primary_name'] ?? $host['id']) . ' ::/fg:  ' . ($active ? __('connecté', __FILE__) : __('déconnecté', __FILE__)) . ($ipv4 !== null ? ' (' . $ipv4 . ')' : '') . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         }
         if (!$found) {
             // Appareil sans commande (nouvel appareil, ou équipement désactivé) : pas de création automatique
-            log::add('Freebox_OS', 'info', '[WebSocket] ' . __('Nouvel appareil détecté, lancer Recherche des commandes pour les appareils connectés et/ou Appareils connectés Wifi Invité', __FILE__) . ' : ' . ($host['primary_name'] ?? '') . ' (' . $host['id'] . ')' . ($ipv4 !== null ? ' - ' . $ipv4 : '') . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            log::add(Freebox_OS::LOG_WS, 'info', '[WebSocket] ' . __('Nouvel appareil détecté, lancer Recherche des commandes pour les appareils connectés et/ou Appareils connectés Wifi Invité', __FILE__) . ' : ' . ($host['primary_name'] ?? '') . ' (' . $host['id'] . ')' . ($ipv4 !== null ? ' - ' . $ipv4 : '') . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         }
     }
 
@@ -388,13 +390,13 @@ class Free_WS
         $eqLogic = eqLogic::byLogicalId('VM_' . $vm['id'], 'Freebox_OS');
         if (!is_object($eqLogic)) {
             // VM sans équipement : pas de création automatique
-            log::add('Freebox_OS', 'info', '[WebSocket] ' . __('Nouvelle VM détectée, Relancer le Scan - équipements standards', __FILE__) . ' : ID ' . $vm['id'] . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            log::add(Freebox_OS::LOG_WS, 'info', '[WebSocket] ' . __('Nouvelle VM détectée, Relancer le Scan - équipements standards', __FILE__) . ' : ID ' . $vm['id'] . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             return;
         }
         if (!$eqLogic->getIsEnable()) {
             return;
         }
-        log::add('Freebox_OS', 'debug', '[WebSocket] VM ' . $eqLogic->getName() . ' : ' . ($vm['status'] ?? '') . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        log::add(Freebox_OS::LOG_WS, 'debug', '[WebSocket] VM ' . $eqLogic->getName() . ' : ' . ($vm['status'] ?? '') . ' - JSON : ' . json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         // Pas de GET vm/{id} : mise à jour directe des commandes info avec les valeurs reçues (ex. status)
         foreach ($vm as $logicalId => $value) {
             if ($logicalId === 'id' || is_array($value)) {

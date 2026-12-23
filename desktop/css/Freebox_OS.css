@@ -113,6 +113,17 @@
 .fbx-widget .btn.fbx-warning, .fbx-widget .btn.fbx-warning *,
 #div_displayObject .fbx-widget .btn.fbx-warning, #div_displayObject .fbx-widget .btn.fbx-warning:hover { color: rgb(255, 255, 255) !important; }
 
+/* ---------- Widget universel : touches (télécommande du player) ---------- */
+/* Écran au-dessus des touches : chaîne en cours, ou chiffres en cours de saisie (fbx-typing, en vert) */
+.fbx-widget .fbx-screen { min-height: 26px; padding: 4px 8px; border-radius: 4px; background: rgba(var(--contrast-color, 205, 205, 205), .1); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
+.fbx-widget .fbx-screen.fbx-typing { color: rgb(150, 201, 39); font-size: 16px; font-weight: bold; letter-spacing: 2px; }
+/* Grille de touches : nombre de colonnes donné par le widget (variable --fbx-cols), touches de même taille */
+.fbx-widget .fbx-keys { display: grid; grid-template-columns: repeat(var(--fbx-cols, 3), minmax(0, 1fr)); gap: 4px; }
+.fbx-widget .fbx-keys > .btn { min-width: 0; padding: 5px 0; }
+.fbx-widget .fbx-keys > .fbx-key-empty { display: block; }
+/* Touche à deux états (ex. mute) : icône en rouge quand l'état est actif */
+.fbx-widget .fbx-keys > .btn.fbx-on i, #div_displayObject .fbx-widget .fbx-keys > .btn.fbx-on i { color: rgb(220, 70, 60) !important; }
+
 /* ---------- Widget universel : listes dépliables (appareils, vacances, pauses planifiées...) ---------- */
 /* Ligne de titre : icône, libellé et flèche à gauche, nombre d'éléments à droite ; clic = déplier */
 .fbx-widget .fbx-group { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; }
