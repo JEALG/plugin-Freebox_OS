@@ -36,12 +36,12 @@ class Free_Update
         }
         switch ($update) {
             case 'airmedia':
-                if ($logicalId != 'refresh') {
-                    Free_Update::update_airmedia($logicalId, $logicalId_eq, $Free_API, $_options);
-                }
-                if ($logicalId != 'media' && $logicalId != 'password') {
+                // Rafraîchir : players relus sur la box ; autres commandes : choix mémorisé ou envoi (Start / Stop), sans relecture
+                if ($logicalId == 'refresh') {
                     Free_Refresh::RefreshInformation($logicalId_eq->getId());
                     log::add('Freebox_OS', 'debug', '└─────────');
+                } else {
+                    Free_Update::update_airmedia($logicalId, $logicalId_eq, $Free_API, $_options);
                 }
                 break;
             case 'connexion':
@@ -62,7 +62,7 @@ class Free_Update
                 break;
             case 'LCD':
                 if ($logicalId != 'refresh') {
-                    Free_Update::update_LCD($logicalId, $Free_API, $_options);
+                    $updated = Free_Update::update_LCD($logicalId, $logicalId_eq, $Free_API, $_options);
                 }
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
@@ -76,7 +76,7 @@ class Free_Update
                 if ($logicalId != 'refresh') {
                     $updated = Free_Update::update_parental($logicalId, $logicalId_eq, $Free_API, $_options, $_cmd);
                 }
-                cache::delete('Freebox_OS::parental_refresh::' . $logicalId_eq->getId()); // action ou « Rafraîchir » : profil relu
+                cache::delete('Freebox_OS::parental_refresh::' . $logicalId_eq->getId()); // action ou "Rafraîchir" : profil relu
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'phone':
@@ -92,7 +92,7 @@ class Free_Update
             case 'management':
                 $typerefresh = Free_Update::update_management($logicalId, $logicalId_eq, $Free_API, $_options);
                 if ($logicalId == 'start' || $logicalId == 'refresh') {
-                    // « Modifier Appareil » ou « Rafraîchir » : listes, IP fixes et profils parentaux relus, widget redessiné
+                    // "Modifier Appareil" ou "Rafraîchir" : listes, IP fixes et profils parentaux relus, widget redessiné
                     Free_Refresh::RefreshInformation($logicalId_eq->getId(), $typerefresh);
                 }
                 if ($typerefresh === '_UPDATE') {
@@ -115,6 +115,10 @@ class Free_Update
                 Free_Update::update_system($logicalId, $Free_API, $_options);
                 if ($logicalId != 'reboot') {
                     Free_Refresh::RefreshInformation($logicalId_eq->getId());
+                }
+                // Langue : widget redessiné avec la langue relue sur la box (sans changement de l'info, la liste garderait le choix et le drapeau l'ancienne langue)
+                if ($logicalId == 'avalaible') {
+                    $logicalId_eq->refreshWidget();
                 }
                 break;
             case 'VM':
@@ -141,54 +145,190 @@ class Free_Update
 
     private static function update_airmedia($logicalId, $logicalId_eq, $Free_API, $_options)
     {
-        $logicalinfo = Freebox_OS::getlogicalinfo();
-        //$result = $Free_API->universal_get('universalAPI', null, null, 'airmedia/receivers', true, true, null);
+        // Choix mémorisés dans le cache (un par équipement, sans limite de durée) : commande action => clé du choix et option reçue (select / message)
+        $actions = array(
+            'receivers'  => array('receiver', 'select'),
+            'media_type' => array('media_type', 'select'),
+            'media'      => array('media', 'message'),
+            'password'   => array('password', 'message'),
+        );
+        $cacheKey = 'Freebox_OS::airmedia_choice::' . $logicalId_eq->getId();
+        $choices = cache::byKey($cacheKey)->getValue(array());
+        if (!is_array($choices)) {
+            $choices = array();
+        }
+        if (isset($actions[$logicalId])) {
+            list($key, $optionName) = $actions[$logicalId];
+            $choices[$key] = trim((string) ($_options[$optionName] ?? ''));
+            cache::set($cacheKey, $choices, 0);
+            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Choix mémorisé', __FILE__)) . ' ::/fg: ' . $key . ' = ' . (($key === 'password' && $choices[$key] !== '') ? '********' : $choices[$key]));
+            // Player choisi : liste "Choix du Media" de ce player (players du cache) ; widget redessiné après Lecture / Arrêt (choix locaux dans le widget)
+            if ($logicalId === 'receivers') {
+                Free_Refresh::airmedia_receivers($logicalId_eq, $Free_API, false, false);
+            }
+            return;
+        }
+        // Serveur AirMedia de la Freebox : activation / désactivation, mot de passe (vide = aucun mot de passe), puis état relu
+        if ($logicalId === 'server_enabledOn' || $logicalId === 'server_enabledOff' || $logicalId === 'server_password') {
+            $config = ($logicalId === 'server_password') ? array('password' => trim((string) ($_options['message'] ?? ''))) : array('enabled' => ($logicalId === 'server_enabledOn'));
+            $Free_API->universal_put(null, 'universal_put', null, null, 'airmedia/config/', 'PUT', $config);
+            Free_Refresh::airmedia_config($logicalId_eq, $Free_API);
+            return;
+        }
+        if ($logicalId !== 'start' && $logicalId !== 'stop') {
+            return;
+        }
+        $receiver = $choices['receiver'] ?? '';
+        $mediaType = $choices['media_type'] ?? '';
+        $media = $choices['media'] ?? '';
+        log::add('Freebox_OS', 'debug', '│ ' . (__('Player', __FILE__)) . ' : ' . $receiver . ' -- ' . (__('Média type', __FILE__)) . ' : ' . $mediaType . ' -- ' . (__('Média', __FILE__)) . ' : ' . $media . ' -- Action : ' . $logicalId);
+        if ($receiver === '' || $mediaType === '') {
+            log::add('Freebox_OS', 'error', '[AirMedia] ' . (__('Impossible d\'envoyer la demande, les paramètres sont incomplets Player', __FILE__)) . ' : ' . $receiver . ' -- Media type : ' . $mediaType);
+            return;
+        }
+        $parameter = array('action' => $logicalId, 'media_type' => $mediaType);
+        if ($logicalId === 'start') {
+            if ($media === '') {
+                log::add('Freebox_OS', 'error', '[AirMedia] ' . (__('Impossible d\'envoyer la demande, Pas de média', __FILE__)));
+                return;
+            }
+            // Fichier du disque de la Freebox (chemin en clair, commence par /) : photo = chemin encodé en base64 (API),
+            // vidéo = adresse du relais Jeedom (core/php/airmedia.php), l'API demandant une URL pour une vidéo
+            $parameter['media'] = $media;
+            if (substr($media, 0, 1) === '/') {
+                $parameter['media'] = ($mediaType === 'photo') ? base64_encode($media) : self::airmedia_share($media);
+            }
+            if (($choices['password'] ?? '') !== '') {
+                $parameter['password'] = $choices['password'];
+            }
+        }
+        // Nom du player dans l'adresse (ex. "Freebox Player") : encodé
+        $Free_API->universal_put($parameter, 'universal_put', null, null, 'airmedia/receivers/' . rawurlencode($receiver) . '/', 'POST', $parameter);
+        // Arrêt : fichier envoyé depuis le widget supprimé de la Freebox
+        if ($logicalId === 'stop') {
+            self::airmedia_cleanup($logicalId_eq, $Free_API, true);
+        }
+        // Widget redessiné avec les choix envoyés
+        $logicalId_eq->refreshWidget();
+    }
 
-        foreach ($logicalId_eq->getCmd('info') as $Cmd) {
-            if (is_object($Cmd)) {
-                if ($Cmd->getLogicalId() == 'receivers_info') {
-                    if ($logicalId == 'receivers') {
-                        $logicalId_eq->checkAndUpdateCmd($Cmd->getLogicalId(), $_options['select']);
-                        //log::add('Freebox_OS', 'debug', '│ Airmedia Player choisi : ' . $_options['select']);
-                    }
-                    $receivers_value = $Cmd->execCmd();
-                } else if ($Cmd->getLogicalId() == "media_type_info") {
-                    if ($logicalId == 'media_type') {
-                        $logicalId_eq->checkAndUpdateCmd($Cmd->getLogicalId(), $_options['select']);
-                        //log::add('Freebox_OS', 'debug', '│ Type de média choisi : ' . $_options['select']);
-                    }
-                    $media_type_value = $Cmd->execCmd();
-                } else if ($Cmd->getLogicalId() == "media_info") {
-                    if ($logicalId == 'media') {
-                        $logicalId_eq->checkAndUpdateCmd($Cmd->getLogicalId(), $_options['message']);
-                        //log::add('Freebox_OS', 'debug', '│ URL choisi : ' . $_options['message']);
-                    }
-                    $media_value = $Cmd->execCmd();
-                } else if ($Cmd->getLogicalId() == "password_info") {
-                    if ($logicalId == 'password') {
-                        $logicalId_eq->checkAndUpdateCmd($Cmd->getLogicalId(), $_options['message']);
-                        //log::add('Freebox_OS', 'debug', '│ Mot de passe choisi : ' . $_options['message']);
-                    }
-                    $password_value = $Cmd->execCmd();
+    /** AirMedia : dossier des fichiers envoyés depuis le widget, à la racine du premier disque de la Freebox */
+    const AIRMEDIA_DIR = 'Jeedom AirMedia';
+    /** AirMedia : durée de vie d'un fichier envoyé et d'une adresse du relais (secondes) */
+    const AIRMEDIA_DELAY = 10800;
+
+    /**
+     * AirMedia : adresse du relais Jeedom pour une vidéo du disque de la Freebox ($_path en clair), jeton valable AIRMEDIA_DELAY.
+     * Adresse interne de Jeedom (Réglages > Système > Configuration > Réseaux) : le player doit pouvoir la joindre.
+     */
+    private static function airmedia_share($_path)
+    {
+        $token = bin2hex(random_bytes(16));
+        cache::set('Freebox_OS::airmedia_share::' . $token, array('path' => base64_encode($_path)), self::AIRMEDIA_DELAY);
+        $url = network::getNetworkAccess('internal') . '/plugins/Freebox_OS/core/php/airmedia.php?token=' . $token;
+        log::add('Freebox_OS', 'debug', '│ ' . (__('Relais Jeedom pour la vidéo', __FILE__)) . ' : ' . $_path . ' ───▶︎ ' . $url);
+        return $url;
+    }
+
+    /**
+     * AirMedia : envoi d'un fichier ($_file, nom $_name) dans le dossier AIRMEDIA_DIR du premier disque de la Freebox (WebSocket, Free_WS::upload).
+     * Le fichier envoyé précédemment est supprimé avant (un seul fichier envoyé à la fois). Renvoie le chemin en clair du fichier sur la Freebox.
+     */
+    public static function airmedia_upload($_eqLogic, $_file, $_name)
+    {
+        $Free_API = new Free_API();
+        self::airmedia_cleanup($_eqLogic, $Free_API, true);
+        // Premier disque de la Freebox (première partition montée)
+        $disks = self::airmedia_disks($Free_API);
+        if (empty($disks)) {
+            throw new Exception(__('Aucun disque disponible sur la Freebox', __FILE__));
+        }
+        $disk = $disks[0]['clear'];
+        // Dossier des envois, créé s'il n'existe pas
+        $found = false;
+        foreach ((array) self::airmedia_ls($Free_API, base64_encode($disk), true) as $item) {
+            if (($item['name'] ?? '') === self::AIRMEDIA_DIR) {
+                $found = true;
+                break;
+            }
+        }
+        if (!$found) {
+            $mkdir = array('parent' => base64_encode($disk), 'dirname' => self::AIRMEDIA_DIR);
+            $Free_API->universal_put($mkdir, 'universal_put', null, null, 'fs/mkdir/', 'POST', $mkdir);
+        }
+        $dir = rtrim($disk, '/') . '/' . self::AIRMEDIA_DIR;
+        $name = preg_replace('#[/\\\\\x00-\x1f]#', '_', basename((string) $_name));
+        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Envoi du fichier sur la Freebox', __FILE__)) . ' ::/fg: ' . $dir . '/' . $name . ' (' . round(filesize($_file) / 1048576, 1) . ' Mo)');
+        Free_WS::upload($_file, $dir, $name);
+        cache::set('Freebox_OS::airmedia_upload::' . $_eqLogic->getId(), array('path' => $dir . '/' . $name, 'time' => time()), 0);
+        return $dir . '/' . $name;
+    }
+
+    /**
+     * AirMedia : contenu d'un dossier du disque de la Freebox ($_path en base64), fichiers cachés exclus, $_onlyFolder : dossiers seulement.
+     * API v15 et plus : liste dans result.entries, suite de la liste avec result.cursor ; avant : liste directement dans result.
+     * Renvoie la liste des FileInfo, ou null si la box refuse la lecture (droit "Accès au gestionnaire de fichiers" de l'application).
+     */
+    public static function airmedia_ls($Free_API, $_path, $_onlyFolder = false)
+    {
+        $entries = array();
+        $cursor = '';
+        for ($page = 0; $page < 20; $page++) {
+            $result = $Free_API->universal_get('universalAPI', null, null, 'fs/ls/' . $_path . '?removeHidden=1&limit=500' . ($_onlyFolder ? '&onlyFolder=1' : '') . (($cursor !== '') ? '&cursor=' . rawurlencode($cursor) : ''), true, true, null);
+            if ($result === null) {
+                break; // dossier vide
+            }
+            if (!is_array($result)) {
+                return null;
+            }
+            if (!isset($result['entries'])) {
+                return array_merge($entries, $result); // ancienne API : liste directe
+            }
+            $entries = array_merge($entries, (array) $result['entries']);
+            $cursor = (string) ($result['cursor'] ?? '');
+            if ($cursor === '' || empty($result['entries'])) {
+                break;
+            }
+        }
+        return $entries;
+    }
+
+    /**
+     * AirMedia : disques de la Freebox (partitions montées, API storage/disk) : name (libellé), path (point de montage en base64), clear (en clair).
+     * La racine du système de fichiers (fs/ls sur /) ne liste pas les disques.
+     */
+    public static function airmedia_disks($Free_API)
+    {
+        $disks = array();
+        $result = $Free_API->universal_get('universalAPI', null, null, 'storage/disk', true, true, null);
+        foreach ((is_array($result) ? $result : array()) as $disk) {
+            foreach ((array) ($disk['partitions'] ?? array()) as $partition) {
+                if (empty($partition['path']) || (isset($partition['state']) && $partition['state'] !== 'mounted')) {
+                    continue;
                 }
+                $clear = base64_decode((string) $partition['path']);
+                $disks[] = array('name' => ($partition['label'] ?? '') !== '' ? $partition['label'] : trim($clear, '/'), 'path' => (string) $partition['path'], 'clear' => $clear);
             }
         }
-        if ($logicalId == 'start' || $logicalId == 'stop') {
-            $Parameter["media_type"] =  $media_type_value;
-            $Parameter["media"] = $media_value;
-            $Parameter["password"] = $password_value;
-            $Parameter["action"] = $logicalId;
-            log::add('Freebox_OS', 'debug', '│ ' . (__('Player', __FILE__)) . ' : ' . $receivers_value . ' -- ' . (__('Média type', __FILE__)) . ' : ' . $media_type_value . ' -- ' . (__('Média', __FILE__)) . ' : ' . $media_value . ' -- ' . (__('Mot de Passe', __FILE__)) . ' : ' . $password_value . ' -- Action : ' . $logicalId);
-            if ($media_type_value == NULL || $receivers_value == NULL) {
-                log::add('Freebox_OS', 'error', '[AirPlay] ' . (__('Impossible d\'envoyer la demande, les paramètres sont incomplets Player', __FILE__)) . ' : ' . $receivers_value . '-- Media type : ' . $media_type_value . ' -- Media : ' . $media_value);
-                return;
-            }
-            if ($media_value == NULL && $logicalId == 'start') {
-                log::add('Freebox_OS', 'error', '[AirPlay] ' . (__('Impossible d\'envoyer la demande, Pas de média', __FILE__)) . ' : '  . $media_value);
-                return;
-            }
-            $Free_API->universal_put($Parameter, 'universal_put', null, null, 'airmedia/receivers/' . $receivers_value  . '/', 'POST', $Parameter);
+        return $disks;
+    }
+
+    /**
+     * AirMedia : suppression du fichier envoyé depuis le widget (jamais un fichier choisi sur le disque de la Freebox).
+     * $_force : tout de suite (Arrêt, nouvel envoi), sinon seulement après AIRMEDIA_DELAY (cron du plugin).
+     */
+    public static function airmedia_cleanup($_eqLogic, $Free_API = null, $_force = false)
+    {
+        $cacheKey = 'Freebox_OS::airmedia_upload::' . $_eqLogic->getId();
+        $upload = cache::byKey($cacheKey)->getValue(null);
+        if (!is_array($upload) || empty($upload['path']) || (!$_force && time() - (int) ($upload['time'] ?? 0) < self::AIRMEDIA_DELAY)) {
+            return;
         }
+        cache::delete($cacheKey);
+        $Free_API = $Free_API ?? new Free_API();
+        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Suppression du fichier envoyé', __FILE__)) . ' ::/fg: ' . $upload['path']);
+        $files = array('files' => array(base64_encode($upload['path'])));
+        $Free_API->universal_put($files, 'universal_put', null, null, 'fs/rm/', 'POST', $files);
     }
 
     private static function update_download($logicalId, $Free_API, $_options)
@@ -207,14 +347,9 @@ class Free_Update
         if ($result != false) {
             switch ($logicalId) {
                 case 'mode_download':
-                    if ($_options['select'] == 'slow_planning' || $_options['select'] == 'normal_planning' || $_options['select'] == 'hibernate_planning') {
-                        $parametre = true;
-                    } else {
-                        $parametre = false;
-                    };
+                    // Mode forcé (normal / slow / hibernate) ou retour au planning (schedule) ; is_scheduled est en lecture seule
                     $option = array(
-                        "throttling" => $_options['select'],
-                        "is_scheduled" => $parametre
+                        "throttling" => $_options['select']
                     );
                     $Free_API->universal_put($_options['select'], 'universal_put', null, null, 'downloads/throttling', 'PUT', $option);
                     break;
@@ -248,9 +383,9 @@ class Free_Update
     }
     private static function update_freeplug($logicalId, $logicalId_eq, $Free_API)
     {
-        $Free_API->universal_put(null, 'universal_put', null, null, 'freeplug/' . $logicalId_eq->getLogicalId() . '/' . $logicalId, 'POST', null);
+        $Free_API->universal_put(null, 'universal_put', null, null, 'freeplug/' . $logicalId_eq->getLogicalId() . '/' . $logicalId . '/', 'POST', null);
     }
-    private static function update_LCD($logicalId, $Free_API, $_options)
+    private static function update_LCD($logicalId, $logicalId_eq, $Free_API, $_options)
     {
         $_enabled = true;
         $_OFF = substr($logicalId, -3);
@@ -264,6 +399,32 @@ class Free_Update
             // log::add('Freebox_OS', 'debug', '│' . (__('Récupération du nom de la commande', __FILE__)) . ' : '  . $param);
         }
         switch ($logicalId) {
+            case 'ledstrip_use_planningOn':
+            case 'ledstrip_use_planningOff':
+            case 'planning':
+                // Planning du bandeau LED (ledstrip/planning) : planning en cache (Free_Refresh::refresh_LCD), sinon relu, renvoyé complet avec le seul réglage demandé
+                // Grille de la fenêtre ("on" = bandeau allumé, "off" = éteint) : true = planning en vigueur (bandeau éteint)
+                $planning = cache::byKey('Freebox_OS::ledstrip_planning::' . $logicalId_eq->getId())->getValue(null);
+                if (!is_array($planning) || !isset($planning['mapping'])) {
+                    $planning = $Free_API->universal_get('universalAPI', null, null, 'ledstrip/planning', true, true, false);
+                }
+                if (!is_array($planning) || !isset($planning['mapping'])) {
+                    log::add('Freebox_OS', 'error', __('Planning du bandeau LED indisponible', __FILE__));
+                    return false;
+                }
+                if ($logicalId == 'planning') {
+                    $planning['mapping'] = array_map(function ($_slot) {
+                        return $_slot === 'off';
+                    }, $_options['mapping']);
+                } else {
+                    $planning['use_planning'] = ($logicalId == 'ledstrip_use_planningOn');
+                }
+                unset($planning['resolution']); // lecture seule
+                cache::delete('Freebox_OS::ledstrip_planning::' . $logicalId_eq->getId()); // relu par le refresh qui suit
+                return $Free_API->universal_put(null, 'universal_put', null, null, 'ledstrip/planning/', 'PUT', $planning);
+            case 'screensaver_action':
+                $Free_API->universal_put(1, 'universal_put', null, null, 'lcd/config', 'PUT', array('screensaver' => $_options['select']));
+                break;
             case 'brightness_action':
                 $Free_API->universal_put(1, 'universal_put', null, null, 'lcd/config', 'PUT', array('brightness' => $_options['slider']));
                 break;
@@ -293,6 +454,7 @@ class Free_Update
                 $Free_API->universal_put(1, 'universal_put', null, null, 'lcd/config', 'PUT', $option);
                 break;
         }
+        return null;
     }
     private static function update_netshare($logicalId, $logicalId_eq, $Free_API, $_options)
     {
@@ -379,7 +541,7 @@ class Free_Update
             $choices = array();
         }
         if ($logicalId !== 'start') {
-            // Choix mémorisé seulement (24 h) : l'action est faite par « Modifier Appareil » (start)
+            // Choix mémorisé seulement (24 h) : l'action est faite par "Modifier Appareil" (start)
             list($key, $optionName) = $actions[$logicalId];
             $choices[$key] = trim((string) ($_options[$optionName] ?? ''));
             cache::set($cacheKey, $choices, 86400);
@@ -387,7 +549,7 @@ class Free_Update
             return null;
         }
 
-        // « Modifier Appareil » : lecture puis effacement des choix (ils ne servent qu'une fois)
+        // "Modifier Appareil" : lecture puis effacement des choix (ils ne servent qu'une fois)
         cache::delete($cacheKey);
         $host = $choices['host'] ?? '';
         $hostType = $choices['host_type'] ?? '';
@@ -399,7 +561,7 @@ class Free_Update
         $macFilter = $choices['mac_filter'] ?? '';
         // Interface de l'appareil : réseau principal, ou Wifi invité (fenêtre outil réseau)
         $browser = 'lan/browser/' . ((($choices['interface'] ?? '') === 'wifiguest') ? 'wifiguest' : 'pub') . '/';
-        $mac = strtoupper(substr($host, -17)); // adresse MAC seule (17 derniers caractères de l'id « ether-xx:xx:… »)
+        $mac = strtoupper(substr($host, -17)); // adresse MAC seule (17 derniers caractères de l'id "ether-xx:xx:…")
         log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Méthode', __FILE__)) . ' ::/fg: ' . $method . ' -- ' . (__('Appareil', __FILE__)) . ' : ' . $host . ' -- IP : ' . $ip . ' -- ' . (__('Nom', __FILE__)) . ' : ' . $name . ' -- ' . (__('Type', __FILE__)) . ' : ' . $hostType . ' -- ' . (__('Commentaire', __FILE__)) . ' : ' . $comment . ' -- ' . (__('Contrôle parental', __FILE__)) . ' : ' . $profileId . ' -- ' . (__('Filtrage MAC', __FILE__)) . ' : ' . $macFilter);
         if ($method === '') {
             log::add('Freebox_OS', 'error', (__('Gestion réseau : Aucune modification choisie', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
@@ -441,7 +603,7 @@ class Free_Update
                     break;
                 }
                 // IP_DEVICE : suite avec l'IP fixe
-            case 'LEASE': // IP fixe : ajout, modification ou suppression (« none » : aucune IP fixe)
+            case 'LEASE': // IP fixe : ajout, modification ou suppression ("none" : aucune IP fixe)
             case 'POST': // Anciennes méthodes (scénarios) : ajouter / modifier l'IP fixe
             case 'PUT':
                 // Suppression de l'IP fixe
@@ -485,7 +647,7 @@ class Free_Update
             case 'DELETE': // Ancienne méthode (scénarios) : supprimer l'IP fixe
                 $put('dhcp/static_lease/' . $mac, null, 'DELETE', null);
                 break;
-            case 'MAC_FILTER': // Filtrage MAC : ajout, changement de liste (une seule liste par appareil) ou suppression (« none » : aucune liste)
+            case 'MAC_FILTER': // Filtrage MAC : ajout, changement de liste (une seule liste par appareil) ou suppression ("none" : aucune liste)
                 $lists = array('whitelist' => __('Liste blanche', __FILE__), 'blacklist' => __('Liste noire', __FILE__));
                 if ($macFilter !== 'none' && !isset($lists[$macFilter])) {
                     log::add('Freebox_OS', 'error', (__('Gestion réseau : Liste du filtrage MAC non choisie', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
@@ -496,7 +658,7 @@ class Free_Update
                     log::add('Freebox_OS', 'error', (__('Gestion réseau : Impossible de lire le filtrage MAC', __FILE__)));
                     break;
                 }
-                // Entrées de l'appareil (id « MAC-type ») : celle de la liste choisie et celles des autres listes
+                // Entrées de l'appareil (id "MAC-type") : celle de la liste choisie et celles des autres listes
                 $current = null;
                 $others = array();
                 foreach ((is_array($entries) ? $entries : array()) as $entry) {
@@ -540,7 +702,7 @@ class Free_Update
             case 'POST_WOL': // Wake on LAN (commentaire = mot de passe éventuel)
                 $put('lan/wol/pub/', null, 'POST', array('mac' => $mac, 'password' => $comment));
                 break;
-            case 'PROFILE': // Contrôle parental : ajout, changement de profil (un seul profil par appareil) ou suppression (« none » : aucun profil)
+            case 'PROFILE': // Contrôle parental : ajout, changement de profil (un seul profil par appareil) ou suppression ("none" : aucun profil)
                 $remove = ($profileId === 'none');
                 if ($profileId === '') {
                     log::add('Freebox_OS', 'error', (__('Gestion réseau : Adresse mac ou profil vide', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
@@ -768,7 +930,7 @@ class Free_Update
                 $Free_API->universal_put(null, 'universal_put', null, null, 'player/' . $ID_Player .  $playerURL, 'POST', $option);
                 break;
             default:
-                // Aucune requête Freebox pour cette commande (l'ancien type « player_ID_ctrl » n'existait pas dans universal_put)
+                // Aucune requête Freebox pour cette commande (l'ancien type "player_ID_ctrl" n'existait pas dans universal_put)
                 log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Commande Player non gérée', __FILE__)) . ' : ' . $logicalId);
                 break;
         }
@@ -894,7 +1056,8 @@ class Free_Update
                     break;
                 case 'wifiSessionWPSOff':
                 case 'wifiWPSOff':
-                    $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/wps/stop/', 'POST', array('session_id' => 1));
+                    // Fermeture de toutes les sessions WPS ouvertes (l'id de session n'est pas connu)
+                    $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/wps/sessions/', 'DELETE', null);
                     break;
                 case 'mode_steering_level':
                     $option = array(

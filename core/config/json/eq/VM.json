@@ -1,0 +1,27 @@
+{
+    // Équipement VM (un par VM), créé ou mis à jour par Freebox_OS::AddEqLogic_json (voir cette fonction pour le rôle de chaque clé).
+    // Toutes les clés sont listées : clé en commentaire (//) = valeur par défaut, affichée après les deux-points.
+    // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/Freebox_OS/core/config/json/eq/VM.json).
+    // Valeurs remplacées par Free_CreateEq avant la lecture : %id% (identifiant de la VM), %name% (nom de la VM, sinon nom d'hôte cloud-init, sinon VM_<id>).
+    // Clés : name, logicalId, category, room ; freebox (propres au plugin) : tiles, direct ; display : widgetTmpl ; configuration : autorefresh, group, type, action, logicalID_equip, player, playerConfig
+    "name": "%name%",
+    "logicalId": "VM_%id%",
+    "category": "multimedia",
+    // "room": "",
+    "freebox": {
+        "tiles": true,
+        "direct": true,
+    },
+    "display": {
+        "widgetTmpl": true,
+    },
+    "configuration": {
+        "autorefresh": "*/5 * * * *",
+        "group": "system",
+        "type": "VM",
+        // "action": "",
+        "logicalID_equip": "%id%",
+        // "player": "",
+        // "playerConfig": {},
+    },
+}

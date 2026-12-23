@@ -45,6 +45,7 @@
 .fbx-widget .fbx-info > span:last-child { text-align: right; overflow-wrap: anywhere; }
 /* Icônes des libellés : même largeur pour aligner les textes */
 .fbx-widget .fbx-info i, .fbx-widget .fbx-line > span i, .fbx-widget .fbx-switch > span i { width: 16px; margin-right: 6px; text-align: center; }
+.fbx-widget .fbx-info i.fbx-arrow { width: 10px; margin: 0 0 0 4px; font-size: 10px; opacity: .6; } /* partie repliée (option fold) : flèche après le libellé */
 /* Valeur en alerte (option alert de la description) */
 .fbx-widget .fbx-alert { color: rgb(220, 70, 60); }
 /* Barre sous une ligne : débits (échelle logarithmique, vert = descendant, bleu = montant) et occupation des disques (orange puis rouge) */
@@ -62,7 +63,19 @@
 .fbx-widget .fbx-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
 .fbx-widget .fbx-line > span:first-child { white-space: nowrap; }
 .fbx-widget .fbx-line select { width: auto; flex: 0 1 auto; height: 28px; padding: 2px 6px; }
+.fbx-widget .fbx-line input[type=text], .fbx-widget .fbx-line input[type=password] { flex: 1 1 auto; min-width: 0; max-width: 65%; height: 28px; padding: 2px 6px; } /* saisie de texte (élément message) */
+.fbx-widget .fbx-line > .fbx-tool { flex: 0 0 auto; margin-left: -4px; } /* bouton après un champ de saisie (option tools) */
+/* Fenêtre AirMedia (desktop/modal/airmedia.php) : fichiers du disque de la Freebox, envoi depuis cet appareil */
+#fbxAirMedia .fbxAir-path { margin: 6px 0; font-weight: bold; word-break: break-all; }
+#fbxAirMedia .fbxAir-list { max-height: 300px; overflow-y: auto; border: 1px solid rgba(128,128,128,.3); border-radius: 4px; }
+#fbxAirMedia .fbxAir-item { display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; cursor: pointer; }
+#fbxAirMedia .fbxAir-item:hover { background: rgba(128,128,128,.15); }
+#fbxAirMedia .fbxAir-item i { width: 18px; margin-right: 6px; text-align: center; }
+#fbxAirMedia .fbxAir-item .fbxAir-size { opacity: .7; white-space: nowrap; }
+#fbxAirMedia progress { width: 100%; margin-top: 8px; }
 .fbx-widget .fbx-line.fbx-locked > span:first-child { opacity: .5; } /* liste bloquée (option enabledBy) : libellé estompé */
+.fbx-widget .fbx-langflag { display: flex; align-items: center; gap: 6px; } /* liste avec image de la valeur choisie (option flags : drapeau de la langue) */
+.fbx-widget .fbx-langflag img { width: 21px; height: 14px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .2); }
 /* Curseur (comme le volume du widget homepTalk) : piste fine, partie remplie en vert jusqu'au bouton (variable --fbx-pct calculée par le widget),
  * bouton rond blanc cerclé de vert ; valeur affichée à droite */
 .fbx-widget .fbx-slider { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: flex-end; }
@@ -158,7 +171,7 @@
 .fbxNet-on .fbxNet-card { border-color: var(--fbxNet-accent); } /* connecté : bordure à la couleur du thème */
 .fbxNet-iconBox { flex: none; display: flex; align-items: center; justify-content: center; width: 100%; height: 36px; } /* hauteur fixe : icône toujours au même endroit */
 .fbxNet-card img { display: block; max-height: 32px; max-width: 48px; }
-body[data-theme*="Dark"] .fbxNet-card img, body[data-theme*="dark"] .fbxNet-card img { filter: invert(1); } /* icônes de la box (gris foncé) lisibles en thème sombre */
+body[data-theme*="Dark"] .fbxNet-card img:not([src*="icons/host_freebox"]), body[data-theme*="dark"] .fbxNet-card img:not([src*="icons/host_freebox"]) { filter: invert(1); } /* icônes de la box (gris foncé) lisibles en thème sombre, sauf les dessins en couleur des boîtiers Freebox (host_freebox...) */
 .fbxNet-fallback { font-size: 24px; opacity: .6; } /* icône Font Awesome si la box n'a pas d'image pour ce type */
 .fbxNet-off .fbxNet-card img, .fbxNet-off .fbxNet-fallback { opacity: .45; } /* déconnecté : icône estompée */
 .fbxNet-name { margin: 3px 0 0 0 !important; padding: 0 !important; width: 100%; text-align: center; }
@@ -218,7 +231,7 @@ body[data-theme*="Dark"] .fbxNet-card img, body[data-theme*="dark"] .fbxNet-card
 #hostInfo_icon .hostInfo_card img { display: block; max-height: 60px; max-width: 84px; }
 #hostInfo_icon .hostInfo_card .hostInfo_fallback { font-size: 44px; opacity: .6; } /* icône Font Awesome si la box n'a pas d'image pour ce type */
 #hostInfo_icon .hostInfo_off img, #hostInfo_icon .hostInfo_off .hostInfo_fallback { opacity: .45; } /* déconnecté : icône estompée */
-body[data-theme*="Dark"] #hostInfo_icon .hostInfo_card img, body[data-theme*="dark"] #hostInfo_icon .hostInfo_card img { filter: invert(1); } /* thème sombre : icônes inversées */
+body[data-theme*="Dark"] #hostInfo_icon .hostInfo_card img:not([src*="icons/host_freebox"]), body[data-theme*="dark"] #hostInfo_icon .hostInfo_card img:not([src*="icons/host_freebox"]) { filter: invert(1); } /* thème sombre : icônes inversées, sauf les dessins en couleur des boîtiers Freebox (host_freebox...) */
 #hostInfo_icon .hostInfo_name { margin-top: 5px; width: 100%; font-size: 11px; line-height: 1.15; text-align: center; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } /* 2 lignes maximum */
 
 /* ---------- Fenêtre planning en grille : Wifi, téléchargements (desktop/modal/planning.php) ---------- */

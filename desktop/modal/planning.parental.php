@@ -153,10 +153,10 @@ $readOnly = !isConnect('admin');
 
         // Nom déjà utilisé par une autre pause (sans tenir compte des majuscules) : contrôlé à l'ajout et quand le nom est modifié
         var nameTaken = function() {
-            var nameKey = $.trim($('#fbxPauses_name').val()).toLowerCase();
-            if (nameKey === '' || (editing && $.trim(editing.name || '').toLowerCase() === nameKey)) return null;
+            var nameKey = String($('#fbxPauses_name').val() || '').trim().toLowerCase();
+            if (nameKey === '' || (editing && String(editing.name || '').trim().toLowerCase() === nameKey)) return null;
             return data.rules.find(function(rule) {
-                return (!editing || String(rule.id) !== String(editing.id)) && $.trim(rule.name || '').toLowerCase() === nameKey;
+                return (!editing || String(rule.id) !== String(editing.id)) && String(rule.name || '').trim().toLowerCase() === nameKey;
             }) || null;
         };
         // Alerte sous le champ pendant la saisie, bouton "Appliquer" bloqué tant que le nom est en double

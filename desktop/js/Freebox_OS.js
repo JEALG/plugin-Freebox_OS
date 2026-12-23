@@ -409,6 +409,7 @@ function setupCron($icon, $icon_type) {
 			$('.WS_STATUS').hide();
 			$('.IPV').hide();
 			$('.VM_CONTROL').hide();
+			$('.AIRMEDIA_SIZE').hide();
 			$('.ADD_EQLOGIC').hide();
 			$('#CRON_TILES').show();
 			$('#CRON_TILES_INFO').hide();
@@ -426,6 +427,8 @@ function setupCron($icon, $icon_type) {
 					$('.ADD_EQLOGIC').show();
 					break;
 				case 'airmedia':
+					$('.AIRMEDIA_SIZE').show();
+					break;
 				case 'freeplug':
 				case 'player':
 				case 'parental':

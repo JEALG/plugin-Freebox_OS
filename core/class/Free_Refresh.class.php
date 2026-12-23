@@ -70,8 +70,8 @@ class Free_Refresh
                     Free_Refresh::refresh_freeplug($EqLogics, $Free_API);
                     break;
                 case 'LCD':
-                    Free_Refresh::refresh_LCD($EqLogics, $Free_API);
-                    break;
+                    // 'planning' : renvoie aussi le planning du bandeau LED (fenêtre planning)
+                    return Free_Refresh::refresh_LCD($EqLogics, $Free_API, null, null, null, null, null, null, $typerefresh === 'planning');
                 case 'homeadapters':
                     if ($TYPE_FREEBOX_TILES == 'OK') {
                         $result = $Free_API->universal_get('universalAPI', null, null, 'home/adapters');
@@ -414,78 +414,78 @@ class Free_Refresh
         }
         return $return;
     }
-    private static function refresh_airmedia($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null,  $para_Value_calcul = null, $para_Config_eq = null)
+    private static function refresh_airmedia($EqLogics, $Free_API)
     {
-        foreach ($EqLogics->getCmd('info') as $Command) {
-            if (is_object($Command)) {
-                switch ($Command->getLogicalId()) {
-                    case "receivers_info":
-                        $receivers_Value = $Command->execCmd();
-                        $result = $Free_API->universal_get('universalAPI', null, null, 'airmedia/receivers', true, true, null);
-
-                        // Gestion Liste déroulante Airmedia
-                        $receivers_list = null;
-                        if ($result != false) {
-                            foreach ($result as $airmedia) {
-                                if ($receivers_list == null) {
-                                    $receivers_list = $airmedia['name'] . '|' . $airmedia['name'];
-                                } else {
-                                    $receivers_list .= ';' . $airmedia['name'] . '|' . $airmedia['name'];
-                                }
-                            }
-                            log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Liste des Airmedia', __FILE__)) . ' : '  . $receivers_list);
-                            $EqLogics->AddCommand('Choix du Player AirMedia', 'receivers', 'action', 'select', null, null, null, 1, 'default', 'default', null, null, 0, 'default', 'default', 2, '0', false, true, null, null, null, null, null, null, null, null, null, null, $receivers_list, null, null, true);
-                        }
-                        // Gestion Liste déroulante Type de média
-                        if ($receivers_Value != null) {
-                            $media_type_list = null;
-                            if ($result != false) {
-                                foreach ($result as $airmedia) {
-                                    if ($airmedia['name'] == $receivers_Value) {
-                                        if ($airmedia['capabilities']['photo'] == true) {
-                                            // log::add('Freebox_OS', 'debug', '│ Photo : ' . $airmedia['capabilities']['photo']);
-                                            if ($media_type_list == null) {
-                                                $media_type_list = 'photo' . '|' . 'Photo';
-                                            }
-                                        }
-                                        if ($airmedia['capabilities']['screen'] == true) {
-                                            //log::add('Freebox_OS', 'debug', '│ Screen : ' . $airmedia['capabilities']['screen']);
-                                            if ($media_type_list == null) {
-                                                $media_type_list = 'screen' . '|' . 'Screen';
-                                            } else {
-                                                $media_type_list .= ';' . 'screen' . '|' . 'Screen';
-                                            }
-                                        }
-                                        if ($airmedia['capabilities']['audio'] == true) {
-                                            //log::add('Freebox_OS', 'debug', '│ Audio : ' . $airmedia['capabilities']['audio']);
-                                            if ($media_type_list == null) {
-                                                $media_type_list = 'audio' . '|' . 'Audio';
-                                            } else {
-                                                $media_type_list .= ';' . 'audio' . '|' . 'Audio';
-                                            }
-                                        }
-                                        if ($airmedia['capabilities']['video'] == true) {
-                                            //log::add('Freebox_OS', 'debug', '│ Vidéo : ' . $airmedia['capabilities']['video']);
-                                            if ($media_type_list == null) {
-                                                $media_type_list = 'video' . '|' . 'video';
-                                            } else {
-                                                $media_type_list .= ';' . 'video' . '|' . 'Vidéo';
-                                            }
-                                        }
-                                        log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Liste des médias compatible pour', __FILE__)) . ' : ' . $receivers_Value . ' ' . (__('avec les valeurs', __FILE__)) . ' : ' . $media_type_list);
-                                        $EqLogics->AddCommand('Choix du Media', 'media_type', 'action', 'select', null, null, null, 1, 'default', 'default', 0, null, 0, 'default', 'default', 4, '0', false, true, null, null, null, null, null, null, null, null, null, null, $media_type_list, null, null, true);
-                                        $EqLogics->refreshWidget();
-                                    }
-                                }
-                            }
-                        } else {
-                            $EqLogics->refreshWidget();
-                        }
-
-                        break;
+        Free_Refresh::airmedia_config($EqLogics, $Free_API);
+        Free_Refresh::airmedia_receivers($EqLogics, $Free_API, true);
+    }
+    /**
+     * Serveur AirMedia de la Freebox : état (activé ou non) lu sur la box (airmedia/config/), mis dans la commande "Serveur AirMedia".
+     * Le mot de passe n'est jamais renvoyé par la box (écriture seule).
+     */
+    public static function airmedia_config($EqLogics, $Free_API)
+    {
+        $config = $Free_API->universal_get('universalAPI', null, null, 'airmedia/config/', true, true, false);
+        if (is_array($config) && isset($config['enabled'])) {
+            $EqLogics->checkAndUpdateCmd('server_enabled', $config['enabled'] ? 1 : 0);
+        }
+    }
+    /**
+     * AirMedia : players lus sur la box ($_read à true : rafraîchissement, création) ou repris du cache (relus s'il est vide).
+     * Met à jour les listes des commandes "Choix du Player AirMedia" et "Choix du Media" (types pris en charge par le player choisi : photo, vidéo),
+     * efface le type de média choisi s'il n'est pas pris en charge par le player, redessine le widget si une liste change ($_widget à true).
+     * Cache des players gardé 24 h : relu à chaque rafraîchissement (5 min), utilisé par le widget pour les types de média de chaque player.
+     * Choix mémorisés dans le cache Freebox_OS::airmedia_choice::<id de l'équipement> (Free_Update::update_airmedia).
+     * Renvoie les players (tableau vide si la box ne répond pas).
+     */
+    public static function airmedia_receivers($EqLogics, $Free_API, $_read = false, $_widget = true)
+    {
+        $receivers = $_read ? null : cache::byKey('Freebox_OS::airmedia_receivers')->getValue(null);
+        if (!is_array($receivers)) {
+            $receivers = $Free_API->universal_get('universalAPI', null, null, 'airmedia/receivers', true, true, null);
+            if (!is_array($receivers)) {
+                return array();
+            }
+            cache::set('Freebox_OS::airmedia_receivers', $receivers, 86400);
+        }
+        $cacheKey = 'Freebox_OS::airmedia_choice::' . $EqLogics->getId();
+        $choices = cache::byKey($cacheKey)->getValue(array());
+        if (!is_array($choices)) {
+            $choices = array();
+        }
+        $names = array();
+        $media = array();
+        foreach ($receivers as $receiver) {
+            // Tous les players dans la liste ; sans photo ni vidéo (ex. enceintes : audio seul, refusé par la box "unimplemented") : liste des médias vide
+            $names[] = $receiver['name'] . '|' . $receiver['name'];
+            if ($receiver['name'] === ($choices['receiver'] ?? '')) {
+                // Types acceptés par l'API pour un envoi : photo et vidéo
+                foreach (array('photo' => __('Photo', __FILE__), 'video' => __('Vidéo', __FILE__)) as $type => $label) {
+                    if (!empty($receiver['capabilities'][$type])) {
+                        $media[$type] = $type . '|' . $label;
+                    }
                 }
             }
         }
+        log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Liste des Airmedia', __FILE__)) . ' : ' . implode(';', $names) . ' -- ' . (__('Médias', __FILE__)) . ' : ' . implode(';', $media));
+        $changed = false;
+        foreach (array('receivers' => implode(';', $names), 'media_type' => implode(';', $media)) as $logicalId => $list) {
+            $cmd = $EqLogics->getCmd('action', $logicalId);
+            if (is_object($cmd) && (string) $cmd->getConfiguration('listValue') !== $list) {
+                $cmd->setConfiguration('listValue', $list);
+                $cmd->save();
+                $changed = true;
+            }
+        }
+        if (($choices['media_type'] ?? '') !== '' && !isset($media[$choices['media_type']])) {
+            $choices['media_type'] = '';
+            cache::set($cacheKey, $choices, 0);
+            $changed = true;
+        }
+        if ($changed && $_widget) {
+            $EqLogics->refreshWidget();
+        }
+        return $receivers;
     }
     private static function refresh_connexion($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null)
     {
@@ -631,13 +631,34 @@ class Free_Refresh
         $para_Value_calcul = null;
         return $_planning ? $config : null;
     }
-    private static function refresh_LCD($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null)
+    private static function refresh_LCD($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null, $_planning = false)
     {
-        $list = 'orientation,orientation_forced,brightness,hide_wifi_key,led_strip_animation,led_strip_brightness,led_strip_enabled,hide_status_led';
+        $list = 'orientation,orientation_forced,brightness,hide_wifi_key,led_strip_animation,led_strip_brightness,led_strip_enabled,hide_status_led,screensaver';
         $result = $Free_API->universal_get('universalAPI', null, null, 'lcd/config/', true, true, null);
-        $para_Value = array('orientation__0' =>  __('Horizontal', __FILE__), 'orientation__90' => __('90 degrés', __FILE__), 'orientation__180' => __('180 degrés', __FILE__), 'orientation__270' => __('270 degrés', __FILE__), 'led_strip_animation__organic' => __('Organique', __FILE__), 'led_strip_animation__static' => __('Statique', __FILE__), 'led_strip_animation__breathing' => __('Respiration', __FILE__), 'led_strip_animation__rain' => __('Pluie', __FILE__), 'led_strip_animation__trail' => __('Chenillard', __FILE__), 'led_strip_animation__wave' => __('Vague', __FILE__));
+        $para_Value = array('orientation__0' =>  __('Horizontal', __FILE__), 'orientation__90' => __('90 degrés', __FILE__), 'orientation__180' => __('180 degrés', __FILE__), 'orientation__270' => __('270 degrés', __FILE__), 'led_strip_animation__organic' => __('Organique', __FILE__), 'led_strip_animation__static' => __('Statique', __FILE__), 'led_strip_animation__breathing' => __('Respiration', __FILE__), 'led_strip_animation__rain' => __('Pluie', __FILE__), 'led_strip_animation__trail' => __('Chenillard', __FILE__), 'led_strip_animation__wave' => __('Vague', __FILE__), 'screensaver__disabled' => __('Toujours allumé', __FILE__), 'screensaver__on' => __('Activé', __FILE__), 'screensaver__night' => __('Activé la nuit', __FILE__));
         $para_resultDO = array('nb' => 0, 1 => null, 2 => null, 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultDO, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, null);
+
+        // Planning du bandeau LED (ledstrip/planning, ledstrip/status) : seulement si la commande existe (box avec has_led_strip)
+        // Grille (mapping, resolution, planning_mode) gardée en cache uniquement : relue par Free_Update::update_LCD et la fenêtre planning
+        if (!is_object($EqLogics->getCmd('info', 'ledstrip_use_planning'))) {
+            return null;
+        }
+        log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('Planning du bandeau LED', __FILE__)));
+        $planning = $Free_API->universal_get('universalAPI', null, null, 'ledstrip/planning', true, true, false);
+        if (is_array($planning) && isset($planning['mapping'])) {
+            cache::set('Freebox_OS::ledstrip_planning::' . $EqLogics->getId(), $planning, 86400);
+            $EqLogics->checkAndUpdateCmd('ledstrip_use_planning', empty($planning['use_planning']) ? 0 : 1);
+        } else {
+            $planning = null;
+        }
+        // Prochain changement : timestamp en millisecondes, vide si le planning est désactivé
+        $status = $Free_API->universal_get('universalAPI', null, null, 'ledstrip/status', true, true, false);
+        if (is_array($status)) {
+            $next = (!empty($status['use_planning']) && !empty($status['next_change'])) ? date('d/m/Y H:i', (int) floor($status['next_change'] / 1000)) : '';
+            $EqLogics->checkAndUpdateCmd('ledstrip_next_change', $next);
+        }
+        return $_planning ? $planning : null;
     }
 
     private static function refresh_phone($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null,  $para_Value_calcul = null, $para_Config_eq = null)

@@ -407,13 +407,93 @@ class Free_WS
     }
 
     /* ------------------------------------------------------------------ */
+    /*  Envoi d'un fichier sur le disque de la Freebox (ws/upload)          */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Envoie le fichier local $_file dans le dossier $_dirname (chemin en clair) de la Freebox, sous le nom $_filename (fichier existant remplacé).
+     * Séquence de l'API : upload_start, contenu en trames binaires, upload_finalize. Exception en cas d'erreur (fichier partiel annulé).
+     */
+    public static function upload($_file, $_dirname, $_filename)
+    {
+        $ws = new self();
+        $started = false;
+        try {
+            $ws->connect(self::getSessionToken(), 'upload');
+            $ws->send(json_encode(array('action' => 'upload_start', 'request_id' => 1, 'size' => filesize($_file), 'dirname' => base64_encode($_dirname), 'filename' => $_filename, 'force' => 'overwrite')));
+            $ws->uploadAnswer('upload_start', 30);
+            $started = true;
+            $handle = fopen($_file, 'rb');
+            if ($handle === false) {
+                throw new Exception(__('Lecture du fichier impossible', __FILE__));
+            }
+            // Contenu par morceaux de 512 Ko, sans attendre la réponse de chacun (réponses lues au fil de l'envoi)
+            while (!feof($handle)) {
+                $chunk = fread($handle, 524288);
+                if ($chunk === false || $chunk === '') {
+                    break;
+                }
+                $ws->sendFrame(0x2, $chunk);
+                while (($message = $ws->receive(0)) !== null) {
+                    $ws->uploadCheck($message);
+                }
+            }
+            fclose($handle);
+            $ws->send(json_encode(array('action' => 'upload_finalize', 'request_id' => 1)));
+            $ws->uploadAnswer('upload_finalize', 120);
+        } catch (Throwable $e) {
+            if ($started && is_resource($ws->socket)) {
+                try {
+                    $ws->send(json_encode(array('action' => 'upload_cancel', 'request_id' => 1)));
+                } catch (Throwable $e2) {
+                    // connexion déjà coupée
+                }
+            }
+            $ws->close();
+            throw new Exception(__('Envoi du fichier sur la Freebox impossible', __FILE__) . ' : ' . $e->getMessage());
+        }
+        $ws->close();
+    }
+
+    /**
+     * Réponse de la Freebox pendant un envoi : exception si elle signale une erreur, sinon le message décodé.
+     */
+    private function uploadCheck($_message)
+    {
+        $answer = json_decode($_message, true);
+        if (is_array($answer) && isset($answer['success']) && $answer['success'] === false) {
+            throw new Exception(($answer['msg'] ?? '') . ' (' . ($answer['error_code'] ?? '') . ')');
+        }
+        return is_array($answer) ? $answer : array();
+    }
+
+    /**
+     * Attend la réponse à l'action $_action (au plus $_timeout secondes), les réponses aux morceaux envoyés (upload_data) sont ignorées.
+     */
+    private function uploadAnswer($_action, $_timeout)
+    {
+        $end = time() + $_timeout;
+        while (time() < $end) {
+            $message = $this->receive(max(1, $end - time()));
+            if ($message === null) {
+                continue;
+            }
+            $answer = $this->uploadCheck($message);
+            if (($answer['action'] ?? '') === $_action) {
+                return $answer;
+            }
+        }
+        throw new Exception(__('Pas de réponse de la Freebox', __FILE__) . ' (' . $_action . ')');
+    }
+
+    /* ------------------------------------------------------------------ */
     /*  Protocole WebSocket (RFC 6455)                                      */
     /* ------------------------------------------------------------------ */
 
     /**
-     * Ouverture du socket et échange d'ouverture (HTTP Upgrade).
+     * Ouverture du socket et échange d'ouverture (HTTP Upgrade) : ws/event (événements) ou ws/upload (envoi de fichier).
      */
-    private function connect($token)
+    private function connect($token, $_path = 'event')
     {
         $server = trim(config::byKey('FREEBOX_SERVER_IP', 'Freebox_OS'));
         if ($server === '') {
@@ -437,7 +517,7 @@ class Free_WS
         stream_set_timeout($this->socket, 10);
 
         $key = base64_encode(random_bytes(16));
-        $request = 'GET /api/' . $API_version . '/ws/event HTTP/1.1' . "\r\n"
+        $request = 'GET /api/' . $API_version . '/ws/' . $_path . ' HTTP/1.1' . "\r\n"
             . 'Host: ' . $host . "\r\n"
             . 'Upgrade: websocket' . "\r\n"
             . 'Connection: Upgrade' . "\r\n"

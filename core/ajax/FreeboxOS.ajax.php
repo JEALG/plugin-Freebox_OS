@@ -269,6 +269,8 @@ try {
 			}
 			ajax::success(array(
 				'live' => !empty($host),
+				// Commande historisée : clic sur l'icône de l'appareil = fenêtre Historique du core
+				'historized' => ($cmd->getIsHistorized() == 1),
 				'icon' => $icon,
 				// Sans réponse de la box : valeur de la commande (1 = connecté)
 				'active' => isset($host['active']) ? (bool) $host['active'] : ($cmd->execCmd() == 1),
@@ -328,7 +330,7 @@ try {
 			break;
 		case 'GetPlanning':
 		case 'SetPlanning':
-			// Fenêtre planning (desktop/modal/planning.php) : Wifi ou téléchargements, sous forme de grille 7 jours (contrôle parental : ParentalRules)
+			// Fenêtre planning (desktop/modal/planning.php) : Wifi, téléchargements ou bandeau LED (LCD), sous forme de grille 7 jours (contrôle parental : ParentalRules)
 			// Lecture : tout utilisateur ayant les droits sur l'équipement ; modification : administrateur (contrôlé en début de fichier)
 			$eqLogic = eqLogic::byId(init('id'));
 			if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'Freebox_OS') {
@@ -337,9 +339,9 @@ try {
 			if (!$isAdmin && !$eqLogic->hasRight('r')) {
 				throw new Exception(__('401 - Accès non autorisé', __FILE__));
 			}
-			// Lecture centralisée dans Free_Refresh (refresh_wifi / refresh_download), qui met aussi à jour les commandes
+			// Lecture centralisée dans Free_Refresh (refresh_wifi / refresh_download / refresh_LCD), qui met aussi à jour les commandes
 			$type = (string) init('type');
-			if (!in_array($type, array('wifi', 'downloads'), true) || $eqLogic->getLogicalId() != $type) {
+			if (!in_array($type, array('wifi', 'downloads', 'LCD'), true) || $eqLogic->getLogicalId() != $type) {
 				throw new Exception(__('Planning inconnu', __FILE__) . ' : ' . $type);
 			}
 			$read = Free_Refresh::RefreshInformation($eqLogic->getId(), 'planning');
@@ -411,6 +413,27 @@ try {
 					);
 					$info = (($config['throttling']['mode'] ?? '') == 'schedule') ? __('Mode Planning actif', __FILE__) : __('Mode Planning inactif : il ne sera pris en compte qu\'une fois ce mode choisi', __FILE__);
 					break;
+				case 'LCD':
+					// ledstrip/planning (lu par refresh_LCD, gardé en cache) : grille vrai / faux, true = planning en vigueur (bandeau éteint), mapping[0] = lundi 0:00
+					$planning = $read;
+					if (!is_array($planning) || !isset($planning['mapping'])) {
+						throw new Exception(__('Planning du bandeau LED indisponible', __FILE__));
+					}
+					$resolution = (int) $planning['resolution'];
+					$mapping = array_map(function ($_slot) {
+						return $_slot ? 'off' : 'on';
+					}, $planning['mapping']);
+					$states = array(
+						array('value' => 'on', 'label' => __('Bandeau allumé', __FILE__), 'color' => 'var(--fbxPlanning-led-on, rgb(76, 168, 52))'),
+						array('value' => 'off', 'label' => __('Bandeau éteint', __FILE__), 'color' => 'var(--fbxPlanning-led-off, var(--al-danger-color, rgb(190, 0, 0)))'),
+					);
+					$info = !empty($planning['use_planning']) ? __('Planning activé', __FILE__) : __('Planning désactivé : il ne sera pris en compte qu\'une fois activé', __FILE__);
+					$on = $eqLogic->getCmd('action', 'ledstrip_use_planningOn');
+					$off = $eqLogic->getCmd('action', 'ledstrip_use_planningOff');
+					if (is_object($on) && is_object($off)) {
+						$controls[] = array('type' => 'toggle', 'label' => __('Planification', __FILE__), 'icon' => 'fas fa-calendar-alt', 'on' => $on->getId(), 'off' => $off->getId(), 'value' => !empty($planning['use_planning']));
+					}
+					break;
 				default:
 					throw new Exception(__('Planning inconnu', __FILE__) . ' : ' . $type);
 			}
@@ -429,7 +452,7 @@ try {
 			}
 			$new = array_values($new);
 			log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ [' . __('Planning', __FILE__) . '] ::/fg: ' . $type . ' - ' . $eqLogic->getName());
-			// Envoi centralisé dans Free_Update (update_wifi / update_download), suivi de la mise à jour des commandes
+			// Envoi centralisé dans Free_Update (update_wifi / update_download / update_LCD), suivi de la mise à jour des commandes
 			$ok = Free_Update::UpdateAction('planning', 'action', null, $eqLogic, array('mapping' => $new), null);
 			if ($ok !== true) {
 				throw new Exception(__('La box a refusé le planning, voir le log du plugin', __FILE__));
@@ -681,6 +704,7 @@ try {
 				"IdApp" => config::byKey('FREEBOX_SERVER_APP_ID', 'Freebox_OS'),
 				"DeviceName" => config::byKey('FREEBOX_SERVER_DEVICE_NAME', 'Freebox_OS'),
 				"Categorie" => config::byKey('defaultParentObject', 'Freebox_OS'),
+				"Airmedia" => config::byKey('FREEBOX_AIRMEDIA', 'Freebox_OS', 0),
 				"LogLevel" => log::getLogLevel('Freebox_OS'),
 				"API" => config::byKey('FREEBOX_API', 'Freebox_OS'),
 			);
@@ -709,6 +733,8 @@ try {
 			}
 			config::save('FREEBOX_SERVER_IP', $ip, 'Freebox_OS');
 			config::save('defaultParentObject', init('Categorie'), 'Freebox_OS');
+			// Création de l'équipement Air Média lors de la recherche (fonctionnement aléatoire selon les players)
+			config::save('FREEBOX_AIRMEDIA', (init('Airmedia') == 1) ? 1 : 0, 'Freebox_OS');
 			ajax::success(true);
 			break;
 		case 'GetSessionData':
@@ -749,6 +775,68 @@ try {
 			}
 			config::save('FREEBOX_PIECE', $piecefinal, 'Freebox_OS');
 			ajax::success($piecefinal);
+			break;
+		// AirMedia (fenêtre desktop/modal/airmedia.php) : dossiers et fichiers du disque de la Freebox (photos ou vidéos selon le type)
+		case 'AirMediaLs':
+			$path = (string) init('path');
+			if ($path !== '' && !preg_match('#^[A-Za-z0-9+/=]+$#', $path)) {
+				throw new Exception(__('Chemin invalide', __FILE__));
+			}
+			$type = init('type');
+			$Free_API = new Free_API();
+			// Racine : disques de la Freebox (partitions montées)
+			if ($path === '') {
+				$items = array();
+				foreach (Free_Update::airmedia_disks($Free_API) as $disk) {
+					$items[] = array('name' => $disk['name'], 'path' => $disk['path'], 'clear' => $disk['clear'], 'dir' => true, 'size' => 0);
+				}
+				if (empty($items)) {
+					throw new Exception(__('Aucun disque disponible sur la Freebox', __FILE__));
+				}
+				ajax::success(array('path' => '', 'clear' => '/', 'items' => $items));
+			}
+			$list = Free_Update::airmedia_ls($Free_API, $path);
+			if ($list === null) {
+				throw new Exception(__('Lecture du disque de la Freebox impossible (droit "Accès au gestionnaire de fichiers" de l\'application dans Freebox OS ?)', __FILE__));
+			}
+			$items = array();
+			foreach ((array) $list as $item) {
+				$name = (string) ($item['name'] ?? '');
+				if ($name === '.' || $name === '..') continue;
+				$mime = (string) ($item['mimetype'] ?? '');
+				$dir = (($item['type'] ?? '') === 'dir');
+				// Fichiers : images pour une photo, vidéos pour une vidéo, les deux sans type choisi
+				if (!$dir && !(($type !== 'video' && strpos($mime, 'image/') === 0) || ($type !== 'photo' && strpos($mime, 'video/') === 0))) continue;
+				$items[] = array('name' => $name, 'path' => (string) $item['path'], 'clear' => base64_decode((string) $item['path']), 'dir' => $dir, 'size' => (int) ($item['size'] ?? 0));
+			}
+			usort($items, function ($a, $b) {
+				return ($a['dir'] === $b['dir']) ? strnatcasecmp($a['name'], $b['name']) : ($a['dir'] ? -1 : 1);
+			});
+			ajax::success(array('path' => $path, 'clear' => base64_decode($path), 'items' => $items));
+			break;
+		// AirMedia : envoi d'un fichier de l'ordinateur ou du téléphone sur la Freebox (taille limitée par l'option de l'équipement), renvoie son chemin
+		case 'AirMediaUpload':
+			$eqLogic = eqLogic::byId(init('id'));
+			if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'Freebox_OS' || $eqLogic->getLogicalId() != 'airmedia') {
+				throw new Exception(__('Équipement Air Média introuvable', __FILE__));
+			}
+			$file = $_FILES['file'] ?? null;
+			if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+				$error = is_array($file) ? (int) $file['error'] : UPLOAD_ERR_NO_FILE;
+				throw new Exception(in_array($error, array(UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE), true)
+					? __('Fichier trop volumineux pour la configuration de PHP de Jeedom (upload_max_filesize / post_max_size)', __FILE__)
+					: __('Aucun fichier reçu', __FILE__) . ' (' . $error . ')');
+			}
+			$maxSize = max(1, (int) $eqLogic->getConfiguration('airmediaMaxSize', 200));
+			if ($file['size'] > $maxSize * 1048576) {
+				throw new Exception(__('Fichier trop volumineux', __FILE__) . ' : ' . round($file['size'] / 1048576, 1) . ' Mo (' . __('maximum', __FILE__) . ' ' . $maxSize . ' Mo)');
+			}
+			$mime = (string) mime_content_type($file['tmp_name']);
+			if (strpos($mime, 'image/') !== 0 && strpos($mime, 'video/') !== 0) {
+				throw new Exception(__('Seules les photos et les vidéos peuvent être envoyées', __FILE__) . ' (' . $mime . ')');
+			}
+			set_time_limit(0);
+			ajax::success(array('path' => Free_Update::airmedia_upload($eqLogic, $file['tmp_name'], $file['name'])));
 			break;
 		case 'setLogs':
 			$loglevel = init('loglevel');

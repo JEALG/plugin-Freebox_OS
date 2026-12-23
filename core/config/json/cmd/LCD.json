@@ -1,0 +1,693 @@
+{
+    // Commandes de l'équipement Afficheur LCD, créées dans cet ordre par Freebox_OS::AddCommand_json.
+    // Toutes les clés sont listées : clé en commentaire (//) = valeur par défaut, affichée après les deux-points.
+    // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/Freebox_OS/core/config/json/cmd/LCD.json).
+    // Réglages de l'écran (lcd/config).
+    // Variantes demandées par Free_CreateEq : orientation (has_lcd_orientation), status_led (has_status_led), screensaver (screensaver présent dans lcd/config).
+    // Bandeau LED : core/config/json/cmd/LCD_ledstrip.json.
+    //
+    // Voir core/config/json/cmd/phone.json pour la description de chaque clé.
+    //
+    // freebox : réglages propres au plugin pour tout le fichier
+    //   - forceDisplay : true = icône, template, visibilité, retours à la ligne et icône / nom réappliqués à chaque recherche, même sur les commandes existantes (false : à la création seulement)
+    "freebox": {
+        // "forceDisplay": false,
+    },
+    "commands": [
+        // Luminosité de l'écran (info, masquée)
+        {
+            "name": "{{Etat Lumininosité écran LCD}}",
+            "logicalId": "brightness",
+            "type": "info",
+            "subtype": "numeric",
+            // "template": "",
+            "unit": "%",
+            // "generic_type": "",
+            "visible": false,
+            "historized": true,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-adjust icon_green",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                "min": "0",
+                "max": "100",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                // "create": true,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
+        // Action : luminosité de l'écran (curseur 1 à 100)
+        {
+            "name": "{{Lumininosité écran LCD}}",
+            "logicalId": "brightness_action",
+            "type": "action",
+            "subtype": "slider",
+            // "template": "",
+            "unit": "%",
+            // "generic_type": "",
+            // "visible": true,
+            // "historized": false,
+            "link": "brightness",
+            "display": {
+                "icon": "fas fa-adjust icon_green",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                "min": "1",
+                "max": "100",
+                // "repeat": true,
+                "calcul": "floor(#value#)",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                // "create": true,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
+        // Clé Wifi cachée sur l'écran (info, masquée)
+        {
+            "name": "{{Cacher Clef Wifi}}",
+            "logicalId": "hide_wifi_key",
+            "type": "info",
+            "subtype": "binary",
+            // "template": "",
+            // "unit": "",
+            "generic_type": "SWITCH_STATE",
+            "visible": false,
+            "historized": true,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-wifi icon_orange",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                // "create": true,
+                "forceDisplay": true,
+                // "order": "",
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
+        // Action : cacher la clé Wifi
+        {
+            "name": "{{Cacher Clef Wifi On}}",
+            "logicalId": "hide_wifi_keyOn",
+            "type": "action",
+            "subtype": "other",
+            "template": "core::toggleLine",
+            // "unit": "",
+            "generic_type": "SWITCH_ON",
+            // "visible": true,
+            // "historized": false,
+            "link": "hide_wifi_key",
+            "display": {
+                "icon": "fas fa-wifi icon_orange",
+                "lineBefore": true,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                "linkLogicalId": "hide_wifi_key",
+            },
+            "freebox": {
+                // "create": true,
+                "forceDisplay": true,
+                // "order": "",
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
+        // Action : afficher la clé Wifi
+        {
+            "name": "{{Cacher Clef Wifi Off}}",
+            "logicalId": "hide_wifi_keyOff",
+            "type": "action",
+            "subtype": "other",
+            "template": "core::toggleLine",
+            // "unit": "",
+            "generic_type": "SWITCH_OFF",
+            // "visible": true,
+            // "historized": false,
+            "link": "hide_wifi_key",
+            "display": {
+                "icon": "fas fa-wifi icon_orange",
+                "lineBefore": true,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                "linkLogicalId": "hide_wifi_key",
+            },
+            "freebox": {
+                // "create": true,
+                "forceDisplay": true,
+                // "order": "",
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
+        // Orientation du texte (info, masquée) : variante orientation
+        {
+            "name": "{{Etat Orientation}}",
+            "logicalId": "orientation",
+            "type": "info",
+            "subtype": "string",
+            // "template": "",
+            // "unit": "",
+            // "generic_type": "",
+            "visible": false,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-map-signs icon_green",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "orientation": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Action : orientation du texte (liste) : variante orientation
+        {
+            "name": "{{Orientation}}",
+            "logicalId": "orientation",
+            "type": "action",
+            "subtype": "select",
+            // "template": "",
+            // "unit": "",
+            // "generic_type": "",
+            // "visible": true,
+            // "historized": false,
+            "link": "orientation",
+            "display": {
+                "icon": "fas fa-map-signs icon_green",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                "listValue": "0|{{Horizontal}};90|{{90 degrés}};180|{{180 degrés}};270|{{270 degrés}}",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "orientation": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Orientation forcée (info, masquée) : variante orientation
+        {
+            "name": "{{Forcer Orientation}}",
+            "logicalId": "orientation_forced",
+            "type": "info",
+            "subtype": "binary",
+            // "template": "",
+            // "unit": "",
+            "generic_type": "SWITCH_STATE",
+            "visible": false,
+            "historized": true,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-map-signs icon_orange",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                "create": false,
+                "forceDisplay": true,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "orientation": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Action : forcer l'orientation : variante orientation
+        {
+            "name": "{{Forcer Orientation On}}",
+            "logicalId": "orientation_forcedOn",
+            "type": "action",
+            "subtype": "other",
+            "template": "core::toggleLine",
+            // "unit": "",
+            "generic_type": "SWITCH_ON",
+            // "visible": true,
+            // "historized": false,
+            "link": "orientation_forced",
+            "display": {
+                "icon": "fas fa-map-signs icon_orange",
+                "lineBefore": true,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                "linkLogicalId": "orientation_forced",
+            },
+            "freebox": {
+                "create": false,
+                "forceDisplay": true,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "orientation": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Action : ne plus forcer l'orientation : variante orientation
+        {
+            "name": "{{Forcer Orientation Off}}",
+            "logicalId": "orientation_forcedOff",
+            "type": "action",
+            "subtype": "other",
+            "template": "core::toggleLine",
+            // "unit": "",
+            "generic_type": "SWITCH_OFF",
+            // "visible": true,
+            // "historized": false,
+            "link": "orientation_forced",
+            "display": {
+                "icon": "fas fa-map-signs icon_orange",
+                "lineBefore": true,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                "linkLogicalId": "orientation_forced",
+            },
+            "freebox": {
+                "create": false,
+                "forceDisplay": true,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "orientation": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // LED d'état éteinte (info, masquée) : variante status_led
+        {
+            "name": "{{Bandeau LED Eteint}}",
+            "logicalId": "hide_status_led",
+            "type": "info",
+            "subtype": "binary",
+            // "template": "",
+            // "unit": "",
+            "generic_type": "SWITCH_STATE",
+            "visible": false,
+            "historized": true,
+            // "link": "",
+            "display": {
+                "icon": "icon fas fa-highlighter icon_blue",
+                "lineBefore": true,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                "create": false,
+                "forceDisplay": true,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "status_led": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Action : éteindre la LED d'état : variante status_led
+        {
+            "name": "{{Eteindre LED On}}",
+            "logicalId": "hide_status_ledOn",
+            "type": "action",
+            "subtype": "other",
+            "template": "core::toggleLine",
+            // "unit": "",
+            "generic_type": "SWITCH_ON",
+            // "visible": true,
+            // "historized": false,
+            "link": "hide_status_led",
+            "display": {
+                "icon": "icon fas fa-highlighter icon_blue",
+                "lineBefore": true,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                "linkLogicalId": "hide_status_led",
+            },
+            "freebox": {
+                "create": false,
+                "forceDisplay": true,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "status_led": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Action : allumer la LED d'état : variante status_led
+        {
+            "name": "{{Allumer LED Off}}",
+            "logicalId": "hide_status_ledOff",
+            "type": "action",
+            "subtype": "other",
+            "template": "core::toggleLine",
+            // "unit": "",
+            "generic_type": "SWITCH_OFF",
+            // "visible": true,
+            // "historized": false,
+            "link": "hide_status_led",
+            "display": {
+                "icon": "icon fas fa-highlighter icon_blue",
+                "lineBefore": true,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                "linkLogicalId": "hide_status_led",
+            },
+            "freebox": {
+                "create": false,
+                "forceDisplay": true,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "status_led": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Économiseur d'écran (info, masquée) : variante screensaver
+        {
+            "name": "{{Etat Economiseur d'écran}}",
+            "logicalId": "screensaver",
+            "type": "info",
+            "subtype": "string",
+            // "template": "",
+            // "unit": "",
+            // "generic_type": "",
+            "visible": false,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-moon icon_green",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "screensaver": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Action : économiseur d'écran (liste) : variante screensaver
+        {
+            "name": "{{Economiseur d'écran}}",
+            "logicalId": "screensaver_action",
+            "type": "action",
+            "subtype": "select",
+            // "template": "",
+            // "unit": "",
+            // "generic_type": "",
+            // "visible": true,
+            // "historized": false,
+            "link": "screensaver",
+            "display": {
+                "icon": "fas fa-moon icon_green",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                "listValue": "disabled|{{Toujours allumé}};on|{{Activé}};night|{{Activé la nuit}}",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "screensaver": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+    ],
+}

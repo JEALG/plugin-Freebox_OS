@@ -1,0 +1,205 @@
+{
+    // Commandes de l'équipement Système (capteurs), créées dans cet ordre par Freebox_OS::AddCommand_json.
+    // Toutes les clés sont listées : clé en commentaire (//) = valeur par défaut, affichée après les deux-points.
+    // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/Freebox_OS/core/config/json/cmd/system_sensor.json).
+    // Une commande par capteur de la box (system : sensors, fans, expansions), créée avec la variante de son type.
+    // Valeurs remplacées par Free_CreateEq avant la lecture : %id% (identifiant), %name% (nom), %type% (type de la carte d'extension).
+    //
+    // Voir core/config/json/cmd/phone.json pour la description de chaque clé.
+    //
+    // freebox : réglages propres au plugin pour tout le fichier
+    //   - forceDisplay : true = icône, template, visibilité, retours à la ligne et icône / nom réappliqués à chaque recherche, même sur les commandes existantes (false : à la création seulement)
+    "freebox": {
+        // "forceDisplay": false,
+    },
+    "commands": [
+        // Capteur de température (identifiant contenant temp) : variante temp
+        {
+            "name": "%name%",
+            "logicalId": "%id%",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "°C",
+            // "generic_type": "",
+            // "visible": true,
+            "historized": true,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-thermometer-half icon_blue",
+                // "lineBefore": false,
+                "lineAfter": true,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                "min": "0",
+                "max": "100",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                "linkLogicalId": "sensors",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "temp": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Ventilateur (identifiant contenant fan) : variante fan
+        {
+            "name": "%name%",
+            "logicalId": "%id%",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "tr/min",
+            // "generic_type": "",
+            // "visible": true,
+            "historized": true,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-fan icon_blue",
+                // "lineBefore": false,
+                "lineAfter": true,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                "min": "0",
+                "max": "5000",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                "linkLogicalId": "fans",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "fan": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Autre capteur (ni temp ni fan) : variante sensor
+        {
+            "name": "%name%",
+            "logicalId": "%id%",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            // "unit": "",
+            // "generic_type": "",
+            // "visible": true,
+            "historized": true,
+            // "link": "",
+            "display": {
+                // "icon": "",
+                // "lineBefore": false,
+                "lineAfter": true,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                "linkLogicalId": "sensors",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "sensor": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Carte d'extension présente (masquée) : variante expansion, %id% = numéro du slot
+        {
+            "name": "{{Slot}} %id% - %type%",
+            "logicalId": "%id%",
+            "type": "info",
+            "subtype": "binary",
+            "template": "core::line",
+            // "unit": "",
+            // "generic_type": "",
+            "visible": false,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                // "icon": "",
+                // "lineBefore": false,
+                "lineAfter": true,
+                // "iconName": false,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                "linkLogicalId": "expansions",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "expansion": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+    ],
+}

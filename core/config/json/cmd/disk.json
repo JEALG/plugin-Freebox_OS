@@ -1,0 +1,111 @@
+{
+    // Commandes de l'équipement Disque Dur, créées dans cet ordre par Freebox_OS::AddCommand_json.
+    // Toutes les clés sont listées : clé en commentaire (//) = valeur par défaut, affichée après les deux-points.
+    // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/Freebox_OS/core/config/json/cmd/disk.json).
+    // Commandes créées pour chaque disque (storage/disk).
+    // Valeurs remplacées par Free_CreateEq avant la lecture : %id% (identifiant du disque), %serial% (numéro de série).
+    //
+    // Voir core/config/json/cmd/phone.json pour la description de chaque clé.
+    //
+    // freebox : réglages propres au plugin pour tout le fichier
+    //   - forceDisplay : true = icône, template, visibilité, retours à la ligne et icône / nom réappliqués à chaque recherche, même sur les commandes existantes (false : à la création seulement)
+    "freebox": {
+        // "forceDisplay": false,
+    },
+    "commands": [
+        // Température du disque : créée seulement si la box donne une température (variante temp)
+        {
+            "name": "Disque [%serial%] Temperature",
+            "logicalId": "%id%_temp",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "°C",
+            // "generic_type": "",
+            // "visible": true,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-thermometer-half icon_blue",
+                // "lineBefore": false,
+                "lineAfter": true,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                "min": "0",
+                "max": "100",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "temp": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Disque en rotation : créée seulement si la box donne le numéro de série (variante serial)
+        {
+            "name": "Disque [%serial%] Tourne",
+            "logicalId": "%id%_spinning",
+            "type": "info",
+            "subtype": "binary",
+            "template": "default",
+            // "unit": "",
+            // "generic_type": "",
+            // "visible": true,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                // "icon": "",
+                // "lineBefore": false,
+                "lineAfter": true,
+                // "iconName": false,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "serial": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+    ],
+}

@@ -1,0 +1,58 @@
+{
+    // Commandes de l'équipement Gestion réseau (appareils), créées dans cet ordre par Freebox_OS::AddCommand_json.
+    // Toutes les clés sont listées : clé en commentaire (//) = valeur par défaut, affichée après les deux-points.
+    // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/Freebox_OS/core/config/json/cmd/management_host.json).
+    // Commande créée par la recherche du réseau local (Free_CreateEq::createEq_network_SP, LAN seulement).
+    // Valeurs remplacées par Free_CreateEq avant la lecture : %network_list% (appareils du réseau local, connectés puis non connectés).
+    //
+    // Voir core/config/json/cmd/phone.json pour la description de chaque clé.
+    //
+    // freebox : réglages propres au plugin pour tout le fichier
+    //   - forceDisplay : true = icône, template, visibilité, retours à la ligne et icône / nom réappliqués à chaque recherche, même sur les commandes existantes (false : à la création seulement)
+    "freebox": {
+        // "forceDisplay": false,
+    },
+    "commands": [
+        // Choix de l'appareil à modifier, ordre 15
+        {
+            "name": "{{Sélection appareil connecté}}",
+            "logicalId": "host",
+            "type": "action",
+            "subtype": "select",
+            // "template": "",
+            // "unit": "",
+            // "generic_type": "",
+            "visible": false,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-network-wired icon_green",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                "listValue": "%network_list%",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                // "create": true,
+                // "forceDisplay": false,
+                "order": 15,
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
+    ],
+}

@@ -327,6 +327,15 @@ $eqLogics = eqLogic::byType($plugin->getId());
 									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" data-l1key="configuration" data-l2key="vmUserControl" />{{Autoriser les non-administrateurs}}</label>
 								</div>
 							</div>
+							<!-- Air Média : taille maximale d'un fichier envoyé depuis le widget (bouton "Choisir un fichier") -->
+							<div class="form-group AIRMEDIA_SIZE" style="display:none;">
+								<label class="col-sm-4 control-label">{{Taille maximale d'un fichier envoyé}}
+									<sup><i class="fas fa-question-circle" title="{{Taille maximale (en Mo) d'une photo ou d'une vidéo envoyée sur la Freebox depuis le widget. La configuration de PHP de Jeedom (upload_max_filesize, post_max_size) peut limiter davantage.}}"></i></sup>
+								</label>
+								<div class="col-sm-2">
+									<input type="number" min="1" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="airmediaMaxSize" placeholder="200" />
+								</div>
+							</div>
 							<div class="form-group WS_STATUS" style="display:none;">
 								<label class="col-sm-4 control-label">{{WebSocket}}
 									<sup><i class="fas fa-question-circle" title="{{Mise à jour en temps réel par la Freebox (connexion / déconnexion des appareils, état des VM). Le rafraîchissement périodique reste actif en complément.}}"></i></sup>

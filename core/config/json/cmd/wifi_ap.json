@@ -1,0 +1,100 @@
+{
+    // Commandes de l'équipement Wifi (cartes), créées dans cet ordre par Freebox_OS::AddCommand_json.
+    // Toutes les clés sont listées : clé en commentaire (//) = valeur par défaut, affichée après les deux-points.
+    // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/Freebox_OS/core/config/json/cmd/wifi_ap.json).
+    // Commandes créées pour chaque carte Wifi (wifi/ap), ordre 49 et suivants.
+    // Valeurs remplacées par Free_CreateEq avant la lecture : %id% (identifiant de la carte), %name% (nom de la carte).
+    // freebox.wifiCard : commande d'état d'une carte Wifi (configuration WIFI_CARD, nom de la carte repris de la box par AddCommand).
+    //
+    // Voir core/config/json/cmd/phone.json pour la description de chaque clé.
+    //
+    // freebox : réglages propres au plugin pour tout le fichier
+    //   - forceDisplay : true = icône, template, visibilité, retours à la ligne et icône / nom réappliqués à chaque recherche, même sur les commandes existantes (false : à la création seulement)
+    "freebox": {
+        // "forceDisplay": false,
+    },
+    "commands": [
+        // Etat de la carte Wifi (masquée)
+        {
+            "name": "{{Etat Wifi}} %name%",
+            "logicalId": "%id%",
+            "type": "info",
+            "subtype": "string",
+            "template": "Freebox_OS::Wifi Statut carte",
+            // "unit": "",
+            // "generic_type": "",
+            "visible": false,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-wifi icon_blue",
+                "lineBefore": true,
+                "lineAfter": true,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                // "create": true,
+                // "forceDisplay": false,
+                // "order": "",
+                "wifiCard": true,
+                // "variant_cmd": {},
+            },
+        },
+        // Appareils connectés sur la carte (masquée)
+        {
+            "name": "{{Liste appareils connectés sur le Wifi}} %name%",
+            "logicalId": "list_%id%",
+            "type": "info",
+            "subtype": "string",
+            // "template": "",
+            // "unit": "",
+            // "generic_type": "",
+            "visible": false,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-list-ul icon_blue",
+                "lineBefore": true,
+                "lineAfter": true,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                // "create": true,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
+    ],
+}

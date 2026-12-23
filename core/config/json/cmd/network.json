@@ -1,0 +1,58 @@
+{
+    // Commandes de l'équipement Appareils connectés / Appareils connectés Wifi Invité, créées dans cet ordre par Freebox_OS::AddCommand_json.
+    // Toutes les clés sont listées : clé en commentaire (//) = valeur par défaut, affichée après les deux-points.
+    // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/Freebox_OS/core/config/json/cmd/network.json).
+    // Commandes fixes des deux équipements réseau (LAN et Wifi invité).
+    // Les commandes des appareils sont créées par Free_CreateEq::createEq_network_SP (une par appareil).
+    //
+    // Voir core/config/json/cmd/phone.json pour la description de chaque clé.
+    //
+    // freebox : réglages propres au plugin pour tout le fichier
+    //   - forceDisplay : true = icône, template, visibilité, retours à la ligne et icône / nom réappliqués à chaque recherche, même sur les commandes existantes (false : à la création seulement)
+    "freebox": {
+        // "forceDisplay": false,
+    },
+    "commands": [
+        // Action : rechercher les nouveaux appareils du réseau
+        {
+            "name": "{{Rechercher les nouveaux appareils}}",
+            "logicalId": "search",
+            "type": "action",
+            "subtype": "other",
+            "template": "core::line",
+            // "unit": "",
+            // "generic_type": "",
+            // "visible": true,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-search-plus icon_green",
+                "lineBefore": true,
+                "lineAfter": true,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                // "create": true,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
+    ],
+}

@@ -132,6 +132,14 @@ include_file('core', 'authentification', 'php');
                                 </select>
                             </div>
                         </div>
+                        <div class="form-group">
+                            <label class="col-md-5 control-label">{{Créer l'équipement Air Média :}}
+                                <sup><i class="fas fa-question-circle" title="{{Si la case est cochée, l'équipement Air Média est créé lors de la recherche des équipements. Attention : le fonctionnement d'AirMedia est vraiment aléatoire, il dépend du player (beaucoup refusent l'envoi de la Freebox, en particulier les appareils Apple)}}"></i></sup>
+                            </label>
+                            <div class="col-md-4" style="text-align:left;">
+                                <input id="checkbox_freeboxAirmedia" type="checkbox" class="configKey" data-l1key="FREEBOX_AIRMEDIA" />
+                            </div>
+                        </div>
                         <br />
                     </fieldset>
                 </form>

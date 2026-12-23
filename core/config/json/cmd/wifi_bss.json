@@ -1,0 +1,58 @@
+{
+    // Commandes de l'équipement Wifi (sessions WPS), créées dans cet ordre par Freebox_OS::AddCommand_json.
+    // Toutes les clés sont listées : clé en commentaire (//) = valeur par défaut, affichée après les deux-points.
+    // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/Freebox_OS/core/config/json/cmd/wifi_bss.json).
+    // Commande créée pour chaque réseau Wifi avec le WPS activé (wifi/bss), à la suite de "Wifi Session WPS (toutes les sessions) Off".
+    // Valeurs remplacées par Free_CreateEq avant la lecture : %id% (identifiant du réseau), %ssid% (nom du réseau).
+    //
+    // Voir core/config/json/cmd/phone.json pour la description de chaque clé.
+    //
+    // freebox : réglages propres au plugin pour tout le fichier
+    //   - forceDisplay : true = icône, template, visibilité, retours à la ligne et icône / nom réappliqués à chaque recherche, même sur les commandes existantes (false : à la création seulement)
+    "freebox": {
+        // "forceDisplay": false,
+    },
+    "commands": [
+        // Action : lancer une session WPS sur le réseau (liée à l'état WPS de core/config/json/cmd/wifi.json)
+        {
+            "name": "{{Wifi Session WPS}} (%ssid%) On",
+            "logicalId": "%id%",
+            "type": "action",
+            "subtype": "other",
+            // "template": "",
+            // "unit": "",
+            "generic_type": "SWITCH_ON",
+            // "visible": true,
+            // "historized": false,
+            "link": "wifiWPS",
+            "display": {
+                "icon": "fas fa-link icon_orange",
+                "lineBefore": true,
+                "lineAfter": true,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                "linkLogicalId": "wifiWPS",
+            },
+            "freebox": {
+                // "create": true,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
+    ],
+}

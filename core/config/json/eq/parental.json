@@ -1,0 +1,27 @@
+{
+    // Équipement Contrôle parental (un par profil), créé ou mis à jour par Freebox_OS::AddEqLogic_json (voir cette fonction pour le rôle de chaque clé).
+    // Toutes les clés sont listées : clé en commentaire (//) = valeur par défaut, affichée après les deux-points.
+    // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/Freebox_OS/core/config/json/eq/parental.json).
+    // Valeurs remplacées par Free_CreateEq avant la lecture : %id% (identifiant du profil), %name% (nom du profil).
+    // Clés : name, logicalId, category, room ; freebox (propres au plugin) : tiles, direct ; display : widgetTmpl ; configuration : autorefresh, group, type, action, logicalID_equip, player, playerConfig
+    "name": "%name%",
+    "logicalId": "parental_%id%",
+    "category": "default",
+    // "room": "",
+    "freebox": {
+        "tiles": true,
+        // "direct": false,
+    },
+    "display": {
+        "widgetTmpl": true,
+    },
+    "configuration": {
+        "autorefresh": "*/5 * * * *",
+        "group": "parental_controls",
+        "type": "parental",
+        // "action": "",
+        "logicalID_equip": "%id%",
+        // "player": "",
+        // "playerConfig": {},
+    },
+}

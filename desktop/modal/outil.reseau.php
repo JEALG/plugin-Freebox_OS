@@ -309,7 +309,7 @@ $readOnly = !isConnect('admin');
 
     $('#table_hostInfo').on('click', '[data-action=UpdateStaticLease]', function() {
         var enabled = $('#hostInfo_leaseEnabled').val() == '1';
-        var ip = $.trim($('#hostInfo_leaseIp').val());
+        var ip = String($('#hostInfo_leaseIp').val() || '').trim();
         if (!enabled && !hostInfoData.static_lease) {
             return;
         }
@@ -413,6 +413,16 @@ $readOnly = !isConnect('admin');
             iconBox.append($('<i class="fas fa-laptop hostInfo_fallback">'));
         }
         card.append(iconBox);
+        // Commande historisée : clic sur l'icône = fenêtre Historique du core (connexions / déconnexions de l'appareil)
+        if (_info.historized) {
+            iconBox.addClass('cursor').attr('title', '{{Historique}}').on('click', function() {
+                jeeDialog.dialog({
+                    id: 'md_cmdHistory',
+                    title: '{{Historique}}',
+                    contentUrl: 'index.php?v=d&modal=cmd.history&id=' + SelectEquipement
+                });
+            });
+        }
         card.append($('<div class="hostInfo_name">').text(_info.name || ''));
         $('#hostInfo_icon').empty().append(card);
         if (!_info.live) {

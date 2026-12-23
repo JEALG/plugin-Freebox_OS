@@ -86,6 +86,13 @@
 			var join = function(parts, sep) {
 				return (parts || []).map(text).filter(function(item) { return item !== ''; }).join(sep || ' · ');
 			};
+			// Historique : valeur cliquable (fenêtre Historique du core) si une des infos affichées est historisée
+			var historyLink = function(node, parts) {
+				var ref = (parts || []).map(function(part) { return part.ref; }).filter(function(ref) { return ref && ref.hist; })[0];
+				if (!ref) return;
+				node.classList.add('history', 'cursor');
+				node.setAttribute('data-cmd_id', ref.id);
+			};
 			var showError = function(error) {
 				if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
 			};
@@ -130,6 +137,7 @@
 					var row = el('div', 'fbx-info');
 					row.appendChild(label(item));
 					var value = el('span');
+					historyLink(value, item.parts);
 					row.appendChild(value);
 					box.appendChild(row);
 					var bar = null;
@@ -208,12 +216,56 @@
 						empty.value = '';
 						select.appendChild(empty);
 					}
-					item.list.forEach(function(entry) {
-						var option = el('option', '', entry.label);
-						option.value = entry.value;
-						select.appendChild(option);
-					});
-					row.appendChild(select);
+					var fill = function() {
+						while (select.options.length > (item.placeholder ? 1 : 0)) select.remove(select.options.length - 1);
+						item.list.forEach(function(entry) {
+							var option = el('option', '', entry.label);
+							option.value = entry.value;
+							select.appendChild(option);
+						});
+						// Liste dépendante (listBy) vide : ligne affichée mais grisée, avec emptyText si un choix est fait (ex. player sans photo ni vidéo)
+						if (item.listBy) {
+							var none = !item.list.length;
+							if (item.placeholder) select.options[0].textContent = (none && source && source.value !== '' && item.emptyText) ? item.emptyText : item.placeholder;
+							select.disabled = !admin || none;
+							row.classList.toggle('fbx-locked', none);
+						} else {
+							row.style.display = item.list.length ? '' : 'none';
+						}
+					};
+					// Option listBy : liste qui dépend d'un choix local (ex. types de média du player choisi)
+					var source = item.listBy ? inputs[item.listBy.input] : null;
+					if (item.listBy) item.list = (source && item.listBy.lists[source.value]) || [];
+					fill();
+					if (source) {
+						source.addEventListener('change', function() {
+							var keep = select.value;
+							item.list = item.listBy.lists[source.value] || [];
+							fill();
+							select.value = keep;
+							if (select.value !== keep) select.value = '';
+							select.dispatchEvent(new Event('change'));
+						});
+					}
+					// Option flags : image de la valeur choisie devant la liste (ex. drapeau de la langue)
+					var flag = null;
+					if (item.flags) {
+						var group = el('span', 'fbx-langflag');
+						flag = el('img');
+						flag.alt = '';
+						group.appendChild(flag);
+						group.appendChild(select);
+						row.appendChild(group);
+					} else {
+						row.appendChild(select);
+					}
+					// Image de la valeur choisie (option flags)
+					var showFlag = function() {
+						if (!flag) return;
+						var src = item.flags[select.value];
+						flag.style.display = src ? '' : 'none';
+						if (src) flag.src = src;
+					};
 					var paint = function() {
 						select.classList.remove('fbx-wait');
 						// Option enabledBy : liste bloquée tant que l'info liée ne vaut pas 1 (ex. type de mise en veille sans planification)
@@ -223,11 +275,13 @@
 							select.title = !admin ? T.readOnly : (off ? (item.disabledTitle || '') : '');
 							row.classList.toggle('fbx-locked', off);
 						}
-						if (!item.ref) return;
-						var value = get(item.ref).toLowerCase();
+						// Option value : choix mémorisé (sans info), le widget est redessiné quand il change
+						if (!item.ref && item.value === undefined) return;
+						var value = (item.ref ? get(item.ref) : String(item.value)).toLowerCase();
 						item.list.forEach(function(entry) {
 							if (entry.value.toLowerCase() === value || entry.label.toLowerCase() === value) select.value = entry.value;
 						});
+						showFlag();
 					};
 					paint();
 					lock(select);
@@ -241,10 +295,77 @@
 					select.addEventListener('change', function() {
 						if (!admin || select.value === '' || select.disabled) return;
 						var value = select.value;
-						if (item.placeholder) select.value = '';
+						showFlag(); // drapeau du choix tout de suite, corrigé par l'info d'état ensuite
+						if (item.placeholder && item.value === undefined) select.value = '';
 						run(item.id, select, {select: value}, paint);
 					});
 					watch(item.ref, paint);
+					box.appendChild(row);
+				},
+				// Saisie de texte : envoi à la validation (Entrée ou sortie du champ) ; secret : mot de passe, jamais affiché ni gardé dans le champ
+				message: function(item, box) {
+					var row = el('div', 'fbx-line');
+					row.appendChild(label(item));
+					var input = el('input', 'form-control input-sm');
+					input.type = item.secret ? 'password' : 'text';
+					input.setAttribute('data-role', 'none');
+					input.autocomplete = item.secret ? 'new-password' : 'off';
+					if (item.placeholder) input.placeholder = item.placeholder;
+					input.value = item.value || '';
+					row.appendChild(input);
+					lock(input);
+					// Option showBy : ligne affichée si le choix local est vide ou vaut une des valeurs (ex. mot de passe des players protégés)
+					// Option placeholderBy : texte d'aide selon un choix local (ex. chemin pour une photo, adresse pour une vidéo)
+					var watchInput = function(by, fn) {
+						var src = by ? inputs[by.input] : null;
+						if (!src) return;
+						fn(src);
+						src.addEventListener('change', function() { fn(src); });
+					};
+					watchInput(item.showBy, function(src) {
+						row.style.display = (src.value === '' || item.showBy.values.indexOf(src.value) !== -1) ? '' : 'none';
+					});
+					watchInput(item.placeholderBy, function(src) {
+						input.placeholder = item.placeholderBy.map[src.value] || item.placeholder || '';
+					});
+					// Option tools : petits boutons après le champ, qui ouvrent une fenêtre du plugin (modal, avec les choix locaux de modalInputs dans l'adresse)
+					(item.tools || []).forEach(function(tool) {
+						if (!tool.modal || typeof jeeDialog === 'undefined' || !jeeDialog.dialog) return;
+						var button = el('button', 'btn btn-default btn-xs fbx-tool');
+						button.type = 'button';
+						button.setAttribute('data-role', 'none');
+						button.innerHTML = '<i class="' + tool.icon + '"></i>';
+						button.title = admin ? tool.label : T.readOnly;
+						lock(button);
+						button.addEventListener('click', function() {
+							if (!admin) return;
+							var url = 'index.php?v=d&plugin=Freebox_OS&modal=' + tool.modal;
+							Object.keys(tool.modalInputs || {}).forEach(function(key) {
+								if (inputs[key]) url += '&' + tool.modalInputs[key] + '=' + encodeURIComponent(inputs[key].value);
+							});
+							var options = {id: 'jee_modal', title: tool.label, contentUrl: url};
+							if (tool.width) options.width = Math.min(tool.width, window.innerWidth - 20);
+							if (tool.height) options.height = Math.min(tool.height, window.innerHeight - 20);
+							jeeDialog.dialog(options);
+						});
+						row.appendChild(button);
+					});
+					if (item.local) {
+						// Choix local : gardé pour les boutons, rien n'est envoyé ; data-fbx-local : champ rempli par une fenêtre du plugin (ex. fichier AirMedia)
+						inputs[item.local] = input;
+						input.setAttribute('data-fbx-local', item.local);
+						box.appendChild(row);
+						return;
+					}
+					input.addEventListener('keydown', function(event) {
+						if (event.key === 'Enter') input.blur();
+					});
+					input.addEventListener('change', function() {
+						if (!admin) return;
+						var value = input.value.trim();
+						if (item.secret) input.value = '';
+						run(item.id, input, {title: '', message: value}, function() { input.value = item.value || ''; });
+					});
 					box.appendChild(row);
 				},
 				// Curseur : envoi au relâchement, valeur affichée à droite
@@ -316,6 +437,33 @@
 									var value = input.value;
 									input.value = '';
 									run(entry.temp.id, button, {select: value, mode: entry.temp.mode});
+								} else if (entry.send) {
+									// Option send : choix locaux envoyés un par un et dans l'ordre (file d'actions du démon), puis la commande du bouton
+									// required : choix obligatoire, rien n'est envoyé s'il est vide (message missing)
+									var empty = entry.send.some(function(step) {
+										var field = inputs[step.input];
+										return step.required && (!field || field.disabled || field.value.trim() === '' || (field.parentNode && field.parentNode.style.display === 'none'));
+									});
+									if (empty) return showError({message: entry.missing || ''});
+									var steps = entry.send.filter(function(step) {
+										var field = inputs[step.input];
+										return field && !(step.skipEmpty && field.value.trim() === '');
+									}).map(function(step) {
+										var options = {};
+										options[step.option] = inputs[step.input].value.trim();
+										if (step.option === 'message') options.title = '';
+										return {id: step.id, value: options};
+									});
+									button.classList.add('fbx-wait');
+									var next = function() {
+										if (!steps.length) return run(entry.id, button);
+										var step = steps.shift();
+										jeedom.cmd.execute({id: step.id, value: step.value, success: next, error: function(error) {
+											button.classList.remove('fbx-wait');
+											showError(error);
+										}});
+									};
+									next();
 								} else {
 									run(entry.id, button);
 								}
@@ -392,6 +540,7 @@
 			var titles = el('div');
 			titles.appendChild(el('b', '', H.title || ''));
 			var sub = el('span', 'fbx-muted');
+			historyLink(sub, H.sub);
 			titles.appendChild(sub);
 			head.appendChild(titles);
 			var paintSub = function() {
@@ -423,6 +572,7 @@
 					}
 					badge.textContent = content;
 					badge.className = 'label label-' + color;
+					historyLink(badge, B.sum || B.parts);
 					badge.style.display = (content === '' || (B.hideZero && content === 0)) ? 'none' : '';
 				};
 				paintBadge();
@@ -466,8 +616,26 @@
 					title.appendChild(tools);
 					box.appendChild(title);
 				}
-				section.items.forEach(function(item) {
-					if (build[item.type]) build[item.type](item, box);
+				// Option fold : éléments suivant le premier repliés par défaut, dépliés par un clic sur le premier (ex. détail des tâches sous le total)
+				var target = box;
+				section.items.forEach(function(item, index) {
+					var first = target.children.length;
+					if (build[item.type]) build[item.type](item, target);
+					if (!section.fold || index !== 0 || section.items.length < 2 || !target.children[first]) return;
+					var row = target.children[first];
+					var arrow = el('i', 'fas fa-chevron-right fbx-arrow');
+					row.firstChild.appendChild(arrow);
+					row.classList.add('cursor');
+					var fold = el('div', 'fbx-fold');
+					fold.style.display = 'none';
+					row.addEventListener('click', function(event) {
+						if (event.target.closest('.history')) return; // valeur historisée : fenêtre Historique
+						var open = fold.style.display === 'none';
+						fold.style.display = open ? '' : 'none';
+						arrow.className = 'fas ' + (open ? 'fa-chevron-down' : 'fa-chevron-right') + ' fbx-arrow';
+					});
+					box.appendChild(fold);
+					target = fold;
 				});
 				body.appendChild(box);
 			});

@@ -1,6 +1,6 @@
 <?php
-// Fenêtre planning en grille (Wifi, téléchargements) : lecture seule pour les utilisateurs non administrateurs
-// Ouverture : index.php?v=d&plugin=Freebox_OS&modal=planning&type=wifi|downloads&id=<id de l'équipement>
+// Fenêtre planning en grille (Wifi, téléchargements, bandeau LED de l'afficheur) : lecture seule pour les utilisateurs non administrateurs
+// Ouverture : index.php?v=d&plugin=Freebox_OS&modal=planning&type=wifi|downloads|LCD&id=<id de l'équipement>
 // Contrôle parental : pauses planifiées dans desktop/modal/planning.parental.php
 if (!isConnect()) {
     throw new Exception('{{401 - Accès non autorisé}}');

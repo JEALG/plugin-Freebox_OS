@@ -22,8 +22,7 @@ function Freebox_OS_update()
 	config::save("api::{$pluginId}::restricted", 1);
 
 	// Variables du plugin, dont la version des équipements (FREEBOX_EQ_VERSION) : avant toute création ou mise à jour d'équipement
-	// $search : scans à relancer après la mise à jour (message à l'utilisateur)
-	$search = updateConfig();
+	updateConfig();
 
 	// Anciens fichiers supprimés après la copie des nouveaux (pre_update s'exécute avec l'ancienne version du plugin)
 	removeOldFiles();
@@ -47,6 +46,29 @@ function Freebox_OS_update()
 		Freebox_OS::cronCreate('Freebox_WebSocket');
 	}
 	Freebox_OS::cronDaemon('FreeboxAPI', 'remove');
+
+	// Cron unique FreeboxUpdate : modifications des équipements (Freebox_OS_postUpdate) 2 min après la fin de la mise à jour, cron supprimé après son exécution.
+	// Appelé chaque minute, il attend l'heure FREEBOX_UPDATE_AFTER (les crons de Jeedom sont arrêtés pendant une mise à jour du core : il part à leur redémarrage)
+	config::save('FREEBOX_UPDATE_AFTER', time() + 120, 'Freebox_OS');
+	$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxUpdate');
+	if (!is_object($cron)) {
+		$cron = new cron();
+		$cron->setClass('Freebox_OS');
+		$cron->setFunction('FreeboxUpdate');
+		$cron->setSchedule('* * * * *');
+		$cron->setTimeout('60');
+	}
+	$cron->setEnable(1);
+	$cron->save();
+	log::add('Freebox_OS', 'debug', ' OK  ' . __('Création du cron', __FILE__) . ' FreeboxUpdate : ' . date('d/m/Y H:i', time() + 120));
+}
+/**
+ * Suite de la mise à jour : modifications des équipements, exécutées par le cron unique FreeboxUpdate (Freebox_OS::FreeboxUpdate) et pas pendant la mise à jour du plugin.
+ */
+function Freebox_OS_postUpdate()
+{
+	// Scans à relancer (message à l'utilisateur) : relus dans updateConfig (configuration déjà enregistrée par la mise à jour)
+	$search = updateConfig();
 
 	try {
 		$plugin = plugin::byId('Freebox_OS');
@@ -85,6 +107,10 @@ function Freebox_OS_update()
 		foreach (array('sticky_assignToggle', 'always_broadcastToggle', 'ignore_out_of_range_hintToggle', 'host_info', 'host_type_info', 'method_info', 'add_del_ip_info', 'primary_name_info', 'comment_info', 'profile_id_info', 'mac_filter_info') as $oldId) {
 			removeLogicId($oldId, 'management');
 		}
+		// AirMedia : choix mémorisés dans le cache (Free_Update::update_airmedia) et plus dans des commandes info
+		foreach (array('receivers_info', 'media_type_info', 'media_info', 'password_info') as $oldId) {
+			removeLogicId($oldId, 'airmedia');
+		}
 		log::add('Freebox_OS', 'debug', '[  OK  ] - ' . (__('FIN DE NETTOYAGE LORS MIGRATION DE BOX', __FILE__)));
 
 		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 2/3 : ' . (__('Changement de nom de certains équipements', __FILE__)));
@@ -114,9 +140,10 @@ function Freebox_OS_update()
 }
 function Freebox_OS_remove()
 {
-	foreach (array('RefreshToken', 'FreeboxPUT', 'FreeboxGET', 'Freebox_WebSocket', 'FreeboxAPI') as $function) {
+	foreach (array('RefreshToken', 'FreeboxPUT', 'FreeboxGET', 'Freebox_WebSocket', 'FreeboxAPI', 'FreeboxUpdate') as $function) {
 		Freebox_OS::cronDaemon($function, 'remove');
 	}
+	config::remove('FREEBOX_UPDATE_AFTER', 'Freebox_OS');
 	// Suppression Clef API
 	$pluginId = basename(realpath(__DIR__ . '/..'));
 	config::remove('api', $pluginId);
@@ -240,6 +267,11 @@ function updateConfig()
 		if (empty(config::byKey($key, 'Freebox_OS'))) {
 			config::save($key, $value, 'Freebox_OS');
 		}
+	}
+	// Création de l'équipement Air Média (option de l'assistant, fonctionnement aléatoire) : à la première installation non cochée,
+	// pour une ancienne installation cochée seulement si l'équipement existe déjà
+	if (config::byKey('FREEBOX_AIRMEDIA', 'Freebox_OS', 'none') === 'none') {
+		config::save('FREEBOX_AIRMEDIA', is_object(eqLogic::byLogicalId('airmedia', 'Freebox_OS')) ? 1 : 0, 'Freebox_OS');
 	}
 	// Version de l'API par défaut : toujours celle du plugin
 	if (config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS') != $FREEBOX_API) {

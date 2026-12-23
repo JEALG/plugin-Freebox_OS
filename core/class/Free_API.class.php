@@ -394,6 +394,26 @@ class Free_API
             'exist' => array(
                 array('url' => array('/wifi/mac_filter/'), 'text' => __('Impossible d’ajouter une entrée de filtrage MAC : Entrée déjà existante', __FILE__)),
             ),
+            // AirMedia : envoi d'un média à un player
+            'http' => array(
+                array('url' => array('/airmedia/receivers/'), 'text' => __('Erreur AirMedia : la Freebox n\'a pas pu lire l\'URL. Elle doit pointer directement vers un fichier vidéo (ex. .mp4, .mov), pas vers une page web (ex. YouTube)', __FILE__)),
+            ),
+            'unimplemented' => array(
+                array('url' => array('/airmedia/receivers/'), 'text' => __('Erreur AirMedia : ce player ne prend pas en charge ce type de média', __FILE__)),
+            ),
+            'unsupported_media' => array(
+                array('url' => array('/airmedia/receivers/'), 'text' => __('Erreur AirMedia : ce player ne prend pas en charge le format de ce fichier', __FILE__)),
+            ),
+            'unauthorized' => array(
+                array('url' => array('/airmedia/receivers/'), 'text' => __('Erreur AirMedia : ce player demande un mot de passe (mot de passe absent ou incorrect)', __FILE__)),
+            ),
+            // bad_target : code absent de la documentation de l'API (renvoyé par exemple pour une Apple TV)
+            'bad_target' => array(
+                array('url' => array('/airmedia/receivers/'), 'text' => __('Erreur AirMedia : ce player refuse l\'envoi de la Freebox. Voir la FAQ du plugin (AirMedia)', __FILE__)),
+            ),
+            'unknown_target' => array(
+                array('url' => array('/airmedia/receivers/'), 'text' => __('Erreur AirMedia : player introuvable (éteint ou hors de portée)', __FILE__)),
+            ),
             'auth_required' => array(
                 'text'   => __('[Redémarrage session à cause de l\'erreur]', __FILE__),
                 'text2'  => __('[Redémarrage session Terminée à cause de l\'erreur]', __FILE__),
@@ -644,6 +664,48 @@ class Free_API
         }
         return false;
     }
+    /**
+     * Relais d'un fichier du disque de la Freebox ($_path : chemin en base64, API dl) vers le client de la requête en cours (player AirMedia).
+     * Requête partielle (Range) transmise à la Freebox pour l'avance rapide, en-têtes utiles et contenu renvoyés au fil de la lecture.
+     */
+    public function stream_file($_path)
+    {
+        $status = $this->checkSessionToken();
+        if ($status === 'error' || ($status === 'invalid' && $this->getFreeboxOpenSession() === false)) {
+            return false;
+        }
+        $token = cache::byKey('Freebox_OS::SessionToken')->getValue('');
+        if ($token == '') {
+            return false;
+        }
+        $headers = array('X-Fbx-App-Auth: ' . $token);
+        if (!empty($_SERVER['HTTP_RANGE'])) {
+            $headers[] = 'Range: ' . $_SERVER['HTTP_RANGE'];
+        }
+        $curl = curl_init('http://' . $this->serveur . '/api/' . $this->API_version . '/dl/' . $_path);
+        curl_setopt_array($curl, array(
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_NOBODY => (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD'),
+            CURLOPT_HEADERFUNCTION => function ($_curl, $_line) {
+                if (preg_match('#^HTTP/\S+\s+(\d+)#', $_line, $match)) {
+                    http_response_code((int) $match[1]);
+                } elseif (preg_match('/^(Content-Type|Content-Length|Content-Range|Accept-Ranges|Last-Modified):/i', $_line)) {
+                    header(trim($_line));
+                }
+                return strlen($_line);
+            },
+            CURLOPT_WRITEFUNCTION => function ($_curl, $_data) {
+                echo $_data;
+                flush();
+                return strlen($_data);
+            },
+        ));
+        $result = curl_exec($curl);
+        curl_close($curl);
+        return $result !== false;
+    }
+
     public function universal_get($update = 'wifi', $id = null, $boucle = 4, $update_type = 'config', $log_request = true, $log_result = true, $_onlyresult = false)
     {
         $API_version = $this->API_version;

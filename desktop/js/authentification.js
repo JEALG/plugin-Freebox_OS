@@ -30,7 +30,8 @@ $('.bt_FreeboxOS_Save').on('click', function () {
     //VersionAPP = $('#input_freeAppVersion').val();
     VersionAPP = null;
     Categorie = $('#sel_object_default').val();
-    SetSetting(ip, VersionAPP, Categorie);
+    Airmedia = $('#checkbox_freeboxAirmedia').is(':checked') ? 1 : 0;
+    SetSetting(ip, VersionAPP, Categorie, Airmedia);
 });
 
 $('.bt_Freebox_Autorisation').on('click', function () {
@@ -357,6 +358,8 @@ function GetSetting() {
             logs('info', "───▶︎ :fg-info:{{Nom de votre Jeedom}} ::/fg: " + data.result.DeviceName);
             $('#sel_object_default').val(data.result.Categorie);
             logs('info', "───▶︎ :fg-info:{{Objet par défaut}} ::/fg: " + data.result.Categorie);
+            $('#checkbox_freeboxAirmedia').prop('checked', data.result.Airmedia == 1);
+            logs('info', "───▶︎ :fg-info:{{Création de l'équipement Air Média}} ::/fg: " + (data.result.Airmedia == 1 ? 'OK' : 'NOK'));
             logs('info', "───▶︎ :fg-info:{{Version API Freebox}} ::/fg: " + data.result.API);     
             $('#input_API').val(data.result.API);
 
@@ -434,7 +437,7 @@ function ResetAPI() {
     });
 }
 
-function SetSetting(ip, VersionAPP, Categorie) {
+function SetSetting(ip, VersionAPP, Categorie, Airmedia) {
     $.ajax({
         type: "POST",
         url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
@@ -442,6 +445,7 @@ function SetSetting(ip, VersionAPP, Categorie) {
             action: "SetSetting",
             ip: ip,
             Categorie: Categorie,
+            Airmedia: Airmedia,
         },
         dataType: 'json',
         error: function (request, status, error) {

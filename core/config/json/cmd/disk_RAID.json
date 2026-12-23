@@ -1,0 +1,140 @@
+{
+    // Commandes de l'équipement Disque Dur (RAID), créées dans cet ordre par Freebox_OS::AddCommand_json.
+    // Toutes les clés sont listées : clé en commentaire (//) = valeur par défaut, affichée après les deux-points.
+    // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/Freebox_OS/core/config/json/cmd/disk_RAID.json).
+    // Commandes créées pour chaque RAID (storage/raid), boxes compatibles seulement.
+    // Valeurs remplacées par Free_CreateEq avant la lecture : %id% (identifiant du RAID), %name% (nom du RAID).
+    //
+    // Voir core/config/json/cmd/phone.json pour la description de chaque clé.
+    //
+    // freebox : réglages propres au plugin pour tout le fichier
+    //   - forceDisplay : true = icône, template, visibilité, retours à la ligne et icône / nom réappliqués à chaque recherche, même sur les commandes existantes (false : à la création seulement)
+    "freebox": {
+        // "forceDisplay": false,
+    },
+    "commands": [
+        // État du RAID
+        {
+            "name": "Raid %name% state",
+            "logicalId": "%id%_state",
+            "type": "info",
+            "subtype": "string",
+            "template": "default",
+            // "unit": "",
+            // "generic_type": "",
+            // "visible": true,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                // "icon": "",
+                // "lineBefore": false,
+                "lineAfter": true,
+                // "iconName": false,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                // "create": true,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
+        // Synchronisation en cours du RAID
+        {
+            "name": "Raid %name% sync_action",
+            "logicalId": "%id%_sync_action",
+            "type": "info",
+            "subtype": "string",
+            "template": "default",
+            // "unit": "",
+            // "generic_type": "",
+            // "visible": true,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                // "icon": "",
+                // "lineBefore": false,
+                "lineAfter": true,
+                // "iconName": false,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                // "create": true,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
+        // RAID dégradé
+        {
+            "name": "Raid %name% degraded",
+            "logicalId": "%id%_degraded",
+            "type": "info",
+            "subtype": "binary",
+            "template": "default",
+            // "unit": "",
+            // "generic_type": "",
+            // "visible": true,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                // "icon": "",
+                // "lineBefore": false,
+                "lineAfter": true,
+                // "iconName": false,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                // "create": true,
+                // "forceDisplay": false,
+                // "order": "",
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
+    ],
+}
