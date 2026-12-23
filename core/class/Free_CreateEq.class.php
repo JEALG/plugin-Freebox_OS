@@ -734,7 +734,6 @@ class Free_CreateEq
             return self::createEq_parental_run($logicalinfo, $_refresh, Freebox_OS::$logCreate);
         }
         // Création des équipements du contrôle parental : log à part Freebox_OS::LOG_PARENTAL (création des équipements et des commandes comprise)
-        log::add(Freebox_OS::LOG_EQ, 'debug', '| :fg-info:───▶︎ ' . $logicalinfo['parentalName'] . ' ::/fg: ' . __('détails dans le log', __FILE__) . ' ' . Freebox_OS::LOG_PARENTAL);
         $previousLog = Freebox_OS::$logCreate;
         Freebox_OS::$logCreate = Freebox_OS::LOG_PARENTAL;
         try {

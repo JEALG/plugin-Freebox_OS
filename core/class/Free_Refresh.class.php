@@ -304,6 +304,19 @@ class Free_Refresh
         if (isset($result['result']['profile_id'])) {
             // Image du profil (profile_icon fourni par network_control) : mise à jour si elle a changé sur la box (fichier déjà téléchargé réutilisé sans nouvel appel)
             if (!empty($result['result']['profile_icon'])) {
+                // Log : nom de l'image (liste de la commande "Icône du profil"), sinon fichier de la box
+                $iconLabel = basename($result['result']['profile_icon']);
+                $iconCmd = $EqLogics->getCmd('action', 'profile_icon');
+                if (is_object($iconCmd) && preg_match('/profile_(\d+)\./', $iconLabel, $match)) {
+                    foreach (explode(';', (string) $iconCmd->getConfiguration('listValue', '')) as $entry) {
+                        $part = explode('|', $entry, 2);
+                        if ((int) $part[0] === (int) $match[1] && isset($part[1])) {
+                            $iconLabel = $part[1] . ' (' . $iconLabel . ')';
+                            break;
+                        }
+                    }
+                }
+                log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Image du profil', __FILE__)) . ' ::/fg: ' . $iconLabel);
                 $profileIcon = Free_CreateEq::downloadBoxImage($result['result']['profile_icon'], 'parental_', true);
                 if ($profileIcon !== '' && $EqLogics->getConfiguration('profile_icon', '') !== $profileIcon) {
                     log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour de l\'image du profil', __FILE__)) . ' ::/fg: ' . $profileIcon);

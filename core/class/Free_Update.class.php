@@ -841,22 +841,16 @@ class Free_Update
             case 'rule_delete':
                 return $Free_API->universal_put(null, 'universal_put', $_options['rule_id'], null, 'network_control/' . $profileId . '/rules/', 'DELETE', null);
             case 'profile_icon':
-                // Image du profil : numéro 1 à 12 (images profile_01 à profile_12 de la box), envoyée avec le nom actuel du profil (PUT profile/{id}, comme l'exemple de l'API)
+                // Image du profil : numéro 1 à 12 (images profile_01 à profile_12 de la box), envoyée avec le nom actuel du profil (PUT profile/{id})
+                // Champ "icon" : celui renvoyé par la box (les exemples de l'API utilisent "url", ignoré par la box)
                 $number = (int) ($_options['select'] ?? 0);
                 if ($number >= 1 && $number <= 12) {
-                    $data = array('url' => sprintf('/resources/images/profile/profile_%02d.png', $number));
+                    $data = array('icon' => sprintf('/resources/images/profile/profile_%02d.png', $number));
                     $current = $Free_API->universal_get('universalAPI', null, null, 'profile/' . $profileId, true, true, false);
                     if (is_array($current) && isset($current['name'])) {
                         $data['name'] = $current['name'];
                     }
                     $Free_API->universal_put(null, 'universal_put', $profileId, null, 'profile/', 'PUT', $data);
-                    // Image pas changée : nouvel essai avec le champ "icon" (nom donné par la description de l'objet dans l'API, les exemples utilisent "url")
-                    $after = $Free_API->universal_get('universalAPI', null, null, 'profile/' . $profileId, true, true, false);
-                    if (is_array($after) && ($after['url'] ?? '') !== $data['url']) {
-                        $data['icon'] = $data['url'];
-                        unset($data['url']);
-                        $Free_API->universal_put(null, 'universal_put', $profileId, null, 'profile/', 'PUT', $data);
-                    }
                 }
                 // Image de l'équipement mise à jour par le rafraîchissement d'UpdateAction (profile_icon de network_control)
                 return null;
