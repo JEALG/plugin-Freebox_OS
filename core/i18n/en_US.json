@@ -1055,6 +1055,7 @@
         "Suppression du cron Freebox_WebSocket (box non compatible)": "Removing the Freebox_WebSocket cron job (incompatible box)",
         "Système": "System",
         "TFTP": "TFTP",
+        "Template de widget": "Widget Template",
         "Template de widget activé": "Widget template enabled",
         "Temps de rafraichissement est vide pour l\\'équipement": "Refresh time is empty for equipment",
         "Temps restant": "Time remaining",
@@ -1588,13 +1589,12 @@
         "Cette mise nécessite de lancer les divers Scans afin de bénéficier des nouveautés et surtout des correctifs": "This update requires you to run the various scans in order to benefit from the new features and, above all, the patches",
         "Changement de nom de certains équipements": "Change of equipment name",
         "DEBUT DE NETTOYAGE LORS MIGRATION DE BOX": "START OF CLEANING DURING BOX MIGRATION",
-        "Etat Mode de veille planning": "Status Standby mode planning",
         "FIN DE NETTOYAGE LORS MIGRATION DE BOX": "END OF CLEANING DURING BOX MIGRATION",
         "Mise à jour Plugin": "Plugin update",
         "Mise à jour des nouveautées + corrections des commandes": "News update + command corrections",
         "Mise à jour du paramétrage Plugin tiles": "Update settings Plugin tiles",
-        "Support Mode Éco-WiFi": "Eco-WiFi mode support",
-        "Template de widget": "Widget Template",
+        "Suppression de la commande": "Deleting the command",
+        "Suppression du fichier": "Deleting the file",
         "Vérification de la compatibilité de la box impossible": "Unable to verify the box's compatibility",
         "Étape": "Step"
     }
