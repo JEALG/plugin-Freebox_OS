@@ -578,9 +578,9 @@ class Free_API
             $http->setPost(array());
             $json = $http->exec(5, 1);
 
-            // Log de la réponse brute de la Freebox.
-            log::add('Freebox_OS', 'debug', '[Freebox Close Session] : ' . $json);
             $result = json_decode($json, true);
+            // Log de la réponse brute de la Freebox (" OK  " devant si la fermeture est confirmée)
+            log::add('Freebox_OS', 'debug', ((isset($result['success']) && $result['success'] === true) ? ' OK  ' : '') . '[Freebox Close Session] : ' . $json);
             // Analyse du résultat de la fermeture.
             if (isset($result['success']) && $result['success'] === true) {
                 log::add('Freebox_OS', 'debug', ' OK  ' . __('La session avec la FREEBOX est correctement fermée', __FILE__));

@@ -61,7 +61,7 @@ function Freebox_OS_update()
 	$cron->setEnable(1);
 	$cron->save();
 	log::add('Freebox_OS', 'info', ' OK  ' . __('Création du cron', __FILE__) . ' FreeboxUpdate : ' . date('d/m/Y H:i', time() + 120));
-	log::add('Freebox_OS', 'info', '[Update] ' . __('Certaines fonctions seront mises à jour dans environ 2 minutes (modification des équipements, puis redémarrage du démon)', __FILE__));
+	log::add('Freebox_OS', 'info', ':fg-warning:[Update] ' . __('Certaines fonctions seront mises à jour dans environ 2 minutes (modification des équipements, puis redémarrage du démon)', __FILE__) . ':/fg:');
 }
 /**
  * Suite de la mise à jour : modifications des équipements, exécutées par le cron unique FreeboxUpdate (Freebox_OS::FreeboxUpdate) et pas pendant la mise à jour du plugin.

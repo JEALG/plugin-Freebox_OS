@@ -198,7 +198,7 @@ class Free_WS
         $action = $data['action'] ?? '';
         if ($action === 'register') {
             if (($data['success'] ?? false) === true) {
-                log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Abonnement accepté', __FILE__));
+                log::add('Freebox_OS', 'debug', ' OK  [WebSocket] ' . __('Abonnement accepté', __FILE__));
             } else {
                 // Session refusée : on force la vérification du token à la prochaine connexion
                 cache::delete('Freebox_OS::SessionCheck');
