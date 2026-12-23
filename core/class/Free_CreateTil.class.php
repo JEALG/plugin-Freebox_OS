@@ -146,7 +146,7 @@ class Free_CreateTil
         if ($rtsp == 1) {
             //log::add('Freebox_OS', 'debug', '│ Test 1 : ' . $URLrtsp);
             $urlStream = str_replace("stream.m3u8", "snapshot.cgi?size=4&quality=1", $URLrtsp);
-            log::add('Freebox_OS', 'debug', '│ URL du Strean : ' . $urlStream);
+            log::add('Freebox_OS', 'debug', '│ URL du Stream : ' . $urlStream);
             $EqLogic->setconfiguration('urlStream', $urlStream);
             $URLrtsp = init('url');
             $URLrtsp = str_replace("http", "rtsp", $URLrtsp);
@@ -211,13 +211,13 @@ class Free_CreateTil
         //log::remove('Freebox_OS');
         log::add('Freebox_OS', 'debug', '[WARNING]');
         log::add('Freebox_OS', 'debug', '[WARNING] - LOG DEBUG : ' . 'TILES / NODES');
-        log::add('Freebox_OS', 'debug', '[INFO] - LOG POUR DEBUG : ' . 'NODES');
+        log::add('Freebox_OS', 'debug', '[INFO] - Log pour debug : ' . 'nodes');
         $Free_API->universal_get('universalAPI', null, null, 'home/nodes');
-        log::add('Freebox_OS', 'debug', '[INFO] - LOG POUR DEBUG : ' . 'TILES');
+        log::add('Freebox_OS', 'debug', '[INFO] - Log pour debug : ' . 'tiles');
         $Free_API->universal_get('tiles');
-        log::add('Freebox_OS', 'debug', '[INFO]- LOG POUR DEBUG : ' . 'CAMERA');
+        log::add('Freebox_OS', 'debug', '[INFO] - Log pour debug : ' . 'caméras');
         $Free_API->universal_get('universalAPI', null, null, 'camera');
-        log::add('Freebox_OS', 'debug', '[INFO] - LOG POUR DEBUG : ' . 'HOME ADAPTERS');
+        log::add('Freebox_OS', 'debug', '[INFO] - Log pour debug : ' . 'home adapters');
         $Free_API->universal_get('universalAPI', null, null, 'home/adapters');
         log::add('Freebox_OS', 'debug', '[  OK  ] - FIN LOG DEBUG : ' . 'TILES / NODES');
         log::add('Freebox_OS', 'debug', '[  OK  ]');
@@ -489,7 +489,7 @@ class Free_CreateTil
                                                 log::add('Freebox_OS', 'debug', '| ───▶︎ Valeur Batterie : ' . $Command['value']);
                                                 $Tile->batteryStatus($Command['value']);
                                             } else {
-                                                log::add('Freebox_OS', 'debug', '[WARNING] - La valeur de la batterie est nulle ' . $Command['value'] . ' ==> PAS DE TRAITEMENT PAR JEEDOM DE L\'ALARME BATTERIE');
+                                                log::add('Freebox_OS', 'debug', '[WARNING] - La valeur de la batterie est nulle ' . $Command['value'] . ' ==> pas de traitement par Jeedom de l\'alarme batterie');
                                             }
                                             $Tile->batteryStatus($Command['value']);
                                             $Tile->setConfiguration("battery_type", $battery);

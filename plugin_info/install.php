@@ -60,7 +60,8 @@ function Freebox_OS_update()
 	}
 	$cron->setEnable(1);
 	$cron->save();
-	log::add('Freebox_OS', 'debug', ' OK  ' . __('Création du cron', __FILE__) . ' FreeboxUpdate : ' . date('d/m/Y H:i', time() + 120));
+	log::add('Freebox_OS', 'info', ' OK  ' . __('Création du cron', __FILE__) . ' FreeboxUpdate : ' . date('d/m/Y H:i', time() + 120));
+	log::add('Freebox_OS', 'info', '[Update] ' . __('Certaines fonctions seront mises à jour dans environ 2 minutes (modification des équipements, puis redémarrage du démon)', __FILE__));
 }
 /**
  * Suite de la mise à jour : modifications des équipements, exécutées par le cron unique FreeboxUpdate (Freebox_OS::FreeboxUpdate) et pas pendant la mise à jour du plugin.
@@ -72,25 +73,25 @@ function Freebox_OS_postUpdate()
 
 	try {
 		$plugin = plugin::byId('Freebox_OS');
-		log::add('Freebox_OS', 'debug', '│ ' . (__('Mise à jour Plugin', __FILE__)));
+		log::add('Freebox_OS', 'debug', '│ ' . (__('Mise à jour du plugin', __FILE__)));
 
-		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 1/3 : ' . (__('Mise à jour des nouveautées + corrections des commandes', __FILE__)));
+		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 1/3 : ' . (__('Mise à jour des nouveautés et corrections des commandes', __FILE__)));
 
 
-		log::add('Freebox_OS', 'debug', '[WARNING] - ' . (__('DEBUT DE NETTOYAGE LORS MIGRATION DE BOX', __FILE__)));
+		log::add('Freebox_OS', 'debug', '[WARNING] - ' . (__('Début du nettoyage lors de la migration de box', __FILE__)));
 		if (config::byKey('TYPE_FREEBOX', 'Freebox_OS') == 'fbxgw9r') {
 			foreach (
 				array(
-					// Amélioration - Suppression des commandes en cas de migration de freebox de la delta a l'ultra
+					// Amélioration - Suppression des commandes en cas de migration de Freebox de la Delta à l'Ultra
 					'temp_cpu_cp_master',
 					'temp_cpu_ap',
 					'temp_cpu_cp_slave',
-					'temp_hdd0', // Température disque Dur
+					'temp_hdd0', // Température disque dur
 					'temp_t1',
 					'temp_t2',
 					'temp_t3',
 					'fan1_speed',
-					// Amélioration - Suppression des commandes en cas de migration de freebox de la revolution a l'ultra
+					// Amélioration - Suppression des commandes en cas de migration de Freebox de la Révolution à l'Ultra
 					'temp_cpum',
 					'temp_cpub',
 					'temp_sw',
@@ -111,7 +112,7 @@ function Freebox_OS_postUpdate()
 		foreach (array('receivers_info', 'media_type_info', 'media_info', 'password_info') as $oldId) {
 			removeLogicId($oldId, 'airmedia');
 		}
-		log::add('Freebox_OS', 'debug', '[  OK  ] - ' . (__('FIN DE NETTOYAGE LORS MIGRATION DE BOX', __FILE__)));
+		log::add('Freebox_OS', 'debug', '[  OK  ] - ' . (__('Fin du nettoyage lors de la migration de box', __FILE__)));
 
 		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 2/3 : ' . (__('Changement de nom de certains équipements', __FILE__)));
 		$eqLogics = eqLogic::byType($plugin->getId());
@@ -128,11 +129,28 @@ function Freebox_OS_postUpdate()
 				}
 			}
 		}
+		// Afficheur LCD : faute d'orthographe dans le nom des commandes de luminosité ("Lumininosité" / "Luninosité"), corrigée seulement si le nom la contient encore
+		$LCD = eqLogic::byLogicalId('LCD', 'Freebox_OS');
+		if (is_object($LCD)) {
+			foreach (array('brightness', 'brightness_action', 'led_strip_brightness', 'led_strip_brightness_action') as $logicalId) {
+				$cmd = $LCD->getCmd(null, $logicalId);
+				if (!is_object($cmd)) continue;
+				$name = str_replace(array('Lumininosité', 'Luninosité'), 'Luminosité', $cmd->getName());
+				if ($name === $cmd->getName()) continue;
+				try {
+					log::add('Freebox_OS', 'debug', '│ ' . __('Correction du nom de la commande', __FILE__) . ' : ' . $cmd->getName() . ' ───▶︎ ' . $name);
+					$cmd->setName($name);
+					$cmd->save(true);
+				} catch (Exception $e) {
+					log::add('Freebox_OS', 'debug', '│ ' . __('Nom de la commande non corrigé', __FILE__) . ' : ' . $cmd->getName() . ' (' . $e->getMessage() . ')');
+				}
+			}
+		}
 		$eq_version = config::byKey('FREEBOX_EQ_VERSION', 'Freebox_OS');
 		Freebox_OS::updateLogicalID($eq_version, $search);
-		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 3/3 : ' . (__('Mise à jour du paramétrage Plugin tiles', __FILE__)));
+		log::add('Freebox_OS', 'debug', '│ ' . (__('Étape', __FILE__)) . ' 3/3 : ' . (__('Mise à jour du paramétrage des tiles', __FILE__)));
 
-		//message::add('Freebox_OS', '{{Cette mise nécessite de lancer les divers Scans afin de bénéficier des nouveautés et surtout des correctifs}}');
+		//message::add('Freebox_OS', '{{Cette mise à jour nécessite de lancer les divers Scans afin de bénéficier des nouveautés et surtout des correctifs}}');
 	} catch (Exception $e) {
 		$e = print_r($e, 1);
 		log::add('Freebox_OS', 'error', 'Freebox_OS update ERROR : ' . $e);

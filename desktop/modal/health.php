@@ -51,7 +51,7 @@ $ageOf = function ($date) {
 	return array('{{il y a}} ' . $text, $level);
 };
 
-// Équipements regroupés par objet (objets par ordre alphabétique, « Aucun objet » en dernier), puis par nom
+// Équipements regroupés par objet (objets par ordre alphabétique, "Aucun objet" en dernier), puis par nom
 $groups = array();
 $counts = array('total' => 0, 'ok' => 0, 'nok' => 0, 'disabled' => 0, 'battery' => 0);
 $nokNames = array();
@@ -199,7 +199,7 @@ $colspan = 9;
 			<table class="table table-bordered table-condensed">
 				<tbody>
 					<?php
-					// Deux informations par ligne, « - » si vide (même présentation que la page outil réseau)
+					// Deux informations par ligne, "-" si vide (même présentation que la page outil réseau)
 					for ($i = 0; $i < count($boxInfo); $i += 2) {
 						echo '<tr>';
 						foreach (array($boxInfo[$i], $boxInfo[$i + 1] ?? null) as $info) {

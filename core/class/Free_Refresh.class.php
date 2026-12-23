@@ -89,7 +89,7 @@ class Free_Refresh
                             }
                         }
                     } else {
-                        log::add('Freebox_OS', 'debug', ':fg-warning: ───▶︎ ' . (__('La box n\'est plus comptatible avec cette application', __FILE__)) . ' :/fg:──');
+                        log::add('Freebox_OS', 'debug', ':fg-warning: ───▶︎ ' . (__('La box n\'est plus compatible avec cette application', __FILE__)) . ' :/fg:──');
                         Freebox_OS::DisableEqLogic($EqLogics, true);
                     }
                     break;
@@ -132,7 +132,7 @@ class Free_Refresh
                         Free_Refresh::refresh_titles($EqLogics, $Free_API);
                         // Free_Refresh::refresh_titles_global_CmdbyCmd($EqLogics, $Free_API, true);
                     } else {
-                        log::add('Freebox_OS', 'debug', ':fg-warning: ───▶︎ ' . (__('La box n\'est plus comptatible avec cette application', __FILE__)) . ' :/fg:──');
+                        log::add('Freebox_OS', 'debug', ':fg-warning: ───▶︎ ' . (__('La box n\'est plus compatible avec cette application', __FILE__)) . ' :/fg:──');
                         Freebox_OS::DisableEqLogic($EqLogics, true);
                     }
 
@@ -145,7 +145,7 @@ class Free_Refresh
     }
     private static function refresh_management($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null,  $para_Value_calcul = null, $para_Config_eq = null, $list = null)
     {
-        // Mise à jour de la liste « Sélection Type de périphérique » (types de la box, triés par ordre alphabétique)
+        // Mise à jour de la liste "Sélection Type de périphérique" (types de la box, triés par ordre alphabétique)
         $types = Free_CreateEq::createEq_management_types(null, true);
         $hostTypeCmd = $EqLogics->getCmd('action', 'host_type');
         if ($types['types'] !== '' && is_object($hostTypeCmd)) {
@@ -158,7 +158,7 @@ class Free_Refresh
                 log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Liste des types de périphériques inchangée', __FILE__)) . ':/fg:');
             }
         }
-        // Mise à jour de la liste « Sélection du contrôle parental » (sans création d'équipement)
+        // Mise à jour de la liste "Sélection du contrôle parental" (sans création d'équipement)
         Free_CreateEq::createEq_parental(Freebox_OS::getlogicalinfo(), null, 0, true); // actualisation de la liste des profils : aucune commande créée, pas de template
         $search = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/', true, true, true);
         $DHCP_list = null;
@@ -191,8 +191,8 @@ class Free_Refresh
         } else {
             log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ Liste des appareils avec adresse IP fixe vide:/fg:');
         }
-        // Configuration des commandes réseau (lue par la fenêtre outil réseau) : « Baux_statique » true si l'appareil a une IP fixe,
-        // « Baux_statique_ip » / « Baux_statique_comment » : adresse et commentaire du bail
+        // Configuration des commandes réseau (lue par la fenêtre outil réseau) : "Baux_statique" true si l'appareil a une IP fixe,
+        // "Baux_statique_ip" / "Baux_statique_comment" : adresse et commentaire du bail
         // null = réponse sans liste (aucun bail statique) ; false = erreur, rien n'est modifié
         if ($search === null || (is_array($search) && !empty($search['success']))) {
             foreach (Free_Refresh::networkCmdsByMac() as $networkMac => $cmdList) {
@@ -310,7 +310,7 @@ class Free_Refresh
                 }
             }
             $list = 'current_mode';
-            // Traduction a faire
+            // Traduction à faire
             //$para_Value = array('current_mode__denied' => __('l\'accès est refusé', __FILE__), 'current_mode__allowed' =>  __('l\'accès est autorisé', __FILE__), 'current_mode__webonly' =>  __('l\'accès est autorisé - Période vacances scolaires', __FILE__));
             $para_result = array('nb' => 1, 1 => 'result', 2 => null, 3 => null);
             Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_result, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
@@ -327,7 +327,7 @@ class Free_Refresh
             $cdayranges = null;
             if (isset($resultPA['cdayranges'])) {
                 if ($resultPA['cdayranges'] != null) {
-                    // Une ligne par période : zone connue -> « Vacances scolaires - Zone X », sinon valeur brute de la box
+                    // Une ligne par période : zone connue -> "Vacances scolaires - Zone X", sinon valeur brute de la box
                     $zones = array(':fr_school_holidays_a' => 'A', ':fr_school_holidays_b' => 'B', ':fr_school_holidays_c' => 'C', ':fr_school_holidays_corse' => 'Corse');
                     $holidays = array();
                     foreach ($resultPA['cdayranges'] as $cdayrange) {
@@ -376,7 +376,7 @@ class Free_Refresh
                     $macs =  (__('Aucun appareil associé au profil', __FILE__));
                 }
                 // Configuration des commandes réseau (un appareil peut être dans plusieurs profils) :
-                // « control_parental_list » : id du profil => nom ; « control_parental » : noms séparés par des virgules (fenêtre d'information de l'appareil)
+                // "control_parental_list" : id du profil => nom ; "control_parental" : noms séparés par des virgules (fenêtre d'information de l'appareil)
                 // Seul ce profil est ajouté ou retiré, les autres profils de l'appareil sont conservés
                 $profileId = (string) $EqLogics->getConfiguration('action');
                 $parentalChanged = false;
@@ -586,7 +586,7 @@ class Free_Refresh
 
         log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: RAID');
         $Type_box = config::byKey('TYPE_FREEBOX', 'Freebox_OS');
-        $log_Erreur = (__('AUCUN DISQUE RAID', __FILE__));
+        $log_Erreur = (__('Aucun disque RAID', __FILE__));
         if ($Type_box != 'fbxgw1r' && $Type_box != 'fbxgw2r') {
             $result = $Free_API->universal_get('universalAPI', null, null, 'storage/raid', true, true, null);
             if ($result != false) {
@@ -681,7 +681,7 @@ class Free_Refresh
         // Appels du jour (call/log) puis messages vocaux (call/voicemail) : nombres et listes (une ligne par appel / message, séparées par <br>), false en cas d'erreur
         foreach (array('call' => 'missed,listmissed,missed_new,listmissed_new,accepted,listaccepted,accepted_new,listaccepted_new,outgoing,listoutgoing', 'voicemail' => 'voicemail_nb,voicemail_list,voicemail_list_new') as $_type => $list) {
             $voicemail = ($_type == 'voicemail');
-            $log_Erreur = $voicemail ? __('AUCUN MESSAGE VOCAL', __FILE__) : __('AUCUN APPEL', __FILE__);
+            $log_Erreur = $voicemail ? __('Aucun message vocal', __FILE__) : __('Aucun appel', __FILE__);
             $result = $Free_API->universal_get('universalAPI', null, null, $voicemail ? 'call/voicemail/' : 'call/log/', true, true, true);
             if ($voicemail) {
                 $retourFbx = array('voicemail_nb' => 0, 'voicemail_list' => "", 'voicemail_list_new' => "");
@@ -770,8 +770,8 @@ class Free_Refresh
         $result_network = null;
         $order_count_noactive = 400;
         $activeById = array(); // état connecté par logicalId, pour le tri
-        $visibilityChanged = false; // « Afficher uniquement les connectés » : widget à rafraîchir si une commande apparaît / disparaît
-        // Case « Conserver les noms Jeedom » (UpdateName) : sinon les noms suivent ceux de la Freebox, comme au scan et via le WebSocket
+        $visibilityChanged = false; // "Afficher uniquement les connectés" : widget à rafraîchir si une commande apparaît / disparaît
+        // Case "Conserver les noms Jeedom" (UpdateName) : sinon les noms suivent ceux de la Freebox, comme au scan et via le WebSocket
         $updatename = ($EqLogics->getConfiguration('UpdateName') != 1);
         log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Mise à jour des noms', __FILE__)) . ' ::/fg: ' . ($updatename ? __('actif', __FILE__) : __('non actif', __FILE__)));
         if ($EqLogics->getConfiguration('UpdateVisible') == true) {
@@ -793,7 +793,7 @@ class Free_Refresh
                 if ($_control_id  === false) {
                     if ($Command->getLogicalId() == 'host_info' || $Command->getLogicalId() == 'host_type_info' || $Command->getLogicalId() == 'method_info' || $Command->getLogicalId() == 'add_del_ip_info' || $Command->getLogicalId() == 'primary_name_info' || $Command->getLogicalId() == 'comment_info') {
                     } else {
-                        log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . (__('APPAREIL PAS TROUVE', __FILE__)) . ' : ' . $Command->getLogicalId() . ' => ' . (__('SUPPRESSION', __FILE__))  . ':/fg:');
+                        log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . (__('Appareil non trouvé', __FILE__)) . ' : ' . $Command->getLogicalId() . ' => ' . (__('suppression', __FILE__))  . ':/fg:');
                         $Command->remove();
                     }
                 }
@@ -949,7 +949,7 @@ class Free_Refresh
     }
     // Tri des commandes des appareils de l'équipement réseau : par catégorie, puis connectés d'abord, puis par nom (ordre à partir de 100)
     // $_logList = false : pas de liste détaillée dans les logs (appel depuis le WebSocket à chaque événement)
-    // $_forceRefresh = true : widget rafraîchi même sans changement d'ordre (ex : visibilité modifiée par « Afficher uniquement les connectés »)
+    // $_forceRefresh = true : widget rafraîchi même sans changement d'ordre (ex : visibilité modifiée par "Afficher uniquement les connectés")
     public static function sortNetworkCmds($EqLogics, $activeById = array(), $_logList = true, $_forceRefresh = false)
     {
         $typesInfo = Free_Refresh::networkTypesInfo();
@@ -961,7 +961,7 @@ class Free_Refresh
             if ($hostType === '' && (string) $Cmd->getConfiguration('mac_address', '') === '') {
                 continue; // pas une commande d'appareil
             }
-            // Type sans catégorie connue (ex : freebox_delta) : reste « Sans catégorie »
+            // Type sans catégorie connue (ex : freebox_delta) : reste "Sans catégorie"
             $category = (string) ($categoryByType[$hostType] ?? '');
             if ((string) $Cmd->getConfiguration('host_category', '') !== $category) {
                 $Cmd->setConfiguration('host_category', $category);
@@ -1014,7 +1014,7 @@ class Free_Refresh
             $typeLabel = ($host['type'] !== '') ? ($nameByType[$host['type']] ?? $host['type']) : __('Sans type', __FILE__);
             $byCategory[$categoryLabel][$typeLabel][] = $host['name'];
         }
-        // Catégories par ordre alphabétique, « Sans catégorie » en dernier
+        // Catégories par ordre alphabétique, "Sans catégorie" en dernier
         $noCategory = __('Sans catégorie', __FILE__);
         uksort($byCategory, function ($a, $b) use ($compare, $noCategory) {
             if (($a === $noCategory) != ($b === $noCategory)) {
@@ -1068,7 +1068,7 @@ class Free_Refresh
     private static function refresh_system($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null)
     {
         log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Récupération des valeurs du Système', __FILE__)));
-        // Config réeseau
+        // Config réseau
         log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: LAN');
         $para_Config = array('name' => 'TYPE_FREEBOX_NAME', 'mode' => 'TYPE_FREEBOX_MODE');
         $list = 'ip,mode,name';
@@ -1081,7 +1081,7 @@ class Free_Refresh
         log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('langue', __FILE__)));
         $list = 'lang';
         $result = $Free_API->universal_get('universalAPI', null, null, 'lang', true, true, null);
-        // refresh_VALUE cherche la traduction sous la clé « champ__valeur » (ex : lang__ita)
+        // refresh_VALUE cherche la traduction sous la clé "champ__valeur" (ex : lang__ita)
         $para_Value = array();
         if (is_array($result) && isset($result['lang'])) {
             $para_Value['lang__' . $result['lang']] = Free_CreateEq::langLabel($result['lang']);
@@ -1091,7 +1091,7 @@ class Free_Refresh
         $para_Value = null;
 
         //Mise à jour
-        log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('MISE A JOUR', __FILE__)));
+        log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('État', __FILE__)));
         $para_Value = array('state__initializing_' => (__('Le processus de mise à jour est en cours d\'initialisation', __FILE__)), 'state__upgrading' => (__('Le micrologiciel est en cours de mise à jour', __FILE__)), 'state__up_to_date' => (__('Le micrologiciel est à jour', __FILE__)), 'state__error' => (__('Une erreur s\'est produite pendant la mise à jour', __FILE__)));
         $list = 'state';
         $result = $Free_API->universal_get('universalAPI', null, null, 'update', true, true, null);
@@ -1471,7 +1471,7 @@ class Free_Refresh
         $results_players = $results_players['result'];
         foreach ($results_players as $results_player) {
             if ($EqLogics->getConfiguration('player_MAC_ADDRESS') === $results_player['mac']) {
-                log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('PLAYER TROUVE', __FILE__)) . ':/fg:');
+                log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Player trouvé', __FILE__)) . ':/fg:');
                 $list = 'mac,stb_type,device_model,api_version,api_available,reachable,last_time_reachable,uid';
                 $para_resultTV = array('nb' => 0, 1 => null, 2 => null, 3 => null);
                 $para_Value_calcul  = array('last_time_reachable' => '_TRANSLATE_DATE_');
@@ -1579,7 +1579,7 @@ class Free_Refresh
     private static function refresh_VM($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null)
     {
         $list = 'enable_screen,disk_type,mac,memory,name,status,vcpus,bind_usb_ports,cloudinit_hostname,cloudinit_userdata,os';
-        $log_Erreur =  (__('VM : Impossible de récupérer l\’état de cette VM : La VM n\’existe pas', __FILE__));
+        $log_Erreur =  (__('VM : Impossible de récupérer l’état de cette VM : La VM n’existe pas', __FILE__));
         $result = $Free_API->universal_get('universalAPI', $EqLogics->getConfiguration('action'), null, 'vm', true, true, true);
         $para_resultVM = array('nb' => 0, 1 => null, 2 => null, 3 => null);
         $bind_usb_ports = null;
@@ -1587,7 +1587,7 @@ class Free_Refresh
             log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . $log_Erreur .  ':/fg:');
             Freebox_OS::DisableEqLogic($EqLogics, false);
         } else if ($result === 'invalid_api_version') {
-            log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . $log_Erreur .  ':/fg: ' . (__('La version de l\’API n\'est pas compatible ou la box n\’a pas encore fini de redéamarrer', __FILE__) . ' ───▶︎ ' . (__('VM : PAS DE MISE A JOUR', __FILE__))));
+            log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . $log_Erreur .  ':/fg: ' . (__('La version de l’API n’est pas compatible ou la box n’a pas encore fini de redémarrer', __FILE__) . ' ───▶︎ ' . (__('VM : pas de mise à jour', __FILE__))));
         } else {
             if (isset($result['success'])) {
                 if ($result['success'] == true) {
@@ -1680,7 +1680,7 @@ class Free_Refresh
         $para_resultWI = array('nb' => 0, 1 => null, 2 => null, 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultWI, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
         // Configuration des commandes réseau (lue par la fenêtre outil réseau) :
-        // « Liste_blanche » / « Liste_noire » : true si l'adresse MAC est dans la liste ; « Liste_blanche_comment » / « Liste_noire_comment » : commentaire de l'entrée
+        // "Liste_blanche" / "Liste_noire" : true si l'adresse MAC est dans la liste ; "Liste_blanche_comment" / "Liste_noire_comment" : commentaire de l'entrée
         // false = erreur, rien n'est modifié
         if (is_array($result) && isset($result['entries'])) {
             $macFilter = array();
@@ -1881,13 +1881,13 @@ class Free_Refresh
                             $EqLogics->checkAndUpdateCmd($fielLogicalId, $value);
                             log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . $Cmd->getName() . ' ::/fg: ' . str_replace(["\r", "\n"], "", $value) . ' ' . $Cmd->getUnite());
 
-                            if ($para_Config != null) { // Mise à jour des paramétres Config
+                            if ($para_Config != null) { // Mise à jour des paramètres Config
                                 if (isset($para_Config[$fieldname])) {
                                     config::save($para_Config[$fieldname], $value, 'Freebox_OS');
                                     log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour de la configuration du Plugin', __FILE__)) . ' ::/fg: ' . $para_Config[$fieldname]);
                                 }
                             }
-                            if ($para_Config_eq != null) { // Mise à jour des paramétres Config de l'équipement
+                            if ($para_Config_eq != null) { // Mise à jour des paramètres Config de l'équipement
                                 if (isset($para_Config_eq[$fieldname])) {
                                     if ($fieldname == 'api_version') {
                                         $value = 'v'  . $value;

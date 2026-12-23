@@ -32,7 +32,7 @@ class Free_API
         }
     }
 
-    public function track_id() //Doit correspondre a la donction "auth" de freboxsession.js homebridge freebox
+    public function track_id() // Doit correspondre à la fonction "auth" de freeboxSession.js (homebridge freebox)
     {
         try {
             $API_version = $this->API_version;
@@ -603,7 +603,7 @@ class Free_API
     public function PortForwarding($id, $fonction = "GET", $active = null, $Mac = null, $fields = null, $lan_ip = null)
     {
         $id = strtoupper(str_replace("ether-", "", $id));
-        log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Lecture des ports', __FILE__)) . ' : ' . (__('Adresse Mac', __FILE__)) . ' : ' . $Mac . ' - ' . (__('FONCTION', __FILE__)) . ' ' . $fonction . ' - ' . (__('action', __FILE__)) . ' ' . $active);
+        log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Lecture des ports', __FILE__)) . ' : ' . (__('Adresse Mac', __FILE__)) . ' : ' . $Mac . ' - ' . (__('fonction', __FILE__)) . ' ' . $fonction . ' - ' . (__('action', __FILE__)) . ' ' . $active);
 
         if ($fonction == "GET") {
             // Liste des redirections (requête commune universal_get)
@@ -653,7 +653,7 @@ class Free_API
                 if (is_array($fields)) {
                     $params = $params + $fields;
                 }
-                // universal_put renvoie le champ « success » de la réponse
+                // universal_put renvoie le champ "success" de la réponse
                 return $this->universal_put(null, 'universal_put', $id, null, 'fw/redir/', 'PUT', $params) === true;
             } elseif ($active == 3) {
                 return $this->universal_put(null, 'universal_put', $id, null, 'fw/redir/', 'DELETE', null) === true;
@@ -756,7 +756,7 @@ class Free_API
             }
             return ($_onlyresult == false) ? $result['result'] : $result;
         }
-        // Réponse sans « success » : renvoyée telle quelle pour network_ID et api_version, sinon échec
+        // Réponse sans "success" : renvoyée telle quelle pour network_ID et api_version, sinon échec
         return ($update == "network_ID" || $update_type == "api_version") ? $result : false;
     }
     public function universal_put($parametre, $update = 'universal_put', $id = null, $nodeId = null, $_options = null, $_status_cmd = null, $_options_2 = null)

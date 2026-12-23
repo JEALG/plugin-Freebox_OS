@@ -126,7 +126,7 @@ function autorisationFreebox() {
     });
 }
 
-// Scans de l'étape « Scan des équipements » : la carte est grisée une fois le scan terminé
+// Scans de l'étape "Scan des équipements" : la carte est grisée une fois le scan terminé
 // et la barre avance de 5 % par scan effectué, quel que soit l'ordre (80 % → 95 %)
 var scansDone = {};
 
@@ -605,7 +605,7 @@ function updateRightsAutoCheckStatus() {
     $('#rightsAutoCheck').html('<i class="fas fa-sync fa-spin"></i> {{Vérification automatique des droits toutes les 5 secondes}} ({{arrêt dans}} ' + min + ':' + sec + ')').show();
 }
 
-// Bouton « Interface à distance » : affiché seulement si la Freebox expose un accès https à distance
+// Bouton "Interface à distance" : affiché seulement si la Freebox expose un accès https à distance
 function loadRemoteAccess() {
     $.ajax({
         type: "POST",

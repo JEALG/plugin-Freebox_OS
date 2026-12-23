@@ -350,7 +350,7 @@ $readOnly = !isConnect('admin');
             ['{{Dernière activité}}', _info.last_activity],
             ['{{Dernière joignabilité}}', _info.last_reachable]
         ];
-        // Tous les champs restent affichés (même disposition pour tous les équipements) : « - » si vide
+        // Tous les champs restent affichés (même disposition pour tous les équipements) : "-" si vide
         rows.forEach(function(row) {
             if (!row) {
                 return;

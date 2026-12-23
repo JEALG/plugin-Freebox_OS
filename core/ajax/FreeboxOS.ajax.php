@@ -25,7 +25,7 @@ try {
 		}
 		return $cmd;
 	};
-	// Lit et vérifie les champs d'une redirection de port envoyés par la fenêtre « Gestion des ports ».
+	// Lit et vérifie les champs d'une redirection de port envoyés par la fenêtre "Gestion des ports".
 	$buildRedir = function ($lan_ip) {
 		if (!filter_var($lan_ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
 			throw new Exception(__('IP de destination invalide', __FILE__));
@@ -156,7 +156,7 @@ try {
 			} elseif ($cmd->getConfiguration('wifiband', '') != '') {
 				$connection = 'Wifi (' . $cmd->getConfiguration('wifiband') . ')';
 			}
-			// Types de périphériques proposés : liste de la commande « Sélection Type de périphérique » (Gestion réseau), format type|nom;type|nom
+			// Types de périphériques proposés : liste de la commande "Sélection Type de périphérique" (Gestion réseau), format type|nom;type|nom
 			$hostTypes = array();
 			$managementEq = eqLogic::byLogicalId($logicalinfo['managementID'], 'Freebox_OS');
 			$hostTypeCmd = is_object($managementEq) ? $managementEq->getCmd('action', 'host_type') : null;
@@ -285,7 +285,7 @@ try {
 				'ipv4' => $ipv4,
 				'ipv6' => $ipv6,
 				'connection' => $connection,
-				// Profil de contrôle parental : réponse de la box, sinon configuration « control_parental » de la commande
+				// Profil de contrôle parental : réponse de la box, sinon configuration "control_parental" de la commande
 				'host_types' => $hostTypes,
 				'static_lease' => $staticLease['enabled'],
 				'static_lease_ip' => $staticLease['ip'],
@@ -650,7 +650,7 @@ try {
 			ajax::success(true);
 			break;
 		case 'ManagementApply':
-			// Widget Gestion réseau : choix mémorisés en une fois (comme les commandes select / message), puis « Modifier Appareil »
+			// Widget Gestion réseau : choix mémorisés en une fois (comme les commandes select / message), puis "Modifier Appareil"
 			$eqLogic = eqLogic::byId(init('id'));
 			if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'Freebox_OS' || $eqLogic->getLogicalId() != 'management') {
 				throw new Exception(__('Équipement Gestion réseau introuvable', __FILE__));
@@ -739,7 +739,7 @@ try {
 			break;
 		case 'GetSessionData':
 			// Démarrage du démon seulement s'il ne tourne pas : deamon_start() arrête d'abord les crons
-			// et attend leur arrêt propre (plusieurs secondes), ce qui bloquait l'assistant à chaque passage sur l'étape « Droits »
+			// et attend leur arrêt propre (plusieurs secondes), ce qui bloquait l'assistant à chaque passage sur l'étape "Droits"
 			if (Freebox_OS::deamon_info()['state'] != 'ok') {
 				Freebox_OS::deamon_start();
 			}

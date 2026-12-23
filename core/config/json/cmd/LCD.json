@@ -16,7 +16,7 @@
     "commands": [
         // Luminosité de l'écran (info, masquée)
         {
-            "name": "{{Etat Lumininosité écran LCD}}",
+            "name": "{{Etat Luminosité écran LCD}}",
             "logicalId": "brightness",
             "type": "info",
             "subtype": "numeric",
@@ -57,7 +57,7 @@
         },
         // Action : luminosité de l'écran (curseur 1 à 100)
         {
-            "name": "{{Lumininosité écran LCD}}",
+            "name": "{{Luminosité écran LCD}}",
             "logicalId": "brightness_action",
             "type": "action",
             "subtype": "slider",
@@ -597,7 +597,7 @@
         },
         // Économiseur d'écran (info, masquée) : variante screensaver
         {
-            "name": "{{Etat Economiseur d'écran}}",
+            "name": "{{Etat Economiseur écran}}",
             "logicalId": "screensaver",
             "type": "info",
             "subtype": "string",
@@ -644,7 +644,7 @@
         },
         // Action : économiseur d'écran (liste) : variante screensaver
         {
-            "name": "{{Economiseur d'écran}}",
+            "name": "{{Economiseur écran}}",
             "logicalId": "screensaver_action",
             "type": "action",
             "subtype": "select",

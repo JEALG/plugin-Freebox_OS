@@ -163,11 +163,11 @@
 						input.className = 'form-control input-sm';
 						var list = (key === 'host_type') ? (d.types || []) : ((key === 'profile_id') ? (d.profiles || []) : (d.macFilters || []));
 						if (key === 'mac_filter') {
-							// Autre liste (ajout ou changement) ; « Aucune liste » si l'appareil est déjà dans une liste (suppression)
+							// Autre liste (ajout ou changement) ; "Aucune liste" si l'appareil est déjà dans une liste (suppression)
 							list = list.filter(function(filter) { return filter.v !== h.macFilter && (filter.v !== 'none' || !!h.macFilter); });
 						}
 						if (key === 'profile_id') {
-							// Autres profils (ajout ou changement) ; « Aucun profil » si l'appareil est déjà dans un profil (suppression)
+							// Autres profils (ajout ou changement) ; "Aucun profil" si l'appareil est déjà dans un profil (suppression)
 							var mine = h.profiles || [];
 							list = list.filter(function(profile) { return profile.v !== 'none' && mine.indexOf(profile.v) < 0; });
 							if (mine.length) list = list.concat([{v: 'none', l: T.removeProfile}]);
@@ -313,7 +313,7 @@
 					host_type: (method.value === 'DEVICE' || value('host_type') !== ((current() || {}).type || '')) ? value('host_type') : '',
 					profile_id: value('profile_id'),
 					mac_filter: value('mac_filter'),
-					add_del_ip: removeLease ? 'none' : value('add_del_ip'), // « none » : suppression de l'IP fixe
+					add_del_ip: removeLease ? 'none' : value('add_del_ip'), // "none" : suppression de l'IP fixe
 					primary_name: value('primary_name'),
 					// Wake on LAN : le mot de passe passe par le commentaire
 					comment: inputs.password ? value('password') : value('comment')

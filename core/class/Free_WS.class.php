@@ -81,7 +81,7 @@ class Free_WS
                 $message = $ws->receive(5);
                 if ($message !== null) {
                     log::add('Freebox_OS', 'debug', '[WebSocket] ' . __('Reçu', __FILE__) . ' : ' . str_replace(array("\r", "\n"), ' ', $message));
-                    // « one json per line » : un message peut contenir plusieurs lignes JSON
+                    // "one json per line" : un message peut contenir plusieurs lignes JSON
                     foreach (explode("\n", $message) as $line) {
                         $line = trim($line);
                         if ($line === '') {
@@ -102,7 +102,7 @@ class Free_WS
                     $ws->sendFrame(0x9, 'ping');
                     $lastPing = time();
                 }
-                // État « connecté » rafraîchi régulièrement (preuve que la connexion est vivante)
+                // État "connecté" rafraîchi régulièrement (preuve que la connexion est vivante)
                 if (time() - $lastStatus >= self::STATUS_INTERVAL) {
                     self::saveStatus(true, $connectedAt, $events);
                     $lastStatus = time();
@@ -230,7 +230,7 @@ class Free_WS
     }
 
     /**
-     * Présence d'un appareil (LanHost) dans les équipements « Appareils connectés » et « Wifi Invité ».
+     * Présence d'un appareil (LanHost) dans les équipements "Appareils connectés" et "Wifi Invité".
      */
     // Meilleure adresse d'une famille (ipv4 / ipv6) : active, puis joignable, puis la plus récente
     private static function bestAddress($host, $af)
@@ -292,7 +292,7 @@ class Free_WS
         if (($host['l2ident']['id'] ?? '') === '00:00:00:00:00:00' || $host['id'] === 'ether-00:00:00:00:00:00') {
             return;
         }
-        // « active » reflète l'état global de l'appareil (une adresse peut disparaître sans qu'il soit déconnecté)
+        // "active" reflète l'état global de l'appareil (une adresse peut disparaître sans qu'il soit déconnecté)
         $active = isset($host['active']) ? (bool) $host['active'] : $reachableEvent;
         // Adresses de l'appareil : priorité à l'adresse active, puis joignable, puis la plus récente
         $ipv4 = self::bestAddress($host, 'ipv4');
@@ -323,7 +323,7 @@ class Free_WS
                 $cmd->setConfiguration('IPV4', $ipv4);
                 $save = true;
             }
-            // Nom de la commande : suit le nom de la Freebox, sauf si « Mise à jour des noms » est désactivée sur l'équipement
+            // Nom de la commande : suit le nom de la Freebox, sauf si "Mise à jour des noms" est désactivée sur l'équipement
             if ($eqLogic->getConfiguration('UpdateName') != 1) {
                 $newName = self::networkCmdName($eqLogic, $cmd, $host, $mac);
                 if ($newName !== null) {
@@ -364,7 +364,7 @@ class Free_WS
             }
             $wasActive = ((int) $cmd->execCmd() === 1);
             $eqLogic->checkAndUpdateCmd($cmd, $active ? 1 : 0);
-            // Changement d'état (ou de catégorie) : reclassement « connectés d'abord » sans attendre le cron
+            // Changement d'état (ou de catégorie) : reclassement "connectés d'abord" sans attendre le cron
             if ($wasActive !== $active || $save) {
                 // Commande masquée / affichée : widget rafraîchi même si l'ordre ne change pas
                 Free_Refresh::sortNetworkCmds($eqLogic, array($host['id'] => $active), false, $visibilityChanged);

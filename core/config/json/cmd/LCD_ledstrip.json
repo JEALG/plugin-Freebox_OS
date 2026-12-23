@@ -97,7 +97,7 @@
         },
         // Luminosité du bandeau (info, masquée)
         {
-            "name": "{{Etat Luninosité du bandeau LED}}",
+            "name": "{{Etat Luminosité du bandeau LED}}",
             "logicalId": "led_strip_brightness",
             "type": "info",
             "subtype": "numeric",
@@ -138,7 +138,7 @@
         },
         // Action : luminosité du bandeau (curseur 0 à 100)
         {
-            "name": "{{Luninosité du bandeau LED}}",
+            "name": "{{Luminosité du bandeau LED}}",
             "logicalId": "led_strip_brightness_action",
             "type": "action",
             "subtype": "slider",

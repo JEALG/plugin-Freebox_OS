@@ -48,7 +48,7 @@ class Free_CreateTV
                     } else {
                         $_devicename = $Equipement['device_name'];
                     }
-                    log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('CONFIGURATION PLAYER', __FILE__)) . ' : ' . $nb_player . ' - ' . $_devicename);
+                    log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Configuration du player', __FILE__)) . ' : ' . $nb_player . ' - ' . $_devicename);
                     $player_ID = $_mac;
                     $player_STATE = 'KO';
                     $player_API_VERSION = '_';
@@ -69,13 +69,13 @@ class Free_CreateTV
                         }
                         $player_ID = $Equipement['id'];
                         if (is_array($results_playerID) && isset($results_playerID['power_state'])) {
-                            log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-info:' . __('ETAT PLAYER', __FILE__) . ' ::/fg: ' . $results_playerID['power_state']);
+                            log::add('Freebox_OS', 'debug', '| ───▶︎ :fg-info:' . __('État du player', __FILE__) . ' ::/fg: ' . $results_playerID['power_state']);
                             if ($results_playerID['power_state'] == 'running' || $results_playerID['power_state'] == 'standby') {
                                 $player_STATE = 'OK';
                             }
                             $player_ID_MAC = 'ID';
                         }
-                        log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . __('PLAYER', __FILE__) . ' : ' . $_devicename . ' -- Id : ' . $Equipement['id'] . ':/fg:: ' . $player_log . '[  ' . $player_STATE . '  ]');
+                        log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . __('Player', __FILE__) . ' : ' . $_devicename . ' -- Id : ' . $Equipement['id'] . ':/fg:: ' . $player_log . '[  ' . $player_STATE . '  ]');
                         $Player_config = array(
                             "player_ID_MAC" =>  $player_ID_MAC,
                             "player_API_VERSION" => $player_API_VERSION,
@@ -100,23 +100,23 @@ class Free_CreateTV
                             $iconReboot = 'fas fa-sync icon_red';
                             //Commandes Chaines
                             $EqLogic->AddCommand(__('Etat', __FILE__), 'power_state', 'info', 'string', $TemplatePlayer, null, null, 1, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
-                            $EqLogic->AddCommand(__('Nom de la chaîne', __FILE__), 'channelName', 'info', 'string', null, null, 'CHANNEL', 1, 'default', 'default', 0, null, 1, 'default', 'dafault', $order++, '0', false, false);
+                            $EqLogic->AddCommand(__('Nom de la chaîne', __FILE__), 'channelName', 'info', 'string', null, null, 'CHANNEL', 1, 'default', 'default', 0, null, 1, 'default', 'default', $order++, '0', false, false);
                             //$listchanel = Free_CreateTV::listTV_player($logicalinfo, $templatecore_V4);
                             //$EqLogic->AddCommand(__('Liste des chaînes', __FILE__), 'uuid', 'action', 'select', null, null, null, 1, 'default', 'default', 0,  $iconmediactrl, 1, 'default', 'default', $order++, '0', 'default', false, null, true, null, null, null, null, null, null, null, null, $listchanel);
                             //36
                             $PARATemplate = array(
                                 "step" => "1"
                             );
-                            $channelNumber = $EqLogic->AddCommand(__('Numéro de chaîne', __FILE__), 'channelNumber', 'info', 'numeric', null, null, 'SET_CHANNEL', 0, 'default', 'default', 0, null, 1, 'default', 'dafault', $order++, '0', false, false, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, $PARATemplate);
-                            //Ligne ci-dessous a désactiver lors de la publication
+                            $channelNumber = $EqLogic->AddCommand(__('Numéro de chaîne', __FILE__), 'channelNumber', 'info', 'numeric', null, null, 'SET_CHANNEL', 0, 'default', 'default', 0, null, 1, 'default', 'default', $order++, '0', false, false, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, $PARATemplate);
+                            //Ligne ci-dessous à désactiver lors de la publication
                             $EqLogic->AddCommand(__('Choix de la chaîne', __FILE__), 'channel', 'action', 'slider', "core::button", null, null, 1, $channelNumber, 'channelNumber', 0, null, 1, '0', 3500, $order++, '0', false, false, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, $PARATemplate);
                             //
-                            $package = $EqLogic->AddCommand(__('Nom Application', __FILE__), 'package', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 1, 'default', 'dafault', $order++, '0', false, false);
+                            $package = $EqLogic->AddCommand(__('Nom Application', __FILE__), 'package', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 1, 'default', 'default', $order++, '0', false, false);
                             $listAPP = "app:fr.freebox.tv|" . __('Allumer la TV avec la dernière chaine ', __FILE__) . ";app:fr.freebox.radio|" . __('Radio', __FILE__) . ";https://www.netflix.com|Netflix" . ";https://www.primevideo.com|Prime vidéo" . ";https://www.youtube.com|Youtube" .  ";pvr://|" . __('Mes enregistrements', __FILE__) . ";vodservice://replay|Replay";
                             $EqLogic->AddCommand(__('Lancer Application', __FILE__), 'app', 'action', 'select', null, null, null, 1, $package, 'package', 0,  $iconmediactrl, 1, 'default', 'default', $order++, '0', 'default', false, null, true, null, null, null, null, null, null, null, null, $listAPP);
 
                             $listValue = "play|" . __('Play', __FILE__) . ";pause|" . __('Pause', __FILE__) . ";play_pause|" . __('Play - Pause', __FILE__) . ";stop|" . __('Stop', __FILE__) . ";prev|" . __('Précédent', __FILE__) . ";next|" . __('Suivant', __FILE__) . ";select_stream|" . __('Sélectionner la qualité du flux', __FILE__) . ";select_audio_track|" . __('Sélectionner la piste audio', __FILE__) . ";select_srt_track|" . __('Sélectionner les sous-titres', __FILE__) . ";record|" . __('Enregistrement', __FILE__) . ";record_stop  |" . __('Enregistrement Stop', __FILE__);
-                            $playback_state = $EqLogic->AddCommand(__('Etat du player', __FILE__), 'playback_state', 'info', 'string', null, null, null, 1, 'defaut', 'default', 0,  $iconmediactrl, 1, 'default', 'default', $order++, '0', 'default', false, null, true, null, null, null, null, null, null, null, null, null);
+                            $playback_state = $EqLogic->AddCommand(__('Etat du player', __FILE__), 'playback_state', 'info', 'string', null, null, null, 1, 'default', 'default', 0,  $iconmediactrl, 1, 'default', 'default', $order++, '0', 'default', false, null, true, null, null, null, null, null, null, null, null, null);
                             $EqLogic->AddCommand(__('Contrôle player', __FILE__), 'mediactrl', 'action', 'select', null, null, null, 1, $playback_state, 'playback_state', 0,  $iconmediactrl, 1, 'default', 'default', $order++, '0', 'default', false, null, true, null, null, null, null, null, null, null, null, $listValue);
                             //Volume
                             $Volume = $EqLogic->AddCommand(__('Volume', __FILE__), 'volume', 'info', 'numeric', null, null, 'VOLUME', 0, null, null, 0, $iconvolume, 1, null, null, $order++, 1, true, 'never', null, true, null, null, null, null, null, null, null, null);
@@ -128,7 +128,7 @@ class Free_CreateTV
                             $EqLogic->AddCommand(__('Redémarrage', __FILE__), 'reboot', 'action', 'other',  $templatecore_V4 . 'line', null, null, 1, 'default', 'default', 0, $iconReboot, true, 'default', 'default',   $order++, '0', true, null, null, true, null, null, null, null, null, null, true, null, null, null, null, null, null, null, null, null, null);
                             if (config::byKey('TYPE_FREEBOX_MODE', 'Freebox_OS') == 'router') {
                                 log::add('Freebox_OS', 'debug', '|:fg-success: ───▶︎ ' . (__('BOX EN MODE ROUTER : Création de la commande Adresse IPV4 du player', __FILE__)) . ':/fg:');
-                                $EqLogic->AddCommand(__('Adresse IPV4 du player', __FILE__), 'addr', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 0, 'default', 'dafault', $order++, '0', false, false);
+                                $EqLogic->AddCommand(__('Adresse IPV4 du player', __FILE__), 'addr', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
                             } else {
                                 log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . (__('BOX EN MODE BRIDGE : Pas de création de la commande Adresse IPV4 du player', __FILE__)) . ':/fg:');
                             }
@@ -143,7 +143,7 @@ class Free_CreateTV
                         if (!is_object($EqLogic)) {
                             continue;
                         }
-                        log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . (__('AUCUNE INFO supplémentaire disponible pour le player ou absence d\'ID', __FILE__)) . ':/fg:');
+                        log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . (__('Aucune info supplémentaire disponible pour le player ou absence d\'ID', __FILE__)) . ':/fg:');
                     }
                     $order = 0;
                     $EqLogic->AddCommand(__('Mac', __FILE__), 'mac', 'info', 'string', null, null, null, 0, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
@@ -151,11 +151,11 @@ class Free_CreateTV
                     $EqLogic->AddCommand(__('Disponible sur le réseau', __FILE__), 'reachable', 'info', 'binary', null, null, null, 1, 'default', 'default', 0, null, 1, 'default', 'default', $order++, '0', false, false);
                     $EqLogic->AddCommand(__('Disponible depuis le', __FILE__), 'last_time_reachable', 'info', 'string', null, null, null, 1, 'default', 'default', 0, null, 1, 'default', 'default', $order++, '0', false, false);
                     $EqLogic->AddCommand(__('API Disponible', __FILE__), 'api_available', 'info', 'binary', null, null, null, 1, 'default', 'default', 0, null, 0, 'default', 'default', $order++, '0', false, false);
-                    log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('FIN CONFIGURATION PLAYER', __FILE__)) . ' : ' . $nb_player . ' / ' . $_devicename);
+                    log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Fin de la configuration du player', __FILE__)) . ' : ' . $nb_player . ' / ' . $_devicename);
                     $nb_player++;
                 }
             } else {
-                log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . (__('PAS DE', __FILE__)) . ' ' . $logicalinfo['playerName'] . ' ' . (__('SUR VOTRE BOX', __FILE__)) . ':/fg:');
+                log::add('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . (__('Pas de', __FILE__)) . ' ' . $logicalinfo['playerName'] . ' ' . (__('sur votre box', __FILE__)) . ':/fg:');
             }
         }
         log::add('Freebox_OS', 'debug', '└────────────────────');

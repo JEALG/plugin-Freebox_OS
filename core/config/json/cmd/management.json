@@ -630,7 +630,7 @@
         },
         // Option DHCP always_broadcast : état
         {
-            "name": "{{Etat Forcer la réponse en brodcast}}",
+            "name": "{{Etat Forcer la réponse en broadcast}}",
             "logicalId": "always_broadcast",
             "type": "info",
             "subtype": "binary",
@@ -671,7 +671,7 @@
         },
         // Action : option DHCP always_broadcast activée
         {
-            "name": "{{DHCP Forcer la réponse en brodcast}} On",
+            "name": "{{DHCP Forcer la réponse en broadcast}} On",
             "logicalId": "always_broadcastOn",
             "type": "action",
             "subtype": "other",
@@ -712,7 +712,7 @@
         },
         // Action : option DHCP always_broadcast désactivée
         {
-            "name": "{{DHCP Forcer la réponse en brodcast}} Off",
+            "name": "{{DHCP Forcer la réponse en broadcast}} Off",
             "logicalId": "always_broadcastOff",
             "type": "action",
             "subtype": "other",
