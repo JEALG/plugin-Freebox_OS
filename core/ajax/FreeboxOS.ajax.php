@@ -728,11 +728,6 @@ try {
 			);
 			ajax::success($result);
 			break;
-		case 'ResetAPI':
-			config::save('FREEBOX_API', '', 'Freebox_OS');
-			Freebox_OS::FreeboxAPI();
-			ajax::success(true);
-			break;
 		case 'SetSettingTiles':
 			config::save('FREEBOX_TILES_CRON', init('cron_tiles'), 'Freebox_OS');
 			Free_CreateTil::createTil('SetSettingTiles');

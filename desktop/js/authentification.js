@@ -79,12 +79,6 @@ $('.bt_Freebox_Autorisation').on('click', function () {
     logs('info', "──────────▶︎ :fg-warning:{{Lancement}}:/fg: {{Autorisation Freebox}} ◀︎───────────");
     autorisationFreebox();
 });
-$('.bt_FreeboxOS_resetAPI').on('click', function () {
-    logs('info', "──────────▶︎ :fg-warning:{{Lancement}}:/fg: {{Reset de la version API}} ◀︎───────────");
-    ResetAPI();
-    
-});
-
 $('.bt_FreeboxOS_droitVerif').on('click', function () {
     logs('info', "──────────▶︎ :fg-warning:{{Lancement}}:/fg: {{vérification des droits}} ◀︎───────────");
     GetSessionData();
@@ -101,9 +95,6 @@ $('.bt_FreeboxOS_droitVerif_pass').on('click', function () {
 $('.bt_FreeboxOS_ResetConfig').on('click', function () {
     logs('info', "──────────▶︎ :fg-warning:{{Reset de la configuration}}:/fg: ◀︎───────────");
     SetDefaultSetting();
-    //GetSetting();
-    logs('info', "──────────▶︎ :fg-warning:{{Fin Reset de la configuration}}:/fg: ◀︎───────────");
-    $('.bt_FreeboxOS_Next').show();
 });
 
 $('.bt_FreeboxOS_Room').on('click', function () {
@@ -477,23 +468,6 @@ function GetSettingTiles() {
     });
 }
 
-function ResetAPI() {
-    $.ajax({
-        type: "POST",
-        url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
-        data: {
-            action: "ResetAPI",
-        },
-        dataType: 'json',
-        error: function (request, status, error) {
-            handleAjaxError(request, status, error);
-        },
-        success: function (data) {
-            //GetSetting();
-        }
-    });
-}
-
 function SetSetting(ip, VersionAPP, Categorie, Airmedia) {
     $.ajax({
         type: "POST",
@@ -545,7 +519,10 @@ function SetDefaultSetting() {
             handleAjaxError(request, status, error);
         },
         success: function (data) {
+            // Réglages relus seulement une fois le reset fait sur le serveur
             GetSetting();
+            logs('info', "──────────▶︎ :fg-warning:{{Fin Reset de la configuration}}:/fg: ◀︎───────────");
+            $('.bt_FreeboxOS_Next').show();
         }
     });
 }

@@ -335,13 +335,14 @@ function updateConfig()
 		'FREEBOX_SERVER_APP_ID' => 'plugin.freebox.jeedom',
 		'FREEBOX_API' => $FREEBOX_API,
 		'FREEBOX_SERVER_DEVICE_NAME' => config::byKey('name'),
-		'FREEBOX_REBOOT_DEAMON' => false,
 	);
 	foreach ($defaults as $key => $value) {
 		if (empty(config::byKey($key, 'Freebox_OS'))) {
 			config::save($key, $value, 'Freebox_OS');
 		}
 	}
+	// Ancienne clé de configuration, plus utilisée
+	config::remove('FREEBOX_REBOOT_DEAMON', 'Freebox_OS');
 	// Création de l'équipement Air Média (option de l'assistant, fonctionnement aléatoire) : à la première installation non cochée,
 	// pour une ancienne installation cochée seulement si l'équipement existe déjà
 	if (config::byKey('FREEBOX_AIRMEDIA', 'Freebox_OS', 'none') === 'none') {

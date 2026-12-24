@@ -1511,7 +1511,6 @@
         "REST OK : track_authorization -> Error 4 : Inconnue": "REST OK : track_authorization -> Error 4 : Unknown",
         "Recherche des pièces": "Search rooms",
         "Reset de la configuration": "Reset configuration",
-        "Reset de la version API": "Reset API version",
         "Sauvegarde des Paramètres": "Saving settings",
         "Sauvegarde des Pièces des Tiles": "Saving Tiles rooms",
         "Sauvegarde des pièces impossible": "Unable to save rooms",

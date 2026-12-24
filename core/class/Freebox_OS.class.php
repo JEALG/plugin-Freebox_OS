@@ -511,7 +511,6 @@ class Freebox_OS extends eqLogic
 		$API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
 		config::save('FREEBOX_API', $API_version, 'Freebox_OS');
 		log::add('Freebox_OS', 'debug', 'Réinitialisation [  OK  ]');
-		config::save('FREEBOX_REBOOT_DEAMON', FALSE, 'Freebox_OS');
 		log::add('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('Réinitialisation du type de box', __FILE__)) . ':/fg:');
 		config::save('TYPE_FREEBOX', '', 'Freebox_OS');
 		config::save('TYPE_FREEBOX_NAME', "", 'Freebox_OS');
