@@ -91,6 +91,17 @@ class Free_Update
                 }
                 // Après une action : rafraîchissement léger (état, application, chaîne, volume) ; Rafraîchir : complet
                 Free_Refresh::RefreshInformation($logicalId_eq->getId(), ($logicalId != 'refresh') ? 'action' : null);
+                // Changement de chaîne (numéro ou liste) : le player met un peu de temps à changer, relu toutes les secondes
+                // (5 fois au plus) jusqu'à ce que la nouvelle chaîne remonte, pour mettre à jour son numéro et son nom
+                if ($logicalId == 'channel' || $logicalId == 'uuid') {
+                    $channelCmd = $logicalId_eq->getCmd('info', ($logicalId == 'channel') ? 'channelNumber' : 'channelName');
+                    for ($try = 0; $try < 5 && is_object($channelCmd); $try++) {
+                        if ($logicalId == 'channel' && (int) $channelCmd->execCmd() == (int) ($_options['slider'] ?? -1)) break;
+                        sleep(1);
+                        Free_Refresh::RefreshInformation($logicalId_eq->getId(), 'action');
+                        if ($logicalId == 'uuid' && $try >= 1) break; // chaîne de la liste : numéro inconnu, deux relectures
+                    }
+                }
                 break;
             case 'management':
                 $typerefresh = Free_Update::update_management($logicalId, $logicalId_eq, $Free_API, $_options);

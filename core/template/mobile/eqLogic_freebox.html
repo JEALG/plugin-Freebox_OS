@@ -542,9 +542,9 @@
 							paintActive();
 							watch(key.active.ref, paintActive);
 						}
-						// Touche allumée (classe fbx-lit) quand l'info state vaut 1 (ex. CC : sous-titres actifs)
+						// Touche allumée (classe fbx-lit) quand l'info state vaut 1, ou vaut stateValue si donnée (ex. CC : sous-titres actifs ; power : player allumé)
 						if (key.state) {
-							var paintState = function() { button.classList.toggle('fbx-lit', get(key.state) == 1); };
+							var paintState = function() { button.classList.toggle('fbx-lit', key.stateValue !== undefined ? String(get(key.state)) === String(key.stateValue) : get(key.state) == 1); };
 							paintState();
 							watch(key.state, paintState);
 						}

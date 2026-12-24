@@ -639,7 +639,7 @@ class Free_CreateEq
 
             foreach ($result_network as $result) {
                 // Nom de l'appareil (nom de remplacement si primary_name est vide)
-                $result['primary_name'] = self::hostName($result, Freebox_OS::LOG_EQ);
+                $result['primary_name'] = self::createEq_network_CtrlName($result, Freebox_OS::LOG_EQ);
                 if ($result['primary_name'] != '') {
 
                     if (isset($result['access_point'])) {
@@ -1357,7 +1357,7 @@ class Free_CreateEq
      * Nom d'un appareil réseau (lan/browser ou WebSocket) pour sa commande Jeedom, nettoyé par cleanHostName.
      * primary_name vide : default_name, puis names[0]['name'], puis l2ident['id'] (adresse MAC), puis id ; nom de remplacement indiqué dans le log $_log.
      */
-    public static function hostName($host, $_log = 'Freebox_OS')
+    public static function createEq_network_CtrlName($host, $_log = 'Freebox_OS')
     {
         $name = trim(self::cleanHostName($host['primary_name'] ?? ''));
         if ($name !== '') {

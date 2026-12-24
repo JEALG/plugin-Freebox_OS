@@ -1591,9 +1591,14 @@ class Freebox_OS extends eqLogic
 				$screenParts = array_map(function ($_ref) {
 					return array('ref' => $_ref, 'map' => array('0' => ''));
 				}, array_values(array_filter(array($ref($channelState), $ref($cmd('info', 'channelName'))))));
-				// Touche power : reste active quand le player n'est pas allumé (pour le rallumer)
-				$powerKey = $nav('power', 'fas fa-power-off icon_red');
-				if (empty($powerKey['empty'])) $powerKey['keep'] = true;
+				// Touche power : couleurs du bouton Arrêter (rouge), allumée et animée comme les sous-titres quand le player est allumé (power_state = running) ;
+				// reste active quand le player n'est pas allumé (pour le rallumer)
+				$powerKey = $nav('power', 'fas fa-power-off');
+				if (empty($powerKey['empty'])) {
+					$powerKey['keep'] = true;
+					$powerKey['style'] = 'danger';
+					if ($power !== null) $powerKey += array('state' => $power, 'stateValue' => 'running');
+				}
 				// Touche redémarrer à côté de la touche power (commande reboot, avec confirmation)
 				$rebootCmd = $cmd('action', 'reboot');
 				$rebootKey = is_object($rebootCmd) ? array('id' => $rebootCmd->getId(), 'icon' => 'fas fa-sync icon_orange', 'label' => __('Redémarrer', __FILE__), 'confirm' => __('Redémarrer le player ?', __FILE__)) : $empty;
@@ -1638,6 +1643,18 @@ class Freebox_OS extends eqLogic
 					foreach ($app['list'] as $index => $entry) {
 						if (trim($entry['value']) === 'app:fr.freebox.tv') $app['list'][$index]['label'] = __('Freebox TV', __FILE__);
 					}
+					// Applications trouvées au rafraîchissement (configuration player_apps) : ajoutées si absentes de la liste de la commande
+					$values = array_map(function ($_entry) {
+						return trim($_entry['value']);
+					}, $app['list']);
+					$apps = $this->getConfiguration('player_apps', array());
+					foreach ((is_array($apps) ? $apps : array()) as $appPackage => $appLabel) {
+						if (!in_array('app:' . $appPackage, $values, true)) $app['list'][] = array('value' => 'app:' . $appPackage, 'label' => $appLabel);
+					}
+					// Liste triée par ordre alphabétique des libellés affichés
+					usort($app['list'], function ($_a, $_b) {
+						return strnatcmp(Free_Refresh::player_apps_sortKey($_a['label']), Free_Refresh::player_apps_sortKey($_b['label']));
+					});
 				}
 				// Volume : capsule VOL de la télécommande (pas de curseur en double)
 				// Applications : liste déroulante sous la télécommande (pas de touches : gain de place)

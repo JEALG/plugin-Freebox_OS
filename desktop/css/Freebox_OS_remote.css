@@ -4,7 +4,7 @@
  */
 
 /* Boîtier sombre, voyant en haut qui s'allume pendant l'envoi d'une touche (touche en attente fbx-wait) */
-.fbx-widget .fbx-remote { position: relative; border: 0 !important; margin: 4px 0; padding: 18px 8px 10px; border-radius: 22px; text-align: center; color: #e8e8e8; background: linear-gradient(160deg, #34363b 0%, #1d1e22 55%, #131417 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 -2px 6px rgba(0, 0, 0, .5), 0 4px 10px rgba(0, 0, 0, .35); }
+.fbx-widget .fbx-remote { position: relative; border: 0 !important; margin: 4px 0; padding: 18px 8px 10px; border-radius: 22px; text-align: center; color: #e8e8e8; background: linear-gradient(160deg, #222326 0%, #121315 55%, #08080a 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 -2px 6px rgba(0, 0, 0, .5), 0 4px 10px rgba(0, 0, 0, .35); }
 .fbx-widget .fbx-remote::before { content: ''; position: absolute; top: 8px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #4a1c1c; transition: background .5s, box-shadow .5s; }
 .fbx-widget .fbx-remote:has(.fbx-wait)::before { background: #ff3b30; box-shadow: 0 0 6px 2px rgba(255, 59, 48, .8); transition: none; }
 /* Dashboard : deux colonnes centrées (largeur de leur contenu : le zoom du widget les fait remplir la tuile) */
@@ -22,7 +22,7 @@
 /* Touches rondes, même taille partout (chiffres compris) ; règles doublées avec #div_displayObject (plus fortes que le style des boutons du dashboard) */
 .fbx-widget .fbx-remote .fbx-keys { gap: 8px 10px; justify-items: center; align-items: center; max-width: calc(var(--fbx-cols, 3) * 40px + (var(--fbx-cols, 3) - 1) * 10px); margin: 0 auto 12px; } /* largeur selon le nombre de colonnes : même écart entre les touches partout */
 .fbx-widget .fbx-remote .fbx-keys:last-child { margin-bottom: 0; }
-.fbx-widget .fbx-remote .fbx-keys > .btn, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn { width: 100%; max-width: 40px; height: auto !important; aspect-ratio: 1 / 1; padding: 0 !important; border: 0 !important; border-radius: 50% !important; color: #f2f2f2 !important; font-size: 13px; font-weight: 600; background: repeating-linear-gradient(135deg, #4a4c52 0 2px, #414348 2px 5px) !important; box-shadow: 0 3px 5px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .12) !important; transition: transform .08s, filter .15s; }
+.fbx-widget .fbx-remote .fbx-keys > .btn, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn { width: 100%; max-width: 40px; height: auto !important; aspect-ratio: 1 / 1; padding: 0 !important; border: 0 !important; border-radius: 50% !important; color: #f2f2f2 !important; font-size: 13px; font-weight: 600; background: repeating-linear-gradient(135deg, #6a6d75 0 2px, #5f6269 2px 5px) !important; box-shadow: 0 3px 6px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .1), inset 0 1px 0 rgba(255, 255, 255, .22) !important; transition: transform .08s, filter .15s; }
 .fbx-widget .fbx-remote .fbx-keys > .btn:hover { filter: brightness(1.25); }
 .fbx-widget .fbx-remote .fbx-keys > .btn:active { transform: scale(.9); }
 .fbx-widget .fbx-remote .fbx-keys > .btn i { font-size: 15px; }
@@ -36,9 +36,9 @@
 .fbx-widget .fbx-remote .fbx-keys-dpad > .btn i { font-size: 16px; }
 .fbx-widget .fbx-remote .fbx-keys-dpad > .btn, #div_displayObject .fbx-widget .fbx-remote .fbx-keys-dpad > .btn { font-size: 12px; }
 /* Volume et chaînes : capsules verticales de part et d'autre des chiffres (haut fbx-cap-top, nom fbx-key-caption, bas fbx-cap-bottom), nom étiré sur les espaces entre les rangées */
-.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-top, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-top { border-radius: 20px 20px 0 0 !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12) !important; }
-.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-bottom, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-bottom { border-radius: 0 0 20px 20px !important; box-shadow: 0 3px 5px rgba(0, 0, 0, .5) !important; }
-.fbx-widget .fbx-remote .fbx-key-caption { align-self: stretch; display: flex; align-items: center; justify-content: center; width: 100%; max-width: 40px; margin: -8px 0; font-size: 9px; font-weight: bold; letter-spacing: 1px; color: #a9abb2; background: repeating-linear-gradient(135deg, #4a4c52 0 2px, #414348 2px 5px); }
+.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-top, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-top { border-radius: 20px 20px 0 0 !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22) !important; }
+.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-bottom, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-bottom { border-radius: 0 0 20px 20px !important; box-shadow: 0 3px 6px rgba(0, 0, 0, .7) !important; }
+.fbx-widget .fbx-remote .fbx-key-caption { align-self: stretch; display: flex; align-items: center; justify-content: center; width: 100%; max-width: 40px; margin: -8px 0; font-size: 9px; font-weight: bold; letter-spacing: 1px; color: #d0d2d8; background: repeating-linear-gradient(135deg, #6a6d75 0 2px, #5f6269 2px 5px); }
 /* Player pas allumé : touches désactivées et grisées (sauf power), écran éteint, animations arrêtées */
 .fbx-widget .fbx-remote.fbx-off .fbx-keys > .btn:disabled, #div_displayObject .fbx-widget .fbx-remote.fbx-off .fbx-keys > .btn:disabled { opacity: .3; cursor: not-allowed; filter: none; transform: none; }
 .fbx-widget .fbx-remote.fbx-off .fbx-keys > .btn:disabled::after, .fbx-widget .fbx-remote.fbx-off .fbx-keys > .btn:disabled i { animation: none; }
@@ -63,5 +63,11 @@
 /* Touche allumée (ex. CC : sous-titres actifs) : icône verte qui pulse et halo vert */
 .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-lit, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-lit { box-shadow: 0 0 0 2px rgba(150, 201, 39, .6), 0 0 12px rgba(150, 201, 39, .5) !important; }
 .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-lit i { color: rgb(150, 201, 39) !important; animation: fbx-pulse 1.4s ease-in-out infinite; }
+/* Touche power : fond au rouge du thème Jeedom, icône blanche (comme le bouton Arrêter) ; player allumé : voir plus bas */
+.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-danger, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-danger { background: var(--al-danger-color, rgb(190, 0, 0)) !important; }
+.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-danger i, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-danger i { color: rgb(255, 255, 255) !important; }
+/* Touche power quand le player est allumé (fbx-lit) : fond blanc, icône rouge (toujours animée) */
+.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-danger.fbx-lit, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-danger.fbx-lit { background: rgb(255, 255, 255) !important; }
+.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-danger.fbx-lit i, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-danger.fbx-lit i { color: var(--al-danger-color, rgb(190, 0, 0)) !important; }
 @keyframes fbx-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.8); opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-on i, .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-lit i, .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-current::after, .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-current i { animation: none; } }

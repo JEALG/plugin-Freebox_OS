@@ -822,7 +822,7 @@ class Free_Refresh
                         $Cmd = $EqLogics->getCmd('info', $result['id']);
                         if ($Command->getLogicalId() != $result['id']) continue;
                         // Nom de l'appareil (nom de remplacement si primary_name est vide : jamais de nom de commande vide)
-                        $result['primary_name'] = Free_CreateEq::hostName($result, 'Freebox_OS');
+                        $result['primary_name'] = Free_CreateEq::createEq_network_CtrlName($result, 'Freebox_OS');
 
                         if (isset($result['access_point'])) {
                             $name_connectivity_type = $result['access_point']['connectivity_type'];
@@ -1542,6 +1542,8 @@ class Free_Refresh
                 $para_Value = array('package__fr.freebox.tv' => 'app:fr.freebox.tv', 'package__fr.freebox.replay' => 'vodservice://replay', 'package__com.netflix' => 'https://www.netflix.com', 'package__com.primevideo' => 'https://www.primevideo.com', 'package__com.youtube.tv' => 'https://www.youtube.com', 'package__fr.freebox.pvr' => 'pvr://', 'package__fr.freebox.radio' => 'app:fr.freebox.radio');
                 if (isset($results_playerID['foreground_app'])) {
                     $result = $results_playerID['foreground_app'];
+                    // Application inconnue de la liste "Lancer Application" : ajoutée (valeur app:<package>) et mémorisée sur l'équipement
+                    $para_Value = Free_Refresh::player_apps($EqLogics, $result['package'] ?? '', $para_Value);
                     Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultTV, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
                 }
                 if (isset($results_playerID['player']['state'])) {
@@ -1849,6 +1851,102 @@ class Free_Refresh
             }
         }
         return $_planning ? $planning : null;
+    }
+    /**
+     * Clé de tri d'un libellé de la liste des applications : sans {{ }}, sans accents, en minuscules
+     */
+    public static function player_apps_sortKey($_label)
+    {
+        $label = preg_replace('/\{\{|\}\}/', '', (string) $_label); // accolades de traduction retirées
+        $ascii = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $label);
+        return strtolower(trim(($ascii !== false && $ascii !== '') ? $ascii : $label));
+    }
+    /**
+     * Applications du player : une application en cours absente de la liste "Lancer Application" (commande app) y est ajoutée,
+     * avec la valeur app:<package> et un nom connu (sinon le nom du package). Les applications trouvées sont mémorisées sur
+     * l'équipement (configuration player_apps) et remises dans la liste à chaque rafraîchissement, car le scan réécrit la liste.
+     * Retourne $_para_Value complété (package__<package> => valeur de la liste), pour que l'info "Nom Application" suive la liste.
+     */
+    public static function player_apps($_eqLogic, $_package, $_para_Value)
+    {
+        $appCmd = $_eqLogic->getCmd('action', 'app');
+        if (!is_object($appCmd)) return $_para_Value;
+        $known = array(
+            'com.apple.tv' => 'Apple TV',
+            'com.disneyplus' => 'Disney+',
+            'com.amazon.avod' => 'Prime vidéo',
+            'com.canal.android.canal' => 'myCANAL',
+            'fr.freebox.deezer' => 'Deezer',
+            'fr.freebox.domotique' => __('Domotique', __FILE__),
+            'fr.freebox.downloader' => __('Téléchargements', __FILE__),
+            'fr.freebox.mediaplayer' => __('Lecteur multimédia', __FILE__),
+            'fr.freebox.mevo' => __('Messagerie vocale', __FILE__),
+            'fr.freebox.nucleus' => 'Free Ciné',
+            'fr.freebox.settings' => __('Mes applications', __FILE__),
+            'fr.freebox.vodlauncher' => 'Actu Free',
+        );
+        // Applications réservées à une box compatible avec la domotique (Delta) : jamais ajoutées sinon, et retirées si elles avaient été ajoutées
+        $excluded = (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') === 'OK') ? array() : array('fr.freebox.domotique');
+        $apps = $_eqLogic->getConfiguration('player_apps', array());
+        if (!is_array($apps)) $apps = array();
+        // Application connue : son nom remplace celui mémorisé (nom du package ou ancien nom)
+        $renamed = false;
+        foreach ($excluded as $appPackage) {
+            if (!isset($apps[$appPackage])) continue;
+            unset($apps[$appPackage]);
+            $renamed = true;
+        }
+        foreach ($apps as $appPackage => $appLabel) {
+            if (isset($known[$appPackage]) && $appLabel !== $known[$appPackage]) {
+                $apps[$appPackage] = $known[$appPackage];
+                $renamed = true;
+            }
+        }
+        if ($renamed) {
+            $_eqLogic->setConfiguration('player_apps', $apps);
+            $_eqLogic->save(true);
+        }
+        $package = trim((string) $_package);
+        $mapped = ($package === '') || isset($_para_Value['package__' . $package]);
+        if (!$mapped && !isset($apps[$package]) && !in_array($package, $excluded, true)) {
+            $apps[$package] = $known[$package] ?? $package;
+            $_eqLogic->setConfiguration('player_apps', $apps);
+            $_eqLogic->save(true);
+            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . __('Nouvelle application ajoutée à la liste', __FILE__) . ' ::/fg: ' . $apps[$package] . ' (' . $package . ')');
+        }
+        // Liste de la commande : applications mémorisées absentes ajoutées, puis liste triée par ordre alphabétique des libellés
+        $old = (string) $appCmd->getConfiguration('listValue', '');
+        $entries = array();
+        foreach (explode(';', $old) as $entry) {
+            $part = explode('|', $entry, 2);
+            if (trim($part[0]) !== '') $entries[trim($part[0])] = $part[1] ?? $part[0];
+        }
+        foreach ($excluded as $appPackage) {
+            unset($entries['app:' . $appPackage]);
+        }
+        $added = array();
+        foreach ($apps as $appPackage => $appLabel) {
+            $value = 'app:' . $appPackage;
+            $_para_Value['package__' . $appPackage] = $value;
+            $label = str_replace(array('|', ';'), ' ', $appLabel);
+            if (!isset($entries[$value])) $added[] = $appLabel;
+            $entries[$value] = $label; // nom de la liste suivant celui mémorisé (nom connu repris)
+        }
+        uksort($entries, function ($_a, $_b) use ($entries) {
+            return strnatcmp(self::player_apps_sortKey($entries[$_a]), self::player_apps_sortKey($entries[$_b]));
+        });
+        $list = implode(';', array_map(function ($_value, $_label) {
+            return $_value . '|' . $_label;
+        }, array_keys($entries), $entries));
+        if ($list !== $old) {
+            $appCmd->setConfiguration('listValue', $list);
+            $appCmd->save();
+            if (!empty($added)) log::add('Freebox_OS', 'debug', '───▶︎ ' . __('Liste des applications mise à jour', __FILE__) . ' : ' . implode(', ', $added));
+            // Liste "Application" du widget redessinée sur le dashboard : cache du widget vidé (équipement enregistré avec save(true)) puis affichage rafraîchi
+            $_eqLogic->emptyCacheWidget();
+            $_eqLogic->refreshWidget();
+        }
+        return $_para_Value;
     }
     private  static function refresh_VALUE($EqLogics, $result, $list, $para_result = null, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $Value_calcul = null, $para_Config_eq = null)
     {

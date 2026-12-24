@@ -258,7 +258,7 @@ class Free_WS
     private static function networkCmdName($eqLogic, $cmd, $host, $mac)
     {
         // Nom de l'appareil (nom de remplacement si primary_name est vide)
-        $name = Free_CreateEq::hostName($host, Freebox_OS::LOG_WS);
+        $name = Free_CreateEq::createEq_network_CtrlName($host, Freebox_OS::LOG_WS);
         if ($name === '') {
             return null;
         }
