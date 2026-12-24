@@ -4,50 +4,59 @@
  */
 
 /* Boîtier sombre, voyant en haut qui s'allume pendant l'envoi d'une touche (touche en attente fbx-wait) */
-.fbx-widget .fbx-remote { position: relative; border: 0 !important; margin: 6px 2px; padding: 22px 10px 14px; border-radius: 26px; color: #e8e8e8; background: linear-gradient(160deg, #34363b 0%, #1d1e22 55%, #131417 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 -2px 6px rgba(0, 0, 0, .5), 0 4px 10px rgba(0, 0, 0, .35); }
+.fbx-widget .fbx-remote { position: relative; border: 0 !important; margin: 4px 0; padding: 18px 8px 10px; border-radius: 22px; text-align: center; color: #e8e8e8; background: linear-gradient(160deg, #34363b 0%, #1d1e22 55%, #131417 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 -2px 6px rgba(0, 0, 0, .5), 0 4px 10px rgba(0, 0, 0, .35); }
 .fbx-widget .fbx-remote::before { content: ''; position: absolute; top: 8px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #4a1c1c; transition: background .5s, box-shadow .5s; }
 .fbx-widget .fbx-remote:has(.fbx-wait)::before { background: #ff3b30; box-shadow: 0 0 6px 2px rgba(255, 59, 48, .8); transition: none; }
+/* Dashboard : deux colonnes centrées (largeur de leur contenu : le zoom du widget les fait remplir la tuile) */
+.fbx-widget .fbx-remote .fbx-cols { display: inline-flex; gap: 14px; align-items: flex-start; vertical-align: top; text-align: left; }
+.fbx-widget .fbx-remote .fbx-col { display: flex; flex-direction: column; align-items: center; }
+.fbx-widget .fbx-remote .fbx-col > .fbx-keys { width: calc(var(--fbx-cols, 3) * 40px + (var(--fbx-cols, 3) - 1) * 10px); }
+.fbx-widget .fbx-remote .fbx-col > .fbx-keys.fbx-keys-apps { width: calc(var(--fbx-cols, 3) * 32px + (var(--fbx-cols, 3) - 1) * 5px); }
+.fbx-widget .fbx-remote .fbx-col > .fbx-keys.fbx-keys-dpad { width: 106px; }
+.fbx-widget .fbx-remote .fbx-col > .fbx-keys.fbx-keys-free { width: 108px; }
+.fbx-widget .fbx-remote .fbx-col > .fbx-screen { width: 170px; box-sizing: border-box; }
+.fbx-widget .fbx-remote .fbx-col > .fbx-keys:last-child { margin-bottom: 0; }
 /* Écran LCD : chaîne en cours ou numéro en cours de saisie */
-.fbx-widget .fbx-remote .fbx-screen { max-width: 200px; margin: 0 auto 12px; border-radius: 8px; color: #7ee0a1; font-family: 'Courier New', monospace; font-weight: bold; text-shadow: 0 0 4px rgba(126, 224, 161, .6); background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .035) 0 1px, transparent 1px 3px), #0e1813; box-shadow: inset 0 2px 4px rgba(0, 0, 0, .7), 0 1px 0 rgba(255, 255, 255, .06); }
+.fbx-widget .fbx-remote .fbx-screen { max-width: 170px; margin: 0 auto 10px; border-radius: 8px; color: #7ee0a1; font-family: 'Courier New', monospace; font-weight: bold; text-shadow: 0 0 4px rgba(126, 224, 161, .6); background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .035) 0 1px, transparent 1px 3px), #0e1813; box-shadow: inset 0 2px 4px rgba(0, 0, 0, .7), 0 1px 0 rgba(255, 255, 255, .06); }
 .fbx-widget .fbx-remote .fbx-screen.fbx-typing { color: #b6f26a; text-shadow: 0 0 6px rgba(182, 242, 106, .7); }
 /* Touches rondes, même taille partout (chiffres compris) ; règles doublées avec #div_displayObject (plus fortes que le style des boutons du dashboard) */
-.fbx-widget .fbx-remote .fbx-keys { gap: 10px 14px; justify-items: center; align-items: center; max-width: calc(var(--fbx-cols, 3) * 52px + (var(--fbx-cols, 3) - 1) * 14px); margin: 0 auto 16px; } /* largeur selon le nombre de colonnes : même écart entre les touches partout */
+.fbx-widget .fbx-remote .fbx-keys { gap: 8px 10px; justify-items: center; align-items: center; max-width: calc(var(--fbx-cols, 3) * 40px + (var(--fbx-cols, 3) - 1) * 10px); margin: 0 auto 12px; } /* largeur selon le nombre de colonnes : même écart entre les touches partout */
 .fbx-widget .fbx-remote .fbx-keys:last-child { margin-bottom: 0; }
-.fbx-widget .fbx-remote .fbx-keys > .btn, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn { width: 100%; max-width: 52px; height: auto !important; aspect-ratio: 1 / 1; padding: 0 !important; border: 0 !important; border-radius: 50% !important; color: #f2f2f2 !important; font-size: 16px; font-weight: 600; background: repeating-linear-gradient(135deg, #4a4c52 0 2px, #414348 2px 5px) !important; box-shadow: 0 3px 5px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .12) !important; transition: transform .08s, filter .15s; }
+.fbx-widget .fbx-remote .fbx-keys > .btn, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn { width: 100%; max-width: 40px; height: auto !important; aspect-ratio: 1 / 1; padding: 0 !important; border: 0 !important; border-radius: 50% !important; color: #f2f2f2 !important; font-size: 13px; font-weight: 600; background: repeating-linear-gradient(135deg, #4a4c52 0 2px, #414348 2px 5px) !important; box-shadow: 0 3px 5px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .12) !important; transition: transform .08s, filter .15s; }
 .fbx-widget .fbx-remote .fbx-keys > .btn:hover { filter: brightness(1.25); }
 .fbx-widget .fbx-remote .fbx-keys > .btn:active { transform: scale(.9); }
-.fbx-widget .fbx-remote .fbx-keys > .btn i { font-size: 18px; }
-.fbx-widget .fbx-remote .fbx-keys > .fbx-key-empty { width: 100%; max-width: 52px; aspect-ratio: 1 / 1; }
+.fbx-widget .fbx-remote .fbx-keys > .btn i { font-size: 15px; }
+.fbx-widget .fbx-remote .fbx-keys > .fbx-key-empty { width: 100%; max-width: 40px; aspect-ratio: 1 / 1; }
 /* Touche à plusieurs icônes (ex. Lecture - Pause) : capsule plus large que les touches rondes, débordant sur l'écart entre les touches */
-.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-key-wide, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-key-wide { width: 76px; max-width: none; height: 52px !important; aspect-ratio: auto; border-radius: 26px !important; }
-.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-key-wide i { font-size: 16px; }
+.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-key-wide, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-key-wide { width: 58px; max-width: none; height: 40px !important; aspect-ratio: auto; border-radius: 20px !important; }
+.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-key-wide i { font-size: 13px; }
 /* Croix de navigation : disque avec reflet tournant, OK au centre */
-.fbx-widget .fbx-remote .fbx-keys-dpad { grid-template-columns: repeat(3, 40px); gap: 0; width: 132px; height: 132px; max-width: none; padding: 6px; box-sizing: border-box; border-radius: 50%; background: radial-gradient(circle, transparent 30%, rgba(0, 0, 0, .25) 72%), conic-gradient(from 210deg, #2a2c30, #45474d, #2a2c30, #3b3d42, #2a2c30); box-shadow: inset 0 1px 2px rgba(255, 255, 255, .1), inset 0 -3px 6px rgba(0, 0, 0, .5), 0 4px 10px rgba(0, 0, 0, .5); }
+.fbx-widget .fbx-remote .fbx-keys-dpad { grid-template-columns: repeat(3, 32px); gap: 0; width: 106px; height: 106px; max-width: none; padding: 5px; box-sizing: border-box; border-radius: 50%; background: radial-gradient(circle, transparent 30%, rgba(0, 0, 0, .25) 72%), conic-gradient(from 210deg, #2a2c30, #45474d, #2a2c30, #3b3d42, #2a2c30); box-shadow: inset 0 1px 2px rgba(255, 255, 255, .1), inset 0 -3px 6px rgba(0, 0, 0, .5), 0 4px 10px rgba(0, 0, 0, .5); }
 .fbx-widget .fbx-remote .fbx-keys-dpad > .btn:not(:nth-child(5)), #div_displayObject .fbx-widget .fbx-remote .fbx-keys-dpad > .btn:not(:nth-child(5)) { background: transparent !important; box-shadow: none !important; }
-.fbx-widget .fbx-remote .fbx-keys-dpad > .btn i { font-size: 20px; }
-.fbx-widget .fbx-remote .fbx-keys-dpad > .btn, #div_displayObject .fbx-widget .fbx-remote .fbx-keys-dpad > .btn { font-size: 14px; }
+.fbx-widget .fbx-remote .fbx-keys-dpad > .btn i { font-size: 16px; }
+.fbx-widget .fbx-remote .fbx-keys-dpad > .btn, #div_displayObject .fbx-widget .fbx-remote .fbx-keys-dpad > .btn { font-size: 12px; }
 /* Volume et chaînes : capsules verticales de part et d'autre des chiffres (haut fbx-cap-top, nom fbx-key-caption, bas fbx-cap-bottom), nom étiré sur les espaces entre les rangées */
-.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-top, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-top { border-radius: 26px 26px 0 0 !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12) !important; }
-.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-bottom, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-bottom { border-radius: 0 0 26px 26px !important; box-shadow: 0 3px 5px rgba(0, 0, 0, .5) !important; }
-.fbx-widget .fbx-remote .fbx-key-caption { align-self: stretch; display: flex; align-items: center; justify-content: center; width: 100%; max-width: 52px; margin: -10px 0; font-size: 11px; font-weight: bold; letter-spacing: 1px; color: #a9abb2; background: repeating-linear-gradient(135deg, #4a4c52 0 2px, #414348 2px 5px); }
+.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-top, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-top { border-radius: 20px 20px 0 0 !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12) !important; }
+.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-bottom, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-cap-bottom { border-radius: 0 0 20px 20px !important; box-shadow: 0 3px 5px rgba(0, 0, 0, .5) !important; }
+.fbx-widget .fbx-remote .fbx-key-caption { align-self: stretch; display: flex; align-items: center; justify-content: center; width: 100%; max-width: 40px; margin: -8px 0; font-size: 9px; font-weight: bold; letter-spacing: 1px; color: #a9abb2; background: repeating-linear-gradient(135deg, #4a4c52 0 2px, #414348 2px 5px); }
 /* Player pas allumé : touches désactivées et grisées (sauf power), écran éteint, animations arrêtées */
 .fbx-widget .fbx-remote.fbx-off .fbx-keys > .btn:disabled, #div_displayObject .fbx-widget .fbx-remote.fbx-off .fbx-keys > .btn:disabled { opacity: .3; cursor: not-allowed; filter: none; transform: none; }
 .fbx-widget .fbx-remote.fbx-off .fbx-keys > .btn:disabled::after, .fbx-widget .fbx-remote.fbx-off .fbx-keys > .btn:disabled i { animation: none; }
 .fbx-widget .fbx-remote.fbx-off .fbx-key-caption, .fbx-widget .fbx-remote.fbx-off .fbx-screen { opacity: .3; }
 /* Touche Free : seule sur sa ligne, grande capsule */
 .fbx-widget .fbx-remote .fbx-keys-free { max-width: none; }
-.fbx-widget .fbx-remote .fbx-keys-free > .btn, #div_displayObject .fbx-widget .fbx-remote .fbx-keys-free > .btn { width: 140px; max-width: none; height: 48px !important; aspect-ratio: auto; border-radius: 24px !important; font-size: 20px; font-weight: 800; letter-spacing: 1px; }
+.fbx-widget .fbx-remote .fbx-keys-free > .btn, #div_displayObject .fbx-widget .fbx-remote .fbx-keys-free > .btn { width: 108px; max-width: none; height: 36px !important; aspect-ratio: auto; border-radius: 18px !important; font-size: 16px; font-weight: 800; letter-spacing: 1px; }
 /* Applications : toutes sur une ligne, touches plus petites et écart réduit */
-.fbx-widget .fbx-remote .fbx-keys-apps { gap: 6px; max-width: calc(var(--fbx-cols, 3) * 40px + (var(--fbx-cols, 3) - 1) * 6px); }
-.fbx-widget .fbx-remote .fbx-keys-apps > .btn, #div_displayObject .fbx-widget .fbx-remote .fbx-keys-apps > .btn { max-width: 40px; font-size: 13px; }
-.fbx-widget .fbx-remote .fbx-keys-apps > .btn i { font-size: 15px; }
-.fbx-widget .fbx-remote .fbx-keys.fbx-keys-apps > .btn.fbx-netflix, #div_displayObject .fbx-widget .fbx-remote .fbx-keys.fbx-keys-apps > .btn.fbx-netflix { font-size: 17px; }
+.fbx-widget .fbx-remote .fbx-keys-apps { gap: 5px; max-width: calc(var(--fbx-cols, 3) * 32px + (var(--fbx-cols, 3) - 1) * 5px); }
+.fbx-widget .fbx-remote .fbx-keys-apps > .btn, #div_displayObject .fbx-widget .fbx-remote .fbx-keys-apps > .btn { max-width: 32px; font-size: 11px; }
+.fbx-widget .fbx-remote .fbx-keys-apps > .btn i { font-size: 12px; }
+.fbx-widget .fbx-remote .fbx-keys.fbx-keys-apps > .btn.fbx-netflix, #div_displayObject .fbx-widget .fbx-remote .fbx-keys.fbx-keys-apps > .btn.fbx-netflix { font-size: 14px; }
 /* Touche en cours (ex. application affichée) : anneau vert qui respire et icône qui pulse (couleur de l'icône gardée) ; Netflix : N rouge */
 .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-current, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-current { box-shadow: 0 0 0 2px rgb(150, 201, 39), 0 3px 5px rgba(0, 0, 0, .5) !important; position: relative; }
 .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-current::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; animation: fbx-glow 1.8s ease-in-out infinite; } /* halo animé sur un pseudo-élément : l'ombre du bouton est en !important, qu'une animation ne peut pas remplacer */
 .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-current i { animation: fbx-pulse 1.8s ease-in-out infinite; }
 @keyframes fbx-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(150, 201, 39, 0); } 50% { box-shadow: 0 0 10px 3px rgba(150, 201, 39, .7); } }
-.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-netflix, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-netflix { color: #e50914 !important; font-size: 22px; font-weight: 900; font-family: Arial Black, Arial, sans-serif; }
+.fbx-widget .fbx-remote .fbx-keys > .btn.fbx-netflix, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-netflix { color: #e50914 !important; font-size: 18px; font-weight: 900; font-family: Arial Black, Arial, sans-serif; }
 /* Mute actif : icône rouge qui pulse et halo rouge autour de la touche */
 .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-on, #div_displayObject .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-on { box-shadow: 0 0 0 2px rgba(255, 59, 48, .6), 0 0 12px rgba(255, 59, 48, .5) !important; }
 .fbx-widget .fbx-remote .fbx-keys > .btn.fbx-on i { animation: fbx-pulse 1.4s ease-in-out infinite; }

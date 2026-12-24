@@ -811,8 +811,18 @@
 					box.appendChild(title);
 				}
 				// Option fold : éléments suivant le premier repliés par défaut, dépliés par un clic sur le premier (ex. détail des tâches sous le total)
-				var target = box;
+				var target = box, colRight = null;
+				// Télécommande : deux colonnes, la colonne de droite commence à l'élément marqué newcol
+				if (section.style === 'remote' && section.items.some(function(item) { return item.newcol; })) {
+					var cols = el('div', 'fbx-cols');
+					target = el('div', 'fbx-col');
+					colRight = el('div', 'fbx-col');
+					cols.appendChild(target);
+					cols.appendChild(colRight);
+					box.appendChild(cols);
+				}
 				section.items.forEach(function(item, index) {
+					if (item.newcol && colRight) target = colRight;
 					var first = target.children.length;
 					if (build[item.type]) build[item.type](item, target);
 					if (!section.fold || index !== 0 || section.items.length < 2 || !target.children[first]) return;
@@ -843,6 +853,38 @@
 				}
 				body.appendChild(box);
 			});
+			// Télécommande : agrandie ou réduite (zoom) pour remplir le widget
+			//    - largeur : celle de la partie ; hauteur : place restante sous les autres parties si le widget a une hauteur fixée
+			//    - zoom entre 0.5 et 1.6, recalculé à chaque changement de taille du widget et au chargement de son CSS
+			var remotes = root.querySelectorAll('.fbx-remote');
+			if (remotes.length && typeof ResizeObserver !== 'undefined') {
+				var fitRemote = function() {
+					var fixedHeight = root.style.height !== '' && root.style.height !== 'auto';
+					remotes.forEach(function(remote) {
+						remote.style.zoom = '';
+						if (!remote.offsetHeight) return; // widget caché
+						// Largeur naturelle : contenu (colonnes) + marges intérieures, ou largeur qui déborde
+						var style = window.getComputedStyle(remote);
+						var cols = remote.querySelector('.fbx-cols');
+						var pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+						var needW = Math.max(remote.scrollWidth, cols ? cols.getBoundingClientRect().width + pad : 0);
+						var scale = remote.clientWidth / needW;
+						if (fixedHeight) {
+							var free = root.getBoundingClientRect().bottom - remote.getBoundingClientRect().top - 8;
+							scale = Math.min(scale, free / remote.offsetHeight);
+						}
+						scale = Math.max(0.5, Math.min(1.6, scale));
+						if (Math.abs(scale - 1) > 0.01) remote.style.zoom = scale.toFixed(3);
+					});
+				};
+				new ResizeObserver(function() { window.requestAnimationFrame(fitRemote); }).observe(root);
+				// CSS de la télécommande et polices chargés après la construction : nouveau calcul au chargement et un peu plus tard
+				var remoteLink = document.getElementById('fbx-remote-css');
+				if (remoteLink) remoteLink.addEventListener('load', fitRemote);
+				if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitRemote);
+				setTimeout(fitRemote, 500);
+				setTimeout(fitRemote, 2000);
+			}
 		})();
 	</script>
 </div>

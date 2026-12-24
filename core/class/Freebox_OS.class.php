@@ -1521,10 +1521,17 @@ class Freebox_OS extends eqLogic
 				$muteState = $cmd('info', 'mute', true);
 				$mute = (is_object($muteOn) && is_object($muteOff) && is_object($muteState)) ? array('icon' => 'fas fa-volume-mute', 'label' => __('Mute', __FILE__), 'ref' => $ref($muteState), 'on' => $muteOn->getId(), 'off' => $muteOff->getId()) : null;
 				// Disponibilité du player en premier (sous l'en-tête)
+				// Disponible sur le réseau et API disponible sur la même ligne ("Oui · API Oui"), API seule si l'info réseau est masquée
+				$available = $info('reachable', __('Disponible sur le réseau', __FILE__), 'fas fa-wifi', array('map' => $yesNo));
+				$apiInfo = $cmd('info', 'api_available');
+				if ($available !== null && is_object($apiInfo)) {
+					$available['parts'][] = array('ref' => $ref($apiInfo), 'map' => array('1' => 'API ' . $yesNo['1'], '0' => 'API ' . $yesNo['0']));
+				} elseif ($available === null) {
+					$available = $info('api_available', __('API disponible', __FILE__), 'fas fa-plug', array('map' => $yesNo));
+				}
 				$sections[] = $section('', array(
-					$info('reachable', __('Disponible sur le réseau', __FILE__), 'fas fa-wifi', array('map' => $yesNo)),
+					$available,
 					$info('last_time_reachable', __('Disponible depuis le', __FILE__), 'far fa-clock', array(), array('hideEmpty' => true)),
-					$info('api_available', __('API disponible', __FILE__), 'fas fa-plug', array('map' => $yesNo)),
 					$info('addr', __('Adresse IP', __FILE__), 'fas fa-network-wired', array(), array('hideEmpty' => true)),
 				));
 				// Télécommande : touches rondes sur fond sombre (section de style remote), dans l'ordre de la télécommande Freebox :
@@ -1580,26 +1587,6 @@ class Freebox_OS extends eqLogic
 					return empty($_key['empty']) ? $_key + array('cap' => $_part) : $_key;
 				};
 				$muteKey = ($mute !== null) ? array('icon' => $mute['icon'], 'label' => $mute['label'], 'toggle' => array('ref' => $mute['ref'], 'on' => $mute['on'], 'off' => $mute['off'])) : $empty;
-				// Touches des applications (commande "app", valeurs de sa liste) : icône (ou texte et style) par application, application en cours (info package) entourée
-				$appCmd = $cmd('action', 'app');
-				$appState = $ref($cmd('info', 'package', true));
-				$appKeys = array();
-				if (is_object($appCmd)) {
-					$appIcons = array(
-						'app:fr.freebox.tv' => array('icon' => 'fas fa-tv', 'label' => __('Freebox TV', __FILE__)),
-						'app:fr.freebox.radio' => array('icon' => 'fas fa-broadcast-tower'),
-						'https://www.netflix.com' => array('text' => 'N', 'style' => 'netflix'),
-						'https://www.primevideo.com' => array('icon' => 'fab fa-amazon'),
-						'https://www.youtube.com' => array('icon' => 'fab fa-youtube icon_red'),
-						'pvr://' => array('icon' => 'fas fa-film'),
-						'vodservice://replay' => array('icon' => 'fas fa-history'),
-					);
-					foreach ($listValue($appCmd) as $entry) {
-						$value = trim($entry['value']);
-						$app = $appIcons[$value] ?? array('icon' => 'fas fa-th');
-						$appKeys[] = array_merge(array('id' => $appCmd->getId(), 'label' => $entry['label'], 'options' => array('select' => $value)), $app, ($appState !== null) ? array('active' => array('ref' => $appState, 'value' => $value)) : array());
-					}
-				}
 				// Écran : numéro et nom de la chaîne en cours, ou numéro en cours de saisie
 				$screenParts = array_map(function ($_ref) {
 					return array('ref' => $_ref, 'map' => array('0' => ''));
@@ -1607,8 +1594,13 @@ class Freebox_OS extends eqLogic
 				// Touche power : reste active quand le player n'est pas allumé (pour le rallumer)
 				$powerKey = $nav('power', 'fas fa-power-off icon_red');
 				if (empty($powerKey['empty'])) $powerKey['keep'] = true;
-				$remote = $section('', array(
-					$keys(array($muteKey, $powerKey), 2, array(), true),
+				// Touche redémarrer à côté de la touche power (commande reboot, avec confirmation)
+				$rebootCmd = $cmd('action', 'reboot');
+				$rebootKey = is_object($rebootCmd) ? array('id' => $rebootCmd->getId(), 'icon' => 'fas fa-sync icon_orange', 'label' => __('Redémarrer', __FILE__), 'confirm' => __('Redémarrer le player ?', __FILE__)) : $empty;
+				// Deux colonnes sur le Dashboard (widget plus large que haut) : à gauche power, écran, chiffres, touches de couleur et options de lecture ;
+				// à droite navigation, Free, retour / menu / info, lecture et applications (première rangée de droite marquée newcol, ignorée sur mobile)
+				$left = array_values(array_filter(array(
+					$keys(array($muteKey, $powerKey, $rebootKey), 3, array(), true),
 					$keys(array(
 						$cap($volUp, 'top'), $digit(1), $digit(2), $digit(3), $cap($chUp, 'top'),
 						$caption($volUp, 'VOL'), $digit(4), $digit(5), $digit(6), $caption($chUp, 'CH'),
@@ -1616,6 +1608,12 @@ class Freebox_OS extends eqLogic
 						$empty, is_object($channel) ? array('back' => true, 'icon' => 'fas fa-backspace', 'label' => __('Effacer', __FILE__)) : $empty, $digit(0), is_object($channel) ? array('enter' => true, 'text' => 'OK', 'label' => __('Changer de chaîne', __FILE__)) : $empty, $empty,
 					), 5, array('screen' => array('parts' => $screenParts), 'digits' => is_object($channel) ? array('id' => $channel->getId(), 'max' => (float) $channel->getConfiguration('maxValue', 3500), 'length' => 4, 'delay' => 2000) : null)),
 					$keys(array($nav('red', 'fas fa-circle icon_red'), $nav('green', 'fas fa-circle icon_green'), $nav('yellow', 'fas fa-circle icon_yellow'), $nav('blue', 'fas fa-circle icon_blue')), 4),
+					$keys(array(
+						$media('record', 'fas fa-circle icon_red', __('Enregistrement', __FILE__)), $media('select_audio_track', 'fas fa-headphones', __('Piste audio', __FILE__)),
+						$lit($media('select_srt_track', 'fas fa-closed-captioning', __('Sous-titres', __FILE__)), 'subtitle'), $media('select_stream', 'fas fa-sliders-h', __('Qualité du flux', __FILE__)),
+					), 4, array(), true),
+				)));
+				$right = array_values(array_filter(array(
 					$keys(array(
 						$empty, $nav('up', 'fas fa-caret-up'), $empty,
 						$nav('left', 'fas fa-caret-left'), $nav('ok', '', 'OK'), $nav('right', 'fas fa-caret-right'),
@@ -1628,13 +1626,9 @@ class Freebox_OS extends eqLogic
 						$media('prev', 'fas fa-step-backward', __('Précédent', __FILE__)), $media('play_pause', 'fas fa-play|fas fa-pause', __('Lecture - Pause', __FILE__)), $media('next', 'fas fa-step-forward', __('Suivant', __FILE__)),
 						$nav('rewind', 'fas fa-backward'), $media('stop', 'fas fa-stop', __('Stop', __FILE__)), $nav('forward', 'fas fa-forward'),
 					), 3),
-					$keys(array(
-						$media('record', 'fas fa-circle icon_red', __('Enregistrement', __FILE__)), $media('select_audio_track', 'fas fa-headphones', __('Piste audio', __FILE__)),
-						$lit($media('select_srt_track', 'fas fa-closed-captioning', __('Sous-titres', __FILE__)), 'subtitle'), $media('select_stream', 'fas fa-sliders-h', __('Qualité du flux', __FILE__)),
-					), 4, array(), true),
-					// Applications : une touche par application de la commande "Lancer Application", toutes sur une ligne (touches plus petites), application en cours entourée en vert
-					$keys($appKeys, 0, array('style' => 'apps'), true),
-				), array(), false, 'remote');
+				)));
+				if (!empty($left) && !empty($right)) $right[0]['newcol'] = true;
+				$remote = $section('', array_merge($left, $right), array(), false, 'remote');
 				// Player pas allumé (info power_state différente de running) : touches désactivées, sauf power
 				if ($power !== null) $remote['off'] = array('ref' => $power, 'value' => 'running');
 				$sections[] = $remote;
@@ -1646,10 +1640,8 @@ class Freebox_OS extends eqLogic
 					}
 				}
 				// Volume : capsule VOL de la télécommande (pas de curseur en double)
+				// Applications : liste déroulante sous la télécommande (pas de touches : gain de place)
 				$sections[] = $section('', array($app));
-				$sections[] = $section('', array(
-					$buttons(array($button('reboot', 'fas fa-sync', __('Redémarrer', __FILE__), 'warning', __('Redémarrer le player ?', __FILE__)))),
-				));
 				break;
 
 			case 'disk':
