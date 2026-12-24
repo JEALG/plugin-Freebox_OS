@@ -1361,7 +1361,7 @@
         "Etat Wifi": "Wifi-Status",
         "Liste MAC Noire": "Schwarze MAC-Liste",
         "Liste Mac Blanche": "Weiße Mac-Liste",
-        "Liste blanche": "Weiße Liste",
+        "Liste blanche": "Whitelist",
         "Liste noire": "Schwarze Liste",
         "Mode expérimental": "Testmodus",
         "Mode par défaut (recommandé)": "Standardmodus (empfohlen)",
