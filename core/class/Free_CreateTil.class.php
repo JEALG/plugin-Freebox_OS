@@ -179,8 +179,12 @@ class Free_CreateTil
         $Free_API = new Free_API();
         $tiles  = $Free_API->universal_get('universalAPI', null, null, 'home/tileset/all', false, false);
         $result_GP = [];
+        // Box sans partie domotique (hors Freebox Delta) : aucune pièce
+        if (!is_array($tiles)) {
+            return $result_GP;
+        }
         foreach ($tiles as $tile) {
-            $group = $tile['group']['label'];
+            $group = $tile['group']['label'] ?? '';
             if ($group == "" || $group == null) continue;
             if (!in_array($group, $result_GP)) {
                 array_push($result_GP, $group);
@@ -323,10 +327,10 @@ class Free_CreateTil
                     $Equipement['label'] = str_replace(array_keys($replace_device_type), $replace_device_type, $Equipement['label']);
                     if ($_eq_type != 'camera' && $boucle_num != 2) {
                         log::add(Freebox_OS::LOG_TILES, 'debug', '┌── :fg-success:Début de création des commandes pour ::/fg: '  .  $Equipement['label'] . ' ──');
-                        $Tile = Freebox_OS::AddEqLogic(($Equipement['label'] != '' ? $Equipement['label'] : $_eq_type), $_eq_node, $category, true, $_eq_type,  $_eq_action, null, $_autorefresh, 'default', null, $eq_group);
+                        $Tile = Freebox_OS::AddEqLogic(($Equipement['label'] != '' ? $Equipement['label'] : $_eq_type), $_eq_node, $category, true, $_eq_type,  $_eq_action, null, $_autorefresh, $room, null, $eq_group);
                     } else {
                         //log::add(Freebox_OS::LOG_TILES, 'debug', '[WARNING] - DEBUT CREATION : ' . $Equipement['label']);
-                        $Tile = Freebox_OS::AddEqLogic(($Equipement['label'] != '' ? $Equipement['label'] : $_eq_type), $_eq_node, $category, true, $_eq_type,  $_eq_action, null, $_autorefresh, 'default', null, $eq_group);
+                        $Tile = Freebox_OS::AddEqLogic(($Equipement['label'] != '' ? $Equipement['label'] : $_eq_type), $_eq_node, $category, true, $_eq_type,  $_eq_action, null, $_autorefresh, $room, null, $eq_group);
                     }
 
                     $_eqLogic = null;
@@ -629,17 +633,22 @@ class Free_CreateTil
             $action->save();
         }
     }
+    // Objet Jeedom choisi pour une pièce de la Freebox (étape Freebox Delta de l'assistant d'appairage)
+    // null si aucun objet choisi ou objet supprimé : l'équipement va alors dans l'objet par défaut du plugin
+    // Erreur : null (objet par défaut), la création des équipements continue
     private static function getPiece($pieceName)
     {
-        $config = config::bykey('FREEBOX_PIECE', 'Freebox_OS', "null");
-        if ($config == "null") return "null";
-        if (isset($config[$pieceName])) {
-            $result = intval($config[$pieceName]);
-        } else {
-            $result = null;
+        try {
+            $config = config::byKey('FREEBOX_PIECE', 'Freebox_OS', array());
+            if (!is_array($config) || $pieceName === null || empty($config[$pieceName])) {
+                return null;
+            }
+            $objectId = intval($config[$pieceName]);
+            return is_object(jeeObject::byId($objectId)) ? $objectId : null;
+        } catch (Throwable $e) {
+            log::add(Freebox_OS::LOG_TILES, 'warning', '───▶︎ ' . __('Pièce', __FILE__) . ' ' . $pieceName . ' : ' . $e->getMessage());
+            return null;
         }
-
-        return $result;
     }
 
     private static function search_setting_string($_Eq_action, $Access, $Name, $_Eq_type = null, $Label_O = null, $eq_group = null, $_Cmd_ep_id = null, $templatecore_V4 = null)

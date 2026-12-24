@@ -1,6 +1,6 @@
 <?php
-// Fenêtre planning en grille (Wifi, téléchargements, bandeau LED de l'afficheur) : lecture seule pour les utilisateurs non administrateurs
-// Ouverture : index.php?v=d&plugin=Freebox_OS&modal=planning&type=wifi|downloads|LCD&id=<id de l'équipement>
+// Fenêtre planning en grille (mode de veille de la box, Wifi, téléchargements, bandeau LED de l'afficheur) : lecture seule pour les utilisateurs non administrateurs
+// Ouverture : index.php?v=d&plugin=Freebox_OS&modal=planning&type=system|wifi|downloads|LCD&id=<id de l'équipement>
 // Contrôle parental : pauses planifiées dans desktop/modal/planning.parental.php
 if (!isConnect()) {
     throw new Exception('{{401 - Accès non autorisé}}');
@@ -71,7 +71,7 @@ $readOnly = !isConnect('admin');
                 },
                 success: function(_data) {
                     if (_data.state != 'ok') {
-                        alertBox.showAlert({
+                        jeedomUtils.showAlert({
                             message: _data.result,
                             level: 'danger'
                         });
@@ -102,7 +102,7 @@ $readOnly = !isConnect('admin');
                 id: _id,
                 value: _value || {},
                 error: function(_error) {
-                    alertBox.showAlert({
+                    jeedomUtils.showAlert({
                         message: _error.message,
                         level: 'danger'
                     });
@@ -280,7 +280,7 @@ $readOnly = !isConnect('admin');
                 ajax('SetPlanning', {
                     mapping: JSON.stringify(mapping)
                 }, function() {
-                    alertBox.showAlert({
+                    jeedomUtils.showAlert({
                         message: '{{Planning enregistré}}',
                         level: 'success'
                     });

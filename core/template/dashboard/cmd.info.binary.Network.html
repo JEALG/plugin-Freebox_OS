@@ -76,7 +76,8 @@
 				}
 			};
 
-			jeedom.cmd.update['#id#'] = function (_options) {
+			// Mise à jour de la tuile à chaque nouvelle valeur (jeedom.cmd.addUpdateFunction du core), puis affichage de la valeur actuelle
+			var update = function (_options) {
 				var active = (_options.display_value == '1');
 				var dates = '{{Date de valeur}} : ' + _options.valueDate + '<br/>{{Date de collecte}} : ' + _options.collectDate;
 				// État : classes remplacées (et non ajoutées) à chaque mise à jour
@@ -108,7 +109,8 @@
 					}
 				});
 			};
-			jeedom.cmd.update['#id#']({
+			jeedom.cmd.addUpdateFunction('#id#', update);
+			update({
 				display_value: '#state#',
 				valueDate: '#valueDate#',
 				collectDate: '#collectDate#',

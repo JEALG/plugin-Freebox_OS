@@ -1,12 +1,47 @@
 progress(0);
 eqLogic_id = null;
 
+// Hauteur de la fenêtre ajustée au contenu de l'étape affichée (haut de la fenêtre fixe, seul le bas bouge) :
+// recalculée à chaque changement de taille du contenu (changement d'étape, messages, tableau des droits...)
+(function () {
+    var page = document.getElementById('fbxPair');
+    if (!page || typeof ResizeObserver === 'undefined') return;
+    var fit = function () {
+        var dialog = jeeDialog.get(page, 'dialog');
+        // Page retirée ou fenêtre d'une autre page : plus aucun ajustement
+        if (!document.body.contains(page) || !dialog || dialog.id !== 'md_fbxPair') {
+            observer.disconnect();
+            return;
+        }
+        var content = jeeDialog.get(page, 'content');
+        // Fenêtre pas encore affichée ou agrandie en plein écran : rien à ajuster
+        if (!dialog || !content || page.offsetHeight === 0 || dialog.getAttribute('data-maximize') === '1') return;
+        var style = getComputedStyle(content);
+        var chrome = dialog.offsetHeight - content.clientHeight + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+        var max = window.innerHeight - dialog.getBoundingClientRect().top - 20;
+        var height = Math.max(300, Math.min(Math.ceil(page.offsetHeight + chrome), max));
+        if (Math.abs(dialog.offsetHeight - height) > 2) dialog.style.height = height + 'px';
+    };
+    var observer = new ResizeObserver(function () {
+        window.requestAnimationFrame(fit);
+    });
+    observer.observe(page);
+    // Jeedom fixe la hauteur d'origine à l'ouverture de la fenêtre : nouvel ajustement juste après
+    setTimeout(fit, 300);
+})();
+
 $('.bt_FreeboxOS_Next').off('click').on('click', function () {
     funNext();
 });
 
 $('.bt_FreeboxOS_Previous').off('click').on('click', function () {
     funPrev();
+});
+
+// Fin de l'assistant : ferme la fenêtre d'appairage
+$('.bt_FreeboxOS_Close').off('click').on('click', function () {
+    var dialog = jeeDialog.get('#fbxPair');
+    if (dialog) dialog.close();
 });
 
 $('.bt_eqlogic_standard').on('click', function () {
@@ -22,6 +57,12 @@ $('.bt_eqlogic_tiles').on('click', function () {
 $('.bt_eqlogic_control_parental').on('click', function () {
     logs('info', "──────────▶︎ :fg-warning:{{Lancement}}:/fg: {{recherche des contrôles parentaux}} ◀︎───────────");
     runScan($(this), 'SearchParental');
+});
+
+// Carte de scan entièrement cliquable : un clic n'importe où sur la carte lance son scan
+$('.fbxPair-card').on('click', function (event) {
+    if ($(event.target).closest('.btn').length) return;
+    $(this).find('.btn').first().trigger('click');
 });
 
 $('.bt_FreeboxOS_Save').on('click', function () {
@@ -48,8 +89,8 @@ $('.bt_FreeboxOS_droitVerif').on('click', function () {
     logs('info', "──────────▶︎ :fg-warning:{{Lancement}}:/fg: {{vérification des droits}} ◀︎───────────");
     GetSessionData();
 });
-// Ouverture de l'interface Freebox (locale ou à distance) : on relance la vérification automatiquement
-$('.bt_FreeboxOS, .bt_FreeboxOS_remote').on('click', function () {
+// Ouverture de l'interface Freebox : on relance la vérification automatiquement
+$('.bt_FreeboxOS').on('click', function () {
     startRightsAutoCheck();
 });
 $('.bt_FreeboxOS_droitVerif_pass').on('click', function () {
@@ -81,6 +122,10 @@ $('.bt_FreeboxOS_Save_room').on('click', function () {
     };
     console.log('CRON TILES : ' + cron_tiles)
     SetSettingTiles(cron_tiles);
+    // Pièces enregistrées seulement si la liste a été chargée (sinon la liaison existante serait effacée)
+    if ($('#table_room tbody tr.piece').length) {
+        SaveTitelRoom();
+    }
     logs('info', "──────────▶︎ :fg-warning:{{Sauvegarde des Pièces des Tiles}}:/fg: ◀︎───────────");
 });
 
@@ -106,7 +151,7 @@ function autorisationFreebox() {
         success: function (data) {
 
             if (!data.result.success) {
-                $('#div_alert').showAlert({
+                jeedomUtils.showAlert({
                     message: data.result.msg,
                     level: 'danger'
                 });
@@ -154,45 +199,64 @@ function runScan(button, action) {
         success: function (data) {
             if (data.state != 'ok') {
                 button.removeClass('disabled');
-                $.fn.showAlert({ message: data.result, level: 'danger' });
+                jeedomUtils.showAlert({ message: data.result, level: 'danger' });
                 return;
             }
             scansDone[action] = true;
-            card.css({ opacity: 0.45, filter: 'grayscale(100%)' });
+            card.css({ opacity: 0.45, filter: 'grayscale(100%)' }).addClass('fbxPair-cardDone');
             button.html(button.text() + ' <i class="fas fa-check"></i>');
             progress(scanProgress());
         }
     });
 }
 
-function SearchTile_room() { // Ligne 148
+// Étape Freebox Delta : une ligne par pièce de la Freebox, avec l'objet Jeedom où ranger ses équipements (Tiles)
+// Liste des objets reprise de la liste "Ajouter automatiquement les équipements détectés dans" (étape Réglages)
+function SearchTile_room() {
+    var tbody = $('#table_room tbody');
+    tbody.html('<tr><td colspan="2" class="text-muted"><i class="fas fa-spinner fa-spin"></i> {{Recherche des pièces}}</td></tr>');
     $.ajax({
         type: "POST",
         url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
         data: {
-            action: "SearchTile_group", //Ligne 153
+            action: "SearchTile_group",
         },
         dataType: 'json',
+        // Erreur : simple message dans le tableau et le log, l'assistant continue (Suivant reste disponible)
         error: function (request, status, error) {
-            handleAjaxError(request, status, error);
+            tbody.html('<tr><td colspan="2" class="text-warning">{{Liste des pièces indisponible}}</td></tr>');
+            logs('info', "───▶︎ :fg-warning:{{Liste des pièces indisponible}} ::/fg: " + error);
         },
         success: function (data) {
-            pieces = data.result.piece;
-            object = data.result.objects;
-            $("#table_room tr").remove();
-            $('#table_room thead').append("<tr><th style=\"width: 320px\">{{Pièces Freebox}}</th><th>{{Objects Jeedom}}</th></tr>");
-            for (var i = 0; i < pieces; i++) { // Ligne 164
-                var piece = pieces[i];
-                var tr = '<tr class="piece">';
-                tr += '<td>';
-                tr += '<input class="titleRoomAttr form-control" data-l1key="PieceName" value="' + piece + '" disabled/>';
-                tr += '</td>';
-                tr += '<td><select id="' + piece + '" class="titleRoomAttr form-control" data-l1key="object_id">' + object + '</td>';
-                tr += '</tr>';
-                $('#table_room tbody').append(tr);
-                value = data.result.config[piece];
-                $('#' + piece).val(value);
+            tbody.empty();
+            if (!data || data.state != 'ok' || !data.result) {
+                tbody.html('<tr><td colspan="2" class="text-warning">{{Liste des pièces indisponible}}</td></tr>');
+                logs('info', "───▶︎ :fg-warning:{{Liste des pièces indisponible}} ::/fg: " + (data && data.result ? data.result : ''));
+                return;
             }
+            var pieces = data.result.piece || [];
+            var config = data.result.config || {};
+            if (!pieces.length) {
+                tbody.append('<tr><td colspan="2" class="text-muted">{{Aucune pièce trouvée sur la Freebox}}</td></tr>');
+                return;
+            }
+            var options = '<option value="">{{Objet par défaut du plugin}}</option>';
+            $('#sel_object_default option').each(function () {
+                if (this.value !== '') {
+                    options += '<option value="' + this.value + '">' + this.innerHTML + '</option>';
+                }
+            });
+            pieces.forEach(function (piece) {
+                var tr = $('<tr class="piece"><td><input class="titleRoomAttr form-control" data-l1key="PieceName" readonly/></td>'
+                    + '<td><select class="titleRoomAttr form-control" data-l1key="object_id">' + options + '</select></td></tr>');
+                tr.find('[data-l1key="PieceName"]').val(piece);
+                var select = tr.find('select');
+                var value = (config[piece] !== undefined && config[piece] !== null) ? String(config[piece]) : '';
+                // Objet supprimé depuis : retour à l'objet par défaut
+                select.val(select.find('option[value="' + value + '"]').length ? value : '');
+                tbody.append(tr);
+            });
+            logs('info', "───▶︎ :fg-info:{{Pièces Freebox}} ::/fg: " + pieces.join(', '));
         }
     });
 }
@@ -214,7 +278,7 @@ function sendToBdd(jsonParser) {
         },
         success: function (data) {
             if (!data) {
-                $('#div_alert').showAlert({
+                jeedomUtils.showAlert({
                     message: '{{Erreur lors de l\'enregistrement du token Freebox}}',
                     level: 'danger'
                 });
@@ -246,7 +310,7 @@ function AskTrackAuthorization() {
             },
             success: function (data) {
                 if (!data.result.success) {
-                    $('#div_alert').showAlert({
+                    jeedomUtils.showAlert({
                         message: data.result.msg,
                         level: 'danger'
                     });
@@ -364,7 +428,7 @@ function GetSetting() {
                 $('.bt_FreeboxOS_Next').hide();
                 $('.textFreebox').text('{{Votre Jeedom n\'a pas de Nom, il est impossible de continuer l\'appairage}}');
                 logs('error', "ERREUR : " + "{{Votre Jeedom n\'a pas de Nom, il est impossible de continuer l\'appairage}}");
-                $('#div_alert').showAlert({
+                jeedomUtils.showAlert({
                     message: '{{Votre Jeedom n\'a pas de Nom, il est impossible de continuer l\'appairage}}',
                     level: 'danger'
                 });
@@ -598,26 +662,6 @@ function updateRightsAutoCheckStatus() {
     $('#rightsAutoCheck').html('<i class="fas fa-sync fa-spin"></i> {{Vérification automatique des droits toutes les 5 secondes}} ({{arrêt dans}} ' + min + ':' + sec + ')').show();
 }
 
-// Bouton "Interface à distance" : affiché seulement si la Freebox expose un accès https à distance
-function loadRemoteAccess() {
-    $.ajax({
-        type: "POST",
-        url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
-        data: {
-            action: "GetRemoteAccess",
-        },
-        dataType: 'json',
-        global: false,
-        success: function (data) {
-            if (data.state == 'ok' && data.result) {
-                $('.bt_FreeboxOS_remote').attr('href', data.result).show();
-            } else {
-                $('.bt_FreeboxOS_remote').hide();
-            }
-        }
-    });
-}
-
 // Droits nécessaires au fonctionnement du plugin (les autres sont facultatifs)
 var requiredRights = {
     parental: '{{Accès au contrôle parental}}',
@@ -655,6 +699,18 @@ function showRightsSummary(permissions) {
     return false;
 }
 
+// Carte Scan des Tiles : grisée et inactive si la box n'est pas compatible avec la partie domotique (hors Freebox Delta)
+function setTilesCard(compatible) {
+    var button = $('.bt_eqlogic_tiles');
+    var card = button.closest('.fbxPair-card');
+    card.toggleClass('fbxPair-cardUnavailable', !compatible);
+    if (!compatible) {
+        button.addClass('disabled');
+    } else if (!scansDone['SearchTile']) {
+        button.removeClass('disabled');
+    }
+}
+
 function getBox(type) {
     $.ajax({
         type: "POST",
@@ -668,8 +724,14 @@ function getBox(type) {
         },
         success: function (data) {
             result = data.result.Type_box_tiles;
+            setTilesCard(result === "OK");
 
-            if (result !== "OK") {
+            // Mettre à true pour afficher l'étape Freebox Delta même si la box n'est pas compatible (capture de la documentation)
+            var forceDelta = false;
+            if (result === "OK" || forceDelta) {
+                SearchTile_room();
+            }
+            if (result !== "OK" && !forceDelta) {
                 if (type == "next") {
                     funNext();
                 } else {
@@ -707,11 +769,16 @@ function SaveTitelRoom() {
             data: titelRoomArrays
         },
         dataType: 'json',
+        // Erreur : avertissement seulement, sans bloquer l'assistant
         error: function (request, status, error) {
-            handleAjaxError(request, status, error);
+            logs('info', "───▶︎ :fg-warning:{{Sauvegarde des pièces impossible}} ::/fg: " + error);
+            jeedomUtils.showAlert({ message: '{{Sauvegarde des pièces impossible}}', level: 'warning' });
         },
         success: function (data) {
-            //SearchTile_room();
+            if (data.state != 'ok') {
+                logs('info', "───▶︎ :fg-warning:{{Sauvegarde des pièces impossible}} ::/fg: " + data.result);
+                jeedomUtils.showAlert({ message: '{{Sauvegarde des pièces impossible}}', level: 'warning' });
+            }
         }
     });
 }
@@ -739,7 +806,6 @@ function funNext() {
         case 'rights':
             progress(50);
             GetSessionData();
-            loadRemoteAccess();
             break;
         case 'room':
             progress(75);
@@ -776,7 +842,6 @@ function funPrev() {
         case 'rights':
             progress(50);
             GetSessionData();
-            loadRemoteAccess();
             break;
         case 'room':
             progress(75);

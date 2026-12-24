@@ -330,7 +330,7 @@ try {
 			break;
 		case 'GetPlanning':
 		case 'SetPlanning':
-			// Fenêtre planning (desktop/modal/planning.php) : Wifi, téléchargements ou bandeau LED (LCD), sous forme de grille 7 jours (contrôle parental : ParentalRules)
+			// Fenêtre planning (desktop/modal/planning.php) : mode de veille (system), Wifi, téléchargements ou bandeau LED (LCD), sous forme de grille 7 jours (contrôle parental : ParentalRules)
 			// Lecture : tout utilisateur ayant les droits sur l'équipement ; modification : administrateur (contrôlé en début de fichier)
 			$eqLogic = eqLogic::byId(init('id'));
 			if (!is_object($eqLogic) || $eqLogic->getEqType_name() != 'Freebox_OS') {
@@ -339,27 +339,31 @@ try {
 			if (!$isAdmin && !$eqLogic->hasRight('r')) {
 				throw new Exception(__('401 - Accès non autorisé', __FILE__));
 			}
-			// Lecture centralisée dans Free_Refresh (refresh_wifi / refresh_download / refresh_LCD), qui met aussi à jour les commandes
+			// Lecture centralisée dans Free_Refresh (refresh_system / refresh_wifi / refresh_download / refresh_LCD), qui met aussi à jour les commandes
 			$type = (string) init('type');
-			if (!in_array($type, array('wifi', 'downloads', 'LCD'), true) || $eqLogic->getLogicalId() != $type) {
+			if (!in_array($type, array('system', 'wifi', 'downloads', 'LCD'), true) || $eqLogic->getLogicalId() != $type) {
 				throw new Exception(__('Planning inconnu', __FILE__) . ' : ' . $type);
 			}
 			$read = Free_Refresh::RefreshInformation($eqLogic->getId(), 'planning');
 			$info = null; // information affichée sous le titre
 			$controls = array(); // réglages affichés au-dessus de la grille (interrupteur, liste de choix)
 			switch ($type) {
+				case 'system':
 				case 'wifi':
-					// wifi/planning : mapping "on" / "off", resolution créneaux par jour, mapping[0] = lundi 0:00
-					// Lu par refresh_wifi : standby/config (grille vrai / faux, true = veille) ou ancien wifi/planning (grille "on" / "off")
+					// system : mode de veille standby/config lu par refresh_system (grille vrai / faux, true = veille), mapping[0] = lundi 0:00
+					// wifi : ancienne planification wifi/planning lue par refresh_wifi (grille "on" / "off"), box sans mode de veille
 					$planning = $read;
 					if (!is_array($planning) || !isset($planning['mapping'])) {
-						throw new Exception(__('Planning Wifi indisponible', __FILE__));
+						throw new Exception(($type == 'system') ? __('Mode de veille indisponible', __FILE__) : __('Planning Wifi indisponible', __FILE__));
 					}
 					$resolution = (int) $planning['resolution'];
-					$mapping = ($planning['source'] == 'standby') ? array_map(function ($_slot) {
+					$mapping = ($type == 'system') ? array_map(function ($_slot) {
 						return $_slot ? 'off' : 'on';
 					}, $planning['mapping']) : $planning['mapping'];
-					$states = array(
+					$states = ($type == 'system') ? array(
+						array('value' => 'on', 'label' => __('Activé', __FILE__), 'color' => 'var(--fbxPlanning-wifi-on, rgb(76, 168, 52))'),
+						array('value' => 'off', 'label' => __('En veille', __FILE__), 'color' => 'var(--fbxPlanning-wifi-off, var(--al-danger-color, rgb(190, 0, 0)))'),
+					) : array(
 						array('value' => 'on', 'label' => __('Wifi actif', __FILE__), 'color' => 'var(--fbxPlanning-wifi-on, rgb(76, 168, 52))'),
 						array('value' => 'off', 'label' => __('Wifi en veille', __FILE__), 'color' => 'var(--fbxPlanning-wifi-off, var(--al-danger-color, rgb(190, 0, 0)))'),
 					);
@@ -601,11 +605,19 @@ try {
 			Free_CreateTil::createTil('Tiles_debug');
 			ajax::success(true);
 			break;
+		// Pièces de la Freebox (Tiles) et objet Jeedom associé à chacune (étape Freebox Delta de l'assistant d'appairage)
 		case 'SearchTile_group':
+			// Erreur (box injoignable, pas de partie domotique...) : liste vide, sans bloquer l'assistant
+			try {
+				$pieces = Free_CreateTil::createTil('Tiles_group');
+			} catch (Throwable $e) {
+				log::add('Freebox_OS', 'warning', __('Liste des pièces indisponible', __FILE__) . ' : ' . $e->getMessage());
+				$pieces = array();
+			}
+			$config = config::byKey('FREEBOX_PIECE', 'Freebox_OS', array());
 			$result = array(
-				"piece" => Free_CreateTil::createTil('Tiles_group'),
-				"objects" => '<option value="">Default</option></select>',
-				"config" => config::byKey('FREEBOX_PIECE', 'Freebox_OS', "")
+				"piece" => is_array($pieces) ? array_values($pieces) : array(),
+				"config" => is_array($config) ? $config : array()
 			);
 			ajax::success($result);
 			break;
@@ -748,9 +760,6 @@ try {
 		case 'GetWebSocketStatus':
 			ajax::success(Freebox_OS::getWebSocketStatus(init('type') == 'VM' ? 'VM' : 'LAN'));
 			break;
-		case 'GetRemoteAccess':
-			ajax::success(Freebox_OS::getRemoteAccessUrl());
-			break;
 		case 'resetSetting':
 			Freebox_OS::resetConfig();
 			ajax::success(true);
@@ -765,13 +774,13 @@ try {
 			if (!is_array($data)) {
 				$data = []; // jQuery n'envoie pas 'data' si le tableau est vide
 			}
-			$defaultObject = config::byKey('defaultParentObject', 'Freebox_OS');
+			// Objet vide : l'équipement ira dans l'objet par défaut du plugin (choisi à la création, donc toujours à jour)
 			$piecefinal = [];
 			foreach ($data as $piece) {
 				if (!is_array($piece) || empty($piece['PieceName'])) {
 					continue;
 				}
-				$piecefinal[$piece['PieceName']] = !empty($piece['object_id']) ? $piece['object_id'] : $defaultObject;
+				$piecefinal[$piece['PieceName']] = !empty($piece['object_id']) ? intval($piece['object_id']) : '';
 			}
 			config::save('FREEBOX_PIECE', $piecefinal, 'Freebox_OS');
 			ajax::success($piecefinal);

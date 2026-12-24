@@ -3,7 +3,7 @@
     // Toutes les clés sont listées : clé en commentaire (//) = valeur par défaut, affichée après les deux-points.
     // Textes à traduire entre doubles accolades : traduits par translate::exec avec les traductions de ce fichier (core/i18n, clé plugins/Freebox_OS/core/config/json/cmd/system.json).
     // Commandes du système, du LAN (lan/config) et de la langue (lang).
-    // Variantes demandées par Free_CreateEq selon la réponse de system : standby (has_standby), eco_wifi (has_eco_wifi), usb3 (usb3_enable).
+    // Variantes demandées par Free_CreateEq selon la réponse de system : standby (has_standby : mode de veille, standby/config), eco_wifi (has_eco_wifi), usb3 (usb3_enable).
     // Valeurs remplacées par Free_CreateEq avant la lecture : %lang_list% (langues de la box).
     // Capteurs et cartes d'extension : core/config/json/cmd/system_sensor.json ; 4G : core/config/json/cmd/system_4G.json.
     //
@@ -667,6 +667,241 @@
                 "create": false,
                 // "forceDisplay": false,
                 "order": 60,
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "standby": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Mode de veille (standby/config, Système > Mode de veille de Freebox OS) : variante standby
+        {
+            "name": "{{Etat Mode de veille}}",
+            "logicalId": "use_planning",
+            "type": "info",
+            "subtype": "binary",
+            // "template": "",
+            // "unit": "",
+            "generic_type": "SWITCH_STATE",
+            "visible": false,
+            "historized": true,
+            // "link": "",
+            "display": {
+                // "icon": "",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                // "iconName": false,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                // "repeat": true,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                "order": 63,
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "standby": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Action : activer la planification du mode de veille, ordre 64
+        {
+            "name": "{{Mode de veille Planning On}}",
+            "logicalId": "use_planningOn",
+            "type": "action",
+            "subtype": "other",
+            // "template": "",
+            // "unit": "",
+            "generic_type": "SWITCH_ON",
+            // "visible": true,
+            // "historized": false,
+            "link": "use_planning",
+            "display": {
+                "icon": "fas fa-calendar-alt icon_green",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                // "iconName": false,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                "linkLogicalId": "standby",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                "order": 64,
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "standby": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Action : désactiver la planification du mode de veille, ordre 65
+        {
+            "name": "{{Mode de veille Planning Off}}",
+            "logicalId": "use_planningOff",
+            "type": "action",
+            "subtype": "other",
+            // "template": "",
+            // "unit": "",
+            "generic_type": "SWITCH_OFF",
+            // "visible": true,
+            // "historized": false,
+            "link": "use_planning",
+            "display": {
+                "icon": "fas fa-calendar-times icon_red",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                // "iconName": false,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                "linkLogicalId": "standby",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                "order": 65,
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "standby": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Type de mise en veille de la planification, ordre 66
+        {
+            "name": "{{Etat Type de mise en veille}}",
+            "logicalId": "planning_mode",
+            "type": "info",
+            "subtype": "string",
+            "template": "default",
+            // "unit": "",
+            // "generic_type": "",
+            // "visible": true,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                // "icon": "",
+                // "lineBefore": false,
+                "lineAfter": true,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                "order": 66,
+                // "wifiCard": false,
+                "variant_cmd": {
+                    "standby": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
+            },
+        },
+        // Action : choix du type de mise en veille (off : désactiver la planification)
+        {
+            "name": "{{Choix Type de mise en veille}}",
+            "logicalId": "mode_planning",
+            "type": "action",
+            "subtype": "select",
+            // "template": "",
+            // "unit": "",
+            // "generic_type": "",
+            // "visible": true,
+            // "historized": false,
+            "link": "planning_mode",
+            "display": {
+                // "icon": "",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                "iconName": true,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                "listValue": "wifi_off|{{Veille Wifi}};suspend|{{Veille totale}};off|{{Désactiver la planification}}",
+                "linkLogicalId": "mode",
+            },
+            "freebox": {
+                "create": false,
+                // "forceDisplay": false,
+                // "order": "",
                 // "wifiCard": false,
                 "variant_cmd": {
                     "standby": {

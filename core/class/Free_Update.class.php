@@ -115,7 +115,7 @@ class Free_Update
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'system':
-                Free_Update::update_system($logicalId, $Free_API, $_options);
+                $updated = Free_Update::update_system($logicalId, $Free_API, $_options);
                 if ($logicalId != 'reboot') {
                     Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 }
@@ -1012,53 +1012,121 @@ class Free_Update
             case 'avalaible':
                 $Free_API->universal_put(null, 'universal_put', null, null, 'lang', 'POST', array('lang' => $_options['select']), null);
                 break;
+            case 'mode_planning':
+            case 'use_planningOn':
+            case 'use_planningOff':
+            case 'planning':
+                // Mode de veille (standby/config, Système > Mode de veille de Freebox OS) : configuration complète relue puis renvoyée, seul le réglage demandé change
+                // Type de mise en veille modifiable même si la planification est désactivée ; "off" de la liste = désactiver la planification
+                $config = $Free_API->universal_get('universalAPI', null, null, 'standby/config', true, true, false);
+                if (!is_array($config) || !isset($config['mapping'])) {
+                    log::add('Freebox_OS', 'error', __('Mode de veille indisponible sur la box', __FILE__));
+                    return false;
+                }
+                if ($logicalId == 'mode_planning') {
+                    if ($_options['select'] === 'off') {
+                        $config['use_planning'] = false;
+                    } else {
+                        $config['planning_mode'] = $_options['select'];
+                    }
+                } elseif ($logicalId == 'planning') {
+                    // Grille de la fenêtre ("on" = box active, "off" = en veille) : true = planification en vigueur (veille)
+                    $config['mapping'] = array_map(function ($_slot) {
+                        return $_slot === 'off';
+                    }, $_options['mapping']);
+                } else {
+                    $config['use_planning'] = ($logicalId == 'use_planningOn');
+                }
+                return $Free_API->universal_put(null, 'universal_put', null, null, 'standby/config/', 'PUT', $config);
         }
+        return null;
     }
     private static function update_VM($logicalId, $logicalId_eq, $Free_API)
     {
         // Démarrer / arrêt propre (ACPI) / arrêt forcé / redémarrer la VM : POST vm/<id>/<start|powerbutton|stop|restart>
         $Free_API->universal_put(null, 'universal_put', null, null, 'vm/' . $logicalId_eq->getConfiguration('action') . '/' . $logicalId, 'POST', null);
     }
+    // Adresses MAC du Jeedom (format macKey) : interfaces locales et appareil de la box ayant l'IP du Jeedom (lan/browser/pub)
+    private static function jeedomMacs($Free_API)
+    {
+        $macs = array();
+        foreach ((array) glob('/sys/class/net/*/address') as $file) {
+            if (basename(dirname($file)) === 'lo') continue;
+            $mac = Free_Refresh::macKey(@file_get_contents($file));
+            if ($mac !== '' && $mac !== '000000000000') $macs[$mac] = $mac;
+        }
+        $ips = array_filter(array_merge(array((string) network::getNetworkAccess('internal', 'ip')), preg_split('/\s+/', trim((string) shell_exec('hostname -I 2>/dev/null')))));
+        $hosts = $Free_API->universal_get('universalAPI', null, null, 'lan/browser/pub/', true, true, true);
+        $found = array();
+        foreach ((array) ($hosts['result'] ?? array()) as $host) {
+            $mac = Free_Refresh::macKey($host['l2ident']['id'] ?? '');
+            if ($mac === '') continue;
+            $match = isset($macs[$mac]);
+            foreach ((array) ($host['l3connectivities'] ?? array()) as $l3) {
+                if (in_array((string) ($l3['addr'] ?? ''), $ips, true)) $match = true;
+            }
+            if ($match) $found[$mac] = $mac;
+        }
+        // Seules les adresses connues de la box comptent (une interface locale absente du réseau de la box ne prouve rien)
+        return array_values($found);
+    }
+    // Contrôle avant activation du filtrage MAC : adresse MAC du Jeedom trouvée, dans la liste blanche (mode liste blanche) ou absente de la liste noire (mode liste noire)
+    private static function macFilterSafe($_mode, $Free_API)
+    {
+        $jeedomMacs = Free_Update::jeedomMacs($Free_API);
+        if (empty($jeedomMacs)) {
+            log::add('Freebox_OS', 'error', (__('Filtrage MAC non activé : adresse MAC du Jeedom introuvable sur la Freebox', __FILE__)));
+            return false;
+        }
+        $entries = $Free_API->universal_get('universalAPI', null, null, 'wifi/mac_filter/', true, true, true);
+        if ($entries === null) {
+            $entries = array('success' => true, 'result' => array());
+        }
+        if (!is_array($entries) || empty($entries['success'])) {
+            log::add('Freebox_OS', 'error', (__('Filtrage MAC non activé : impossible de lire les listes du filtrage MAC', __FILE__)));
+            return false;
+        }
+        $inList = false;
+        foreach ((array) ($entries['result'] ?? array()) as $entry) {
+            if (($entry['type'] ?? '') === $_mode && in_array(Free_Refresh::macKey($entry['mac'] ?? ''), $jeedomMacs, true)) $inList = true;
+        }
+        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Adresse MAC du Jeedom', __FILE__)) . ' ::/fg: ' . implode(', ', $jeedomMacs));
+        if ($_mode === 'whitelist' && !$inList) {
+            log::add('Freebox_OS', 'error', (__('Filtrage MAC non activé : le Jeedom n\'est pas dans la liste blanche', __FILE__)) . ' (' . implode(', ', $jeedomMacs) . ')');
+            return false;
+        }
+        if ($_mode === 'blacklist' && $inList) {
+            log::add('Freebox_OS', 'error', (__('Filtrage MAC non activé : le Jeedom est dans la liste noire', __FILE__)) . ' (' . implode(', ', $jeedomMacs) . ')');
+            return false;
+        }
+        return true;
+    }
     private static function update_wifi($logicalId, $Free_API, $_options)
     {
         $value = false;
         if ($logicalId != 'refresh') {
             switch ($logicalId) {
-                case 'mac_filter_state':
-                    $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/config', 'PUT', array('mac_filter_state' => $_options['select']));
+                case 'mode_mac_filter':
+                    // Mode du filtrage MAC (disabled / whitelist / blacklist) : un filtre n'est activé que si le Jeedom ne risque pas d'être coupé
+                    $mode = (string) ($_options['select'] ?? '');
+                    if (!in_array($mode, array('disabled', 'whitelist', 'blacklist'), true)) {
+                        log::add('Freebox_OS', 'error', (__('Filtrage MAC : mode inconnu', __FILE__)) . ' : ' . $mode);
+                        break;
+                    }
+                    if ($mode !== 'disabled' && !Free_Update::macFilterSafe($mode, $Free_API)) {
+                        break;
+                    }
+                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mode de filtrage MAC', __FILE__)) . ' ::/fg: ' . $mode);
+                    $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/config', 'PUT', array('mac_filter_state' => $mode));
                     break;
-                case 'mode_planning':
                 case 'use_planningOn':
                 case 'use_planningOff':
                 case 'planning':
-                    // Planification (standby/config, celle de Freebox OS) : configuration complète relue puis renvoyée, seul le réglage demandé change
-                    // Type de mise en veille modifiable même si la planification est désactivée ; "off" de la liste = désactiver la planification
-                    $config = $Free_API->universal_get('universalAPI', null, null, 'standby/config', true, true, false);
-                    if (is_array($config) && isset($config['mapping'])) {
-                        if ($logicalId == 'mode_planning') {
-                            if ($_options['select'] === 'off') {
-                                $config['use_planning'] = false;
-                            } else {
-                                $config['planning_mode'] = $_options['select'];
-                            }
-                        } elseif ($logicalId == 'planning') {
-                            // Grille de la fenêtre ("on" = Wifi actif, "off" = en veille) : true = planification en vigueur (veille)
-                            $config['mapping'] = array_map(function ($_slot) {
-                                return $_slot === 'off';
-                            }, $_options['mapping']);
-                        } else {
-                            $config['use_planning'] = ($logicalId == 'use_planningOn');
-                        }
-                        return $Free_API->universal_put(null, 'universal_put', null, null, 'standby/config/', 'PUT', $config);
-                    }
-                    // Ancienne API wifi/planning (pas de mode de veille)
+                    // Planification du Wifi : ancienne API wifi/planning (box sans mode de veille ; sinon équipement Système, update_system)
                     if ($logicalId == 'planning') {
                         return $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/planning/', 'PUT', array('mapping' => $_options['mapping']));
                     }
-                    if ($logicalId != 'mode_planning') {
-                        return $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/planning/', 'PUT', array('use_planning' => ($logicalId == 'use_planningOn')));
-                    }
-                    break;
+                    return $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/planning/', 'PUT', array('use_planning' => ($logicalId == 'use_planningOn')));
                 case 'wifiStatutOn':
                 case 'wifiStatutOff':
                 case 'power_savingOn':
@@ -1080,6 +1148,15 @@ class Free_Update
                 case 'wifiWPSOff':
                     // Fermeture de toutes les sessions WPS ouvertes (l'id de session n'est pas connu)
                     $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/wps/sessions/', 'DELETE', null);
+                    break;
+                case 'wifiRestart':
+                    // Redémarrage de chaque carte Wifi par la box (wifi/ap/{id}/restart : comme désactiver puis réactiver ses réseaux)
+                    $cards = $Free_API->universal_get('universalAPI', null, null, 'wifi/ap', true, true, true);
+                    foreach ((array) ($cards['result'] ?? array()) as $card) {
+                        if (!isset($card['id'])) continue;
+                        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Redémarrage de la carte Wifi', __FILE__)) . ' ::/fg: ' . ($card['name'] ?? '') . ' (Id : ' . $card['id'] . ')');
+                        $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/ap/' . $card['id'] . '/restart', 'POST', null);
+                    }
                     break;
                 case 'mode_steering_level':
                     $option = array(

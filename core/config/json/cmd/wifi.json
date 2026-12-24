@@ -137,6 +137,47 @@
                 // "variant_cmd": {},
             },
         },
+        // Action : redémarrer le Wifi (redémarrage de chaque carte Wifi par la box, wifi/ap/{id}/restart), ordre 14
+        {
+            "name": "{{Redémarrer le Wifi}}",
+            "logicalId": "wifiRestart",
+            "type": "action",
+            "subtype": "other",
+            // "template": "",
+            // "unit": "",
+            // "generic_type": "",
+            // "visible": true,
+            // "historized": false,
+            // "link": "",
+            "display": {
+                "icon": "fas fa-sync icon_orange",
+                // "lineBefore": false,
+                // "lineAfter": false,
+                // "iconName": false,
+                // "hideName": false,
+                // "invertBinary": false,
+                // "parameters": {},
+            },
+            "configuration": {
+                // "invertBinary": false,
+                // "invertSlide": false,
+                // "min": "",
+                // "max": "",
+                "repeat": false,
+                // "calcul": "",
+                // "historizeRound": "",
+                // "request": "",
+                // "listValue": "",
+                // "linkLogicalId": "",
+            },
+            "freebox": {
+                // "create": true,
+                // "forceDisplay": false,
+                "order": 14,
+                // "wifiCard": false,
+                // "variant_cmd": {},
+            },
+        },
         // Planification du Wifi activée (masquée), ordre 0
         {
             "name": "{{Etat Planning}}",
@@ -171,11 +212,17 @@
                 // "linkLogicalId": "",
             },
             "freebox": {
-                // "create": true,
+                "create": false,
                 // "forceDisplay": false,
                 "order": 0,
                 // "wifiCard": false,
-                // "variant_cmd": {},
+                "variant_cmd": {
+                    "wifi_planning": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
             },
         },
         // Action : activer la planification, ordre 12
@@ -212,11 +259,17 @@
                 "linkLogicalId": "wifiPlanning",
             },
             "freebox": {
-                // "create": true,
+                "create": false,
                 // "forceDisplay": false,
                 "order": 12,
                 // "wifiCard": false,
-                // "variant_cmd": {},
+                "variant_cmd": {
+                    "wifi_planning": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
             },
         },
         // Action : désactiver la planification, ordre 13
@@ -253,11 +306,17 @@
                 "linkLogicalId": "wifiPlanning",
             },
             "freebox": {
-                // "create": true,
+                "create": false,
                 // "forceDisplay": false,
                 "order": 13,
                 // "wifiCard": false,
-                // "variant_cmd": {},
+                "variant_cmd": {
+                    "wifi_planning": {
+                        "freebox": {
+                            "create": true
+                        }
+                    },
+                },
             },
         },
         // Etat du WPS (masquée), ordre 0 ; sessions WPS par réseau : core/config/json/cmd/wifi_bss.json
@@ -424,10 +483,10 @@
                 // "variant_cmd": {},
             },
         },
-        // Type de mise en veille de la planification, ordre 50
+        // Mode du filtrage MAC (disabled / whitelist / blacklist), ordre 40
         {
-            "name": "{{Etat Mode de veille planning}}",
-            "logicalId": "planning_mode",
+            "name": "{{Etat Mode filtrage MAC}}",
+            "logicalId": "mac_filter_state",
             "type": "info",
             "subtype": "string",
             "template": "default",
@@ -437,7 +496,7 @@
             // "historized": false,
             // "link": "",
             "display": {
-                // "icon": "",
+                "icon": "fas fa-filter",
                 // "lineBefore": false,
                 "lineAfter": true,
                 "iconName": true,
@@ -460,15 +519,15 @@
             "freebox": {
                 // "create": true,
                 // "forceDisplay": false,
-                "order": 50,
+                "order": 40,
                 // "wifiCard": false,
                 // "variant_cmd": {},
             },
         },
-        // Action : choix du type de mise en veille (off : désactiver la planification)
+        // Action : choix du mode du filtrage MAC (activation refusée si l'adresse MAC du Jeedom est introuvable ou si le Jeedom serait bloqué)
         {
-            "name": "{{Choix Mode de veille planning}}",
-            "logicalId": "mode_planning",
+            "name": "{{Choix Mode filtrage MAC}}",
+            "logicalId": "mode_mac_filter",
             "type": "action",
             "subtype": "select",
             // "template": "",
@@ -476,7 +535,7 @@
             // "generic_type": "",
             // "visible": true,
             // "historized": false,
-            "link": "planning_mode",
+            "link": "mac_filter_state",
             "display": {
                 // "icon": "",
                 // "lineBefore": false,
@@ -495,7 +554,7 @@
                 // "calcul": "",
                 // "historizeRound": "",
                 // "request": "",
-                "listValue": "wifi_off|{{Veille Wifi}};suspend|{{Veille totale}};off|{{Désactiver la planification}}",
+                "listValue": "disabled|{{Désactivé}};whitelist|{{Liste blanche}};blacklist|{{Liste noire}}",
                 "linkLogicalId": "mode",
             },
             "freebox": {

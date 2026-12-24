@@ -182,13 +182,13 @@ $readOnly = !isConnect('admin');
                 },
                 success: function(data) {
                     if (data.state != 'ok') {
-                        $('#hostInfo_alert').showAlert({
+                        jeedomUtils.showAlert({
                             message: data.result,
                             level: 'danger'
                         });
                         return;
                     }
-                    $('#hostInfo_alert').showAlert({
+                    jeedomUtils.showAlert({
                         message: _message,
                         level: 'success'
                     });
@@ -314,7 +314,7 @@ $readOnly = !isConnect('admin');
             return;
         }
         if (enabled && !/^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(ip)) {
-            $('#hostInfo_alert').showAlert({
+            jeedomUtils.showAlert({
                 message: '{{Adresse IPv4 invalide}}',
                 level: 'danger'
             });
@@ -444,7 +444,7 @@ $readOnly = !isConnect('admin');
             error: function(request, status, error) {},
             success: function(data) {
                 if (data.state != 'ok') {
-                    $('#div_alert').showAlert({
+                    jeedomUtils.showAlert({
                         message: data.result,
                         level: 'danger'
                     });
@@ -466,7 +466,7 @@ $readOnly = !isConnect('admin');
             params[$(this).attr('data-l1key')] = $(this).val();
         });
         if (params.wan_port_start == '') {
-            $('.EnregistrementDisplay').showAlert({
+            jeedomUtils.showAlert({
                 message: '{{Le port de début est obligatoire}}',
                 level: 'warning'
             });
@@ -483,13 +483,13 @@ $readOnly = !isConnect('admin');
             },
             success: function(data) {
                 if (data.state != 'ok') {
-                    $('.EnregistrementDisplay').showAlert({
+                    jeedomUtils.showAlert({
                         message: data.result,
                         level: 'danger'
                     });
                     return;
                 }
-                $('.EnregistrementDisplay').showAlert({
+                jeedomUtils.showAlert({
                     message: '{{Redirection ajoutée}}',
                     level: 'success'
                 });
@@ -595,14 +595,14 @@ $readOnly = !isConnect('admin');
             success: function(data) {
                 //console.log(data)
                 if (data.state != 'ok') {
-                    $('.EnregistrementDisplay').showAlert({
+                    jeedomUtils.showAlert({
                         message: data.result,
                         level: 'danger'
                     });
                     return;
                 } else {
                     if (data.result == true) {
-                        $('.EnregistrementDisplay').showAlert({
+                        jeedomUtils.showAlert({
                             message: '{{Commande envoyée avec succès}}',
                             level: 'success'
                         });

@@ -121,8 +121,8 @@ class Free_Refresh
                     Free_Refresh::refresh_network_global($EqLogics, $Free_API, 'WIFIGUEST');
                     break;
                 case 'system':
-                    Free_Refresh::refresh_system($EqLogics, $Free_API);
-                    break;
+                    // 'planning' : renvoie aussi le mode de veille lu (fenêtre planning)
+                    return Free_Refresh::refresh_system($EqLogics, $Free_API, null, null, null, null, null, null, $typerefresh === 'planning');
                 case 'VM':
                     Free_Refresh::refresh_VM($EqLogics, $Free_API);
                     break;
@@ -1083,7 +1083,7 @@ class Free_Refresh
             $cmd->remove();
         }
     }
-    private static function refresh_system($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null)
+    private static function refresh_system($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null, $_planning = false)
     {
         log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Récupération des valeurs du Système', __FILE__)));
         // Config réseau
@@ -1138,6 +1138,20 @@ class Free_Refresh
         // Mise à jour Sensors / Fan / Expansions
         Free_Refresh::refresh_system_sensor($EqLogics, $result);
 
+        // Mode de veille (standby/config, Système > Mode de veille de Freebox OS) : activation, type de mise en veille, grille vrai / faux (true = veille)
+        // Seulement si la commande existe (box avec has_standby) ; configuration complète renvoyée si $_planning
+        $planning = null;
+        if (is_object($EqLogics->getCmd('info', 'use_planning'))) {
+            log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('Mode de veille', __FILE__)));
+            $list = 'use_planning,planning_mode';
+            $para_Value = array('planning_mode__suspend' => __('Veille totale', __FILE__), 'planning_mode__standby' => __('Veille totale', __FILE__), 'planning_mode__wifi_off' => __('Veille Wifi', __FILE__));
+            $result = $Free_API->universal_get('universalAPI', null, null, 'standby/config', true, true, true);
+            $planning = (is_array($result) && isset($result['result']['mapping'])) ? $result['result'] : null;
+            $para_resultSY = array('nb' => 1, 1 => 'result', 2 => null, 3 => null);
+            Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultSY, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
+            $para_Value = null;
+        }
+
         foreach ($EqLogics->getCmd('info') as $Cmd) {
             switch ($Cmd->getConfiguration('logicalId')) {
                 case "4G":
@@ -1147,6 +1161,7 @@ class Free_Refresh
                     break;
             }
         }
+        return $_planning ? $planning : null;
     }
     private  static function refresh_system_sensor($EqLogics, $result)
     {
@@ -1755,25 +1770,17 @@ class Free_Refresh
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultWI, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
 
 
-        // Planification du Wifi : standby/config (celle de Freebox OS : activation, mode de veille, grille vrai / faux),
-        // sinon ancienne API wifi/planning (activation, grille "on" / "off") ; planning complet renvoyé si $_planning (source = standby ou wifi)
-        log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('Planning', __FILE__)));
-        $list = 'use_planning,planning_mode';
-        $para_Value = array('planning_mode__suspend' => __('Veille totale', __FILE__), 'planning_mode__standby' => __('Veille totale', __FILE__), 'planning_mode__wifi_off' => __('Veille Wifi', __FILE__));
-        $result = $Free_API->universal_get('universalAPI', null, null, 'standby/config', true, true, true);
-        $source = 'standby';
-        if (!is_array($result) || !isset($result['result']['mapping'])) {
+        // Planification du Wifi : ancienne API wifi/planning (activation, grille "on" / "off"), seulement pour les box sans mode de veille (commande créée par la variante wifi_planning)
+        // Box avec mode de veille (standby/config) : géré par l'équipement Système (refresh_system) ; planning complet renvoyé si $_planning
+        $planning = null;
+        if (is_object($EqLogics->getCmd('info', 'use_planning'))) {
+            log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('Planning', __FILE__)));
             $list = 'use_planning';
             $result = $Free_API->universal_get('universalAPI', null, null, 'wifi/planning', true, true, true);
-            $source = 'wifi';
+            $planning = $result['result'] ?? null;
+            $para_resultWI = array('nb' => 1, 1 => 'result', 2 => null, 3 => null);
+            Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultWI, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
         }
-        $planning = $result['result'] ?? null;
-        if (is_array($planning)) {
-            $planning['source'] = $source;
-        }
-        $para_resultWI = array('nb' => 1, 1 => 'result', 2 => null, 3 => null);
-        Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultWI, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
-        $para_Value = null;
 
         log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('Configuration', __FILE__)));
         $list = 'mac_filter_state,enabled,power_saving';

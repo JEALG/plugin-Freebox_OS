@@ -58,7 +58,7 @@ $type = in_array(init('type'), array('photo', 'video'), true) ? init('type') : '
         var current = '';
 
         var showError = function(_message) {
-            alertBox.showAlert({message: _message, level: 'danger'});
+            jeedomUtils.showAlert({message: _message, level: 'danger'});
         };
         // Chemin choisi (en clair) mis dans le champ URL du widget, fenêtre fermée
         var choose = function(_clear) {

@@ -106,7 +106,7 @@ $readOnly = !isConnect('admin');
                 },
                 success: function(_data) {
                     if (_data.state != 'ok') {
-                        alertBox.showAlert({
+                        jeedomUtils.showAlert({
                             message: _data.result,
                             level: 'danger'
                         });
@@ -250,7 +250,7 @@ $readOnly = !isConnect('admin');
             ajax('ParentalHolidays', {
                 holidays: holidaysChoice
             }, function() {
-                alertBox.showAlert({
+                jeedomUtils.showAlert({
                     message: '{{Vacances du profil modifiées}}',
                     level: 'success'
                 });
@@ -325,7 +325,7 @@ $readOnly = !isConnect('admin');
                 ajax('ParentalRuleDelete', {
                     rule_id: id
                 }, function() {
-                    alertBox.showAlert({
+                    jeedomUtils.showAlert({
                         message: '{{Pause supprimée}}',
                         level: 'success'
                     });
@@ -368,7 +368,7 @@ $readOnly = !isConnect('admin');
                 weekdays: JSON.stringify(weekdays),
                 enabled: $('#fbxPauses_enabled').prop('checked') ? 1 : 0
             }, function() {
-                alertBox.showAlert({
+                jeedomUtils.showAlert({
                     message: editing ? '{{Pause modifiée}}' : '{{Pause ajoutée}}',
                     level: 'success'
                 });

@@ -1132,7 +1132,23 @@ class Free_CreateEq
         } else {
             log::add(Freebox_OS::LOG_EQ, 'error', __('La version minimun de l\'API doit être en', __FILE__) . ' = v16 ───▶︎ ' . (__('La version actuelle de la box est', __FILE__)) . ' ' . $API_version);
         }
+        // Planification : mode de veille de la box (standby/config) géré par l'équipement Système, sinon ancienne planification du Wifi (variante wifi_planning, wifi/planning)
+        $standby = self::$Free_API->universal_get('universalAPI', null, null, 'standby/config', true, true, false);
+        $hasStandby = is_array($standby) && isset($standby['mapping']);
+        if (!$hasStandby) {
+            $variants[] = 'wifi_planning';
+        }
         $Wifi->AddCommand_json('wifi', 0, $variants);
+        // Anciennes commandes de planification du Wifi : déplacées dans l'équipement Système (mode de veille)
+        foreach (($hasStandby ? array('use_planningOn', 'use_planningOff', 'mode_planning', 'use_planning', 'planning_mode') : array('mode_planning', 'planning_mode')) as $oldLogicalId) {
+            foreach (array('action', 'info') as $oldType) {
+                $oldCmd = $Wifi->getCmd($oldType, $oldLogicalId);
+                if (is_object($oldCmd)) {
+                    log::add(Freebox_OS::LOG_EQ, 'debug', '| ──────▶︎ ' . (__('Suppression de la commande', __FILE__)) . ' : ' . $oldCmd->getName() . ' (' . (__('Mode de veille géré par l\'équipement Système', __FILE__)) . ')');
+                    $oldCmd->remove();
+                }
+            }
+        }
         // Cartes Wifi : core/config/json/cmd/wifi_ap.json, état et appareils connectés de chaque carte, ordre 49 et suivants
         log::add(Freebox_OS::LOG_EQ, 'debug', '| ──────▶︎ :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['wifiName'] . ' / ' . $logicalinfo['wifiAPName'] . ' ──');
         $result = self::$Free_API->universal_get('universalAPI', null, null, 'wifi/ap', true, true, true);
@@ -1141,20 +1157,41 @@ class Free_CreateEq
             log::add(Freebox_OS::LOG_EQ, 'debug', '| ──────▶︎ ' . (__('Nom de la commande', __FILE__)) . ' : ' .  (__('Etat Wifi', __FILE__)) . ' ' . $card['name'] . ' - Id : ' . $card['id'] . ' - ' . (__('Status', __FILE__)) . ' : ' . ($card['status']['state'] ?? ''));
             $order += count($Wifi->AddCommand_json('wifi_ap', $order, array(), array('id' => $card['id'], 'name' => $card['name'])));
         }
-        // Sessions WPS : core/config/json/cmd/wifi_bss.json, une par réseau avec le WPS activé (une seule si la configuration est commune à toutes les cartes), ordre 30 et suivants
+        // Sessions WPS : core/config/json/cmd/wifi_bss.json, une par réseau Wifi (SSID) comme dans Freebox OS, ordre 30 et suivants
+        //    - réseaux proposés par la box (wifi/wps/candidates), sinon réseaux (BSS) avec le WPS activé ; un seul BSS par SSID (toutes les bandes du réseau)
+        //    - commandes WPS des réseaux disparus (anciennes commandes par carte) supprimées
         log::add(Freebox_OS::LOG_EQ, 'debug', '| ──────▶︎ :fg-success:' . (__('Début de création des commandes spécifiques pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['wifiName'] . ' / ' . $logicalinfo['wifiWPSName'] . ' ──');
-        $result = self::$Free_API->universal_get('universalAPI', null, null, 'wifi/bss', true, true, true);
-        $order = 30;
-        foreach ((array) ($result['result'] ?? array()) as $bss) {
-            if (empty($bss['config']['wps_enabled'])) {
-                continue;
+        $networks = array(); // ssid => bssid
+        $result = self::$Free_API->universal_get('universalAPI', null, null, 'wifi/wps/candidates', true, true, true);
+        foreach ((array) ($result['result'] ?? array()) as $candidate) {
+            if (!empty($candidate['bssid']) && !isset($networks[$candidate['ssid'] ?? ''])) {
+                $networks[$candidate['ssid'] ?? ''] = $candidate['bssid'];
             }
-            $common = !empty($bss['config']['use_default_config']);
-            $ssid = $common ? ($bss['shared_bss_params']['ssid'] ?? '') : ($bss['config']['ssid'] ?? '');
-            $order += count($Wifi->AddCommand_json('wifi_bss', $order, array(), array('id' => $bss['id'], 'ssid' => $ssid)));
-            if ($common) {
-                log::add(Freebox_OS::LOG_EQ, 'debug', '| ──────▶︎ ' . (__('Configuration Wifi commune pour l\'ensemble des cartes', __FILE__)));
-                break;
+        }
+        if (empty($networks)) {
+            $result = self::$Free_API->universal_get('universalAPI', null, null, 'wifi/bss', true, true, true);
+            foreach ((array) ($result['result'] ?? array()) as $bss) {
+                if (empty($bss['config']['wps_enabled']) || empty($bss['id'])) {
+                    continue;
+                }
+                $ssid = !empty($bss['config']['use_default_config']) ? ($bss['shared_bss_params']['ssid'] ?? '') : ($bss['config']['ssid'] ?? '');
+                if (!isset($networks[$ssid])) {
+                    $networks[$ssid] = $bss['id'];
+                }
+            }
+        }
+        $order = 30;
+        foreach ($networks as $ssid => $bssid) {
+            log::add(Freebox_OS::LOG_EQ, 'debug', '| ──────▶︎ ' . (__('Réseau Wifi WPS', __FILE__)) . ' : ' . $ssid . ' - BSSID : ' . $bssid);
+            $order += count($Wifi->AddCommand_json('wifi_bss', $order, array(), array('id' => $bssid, 'ssid' => $ssid)));
+        }
+        $wpsState = $Wifi->getCmd('info', 'wifiWPS');
+        if (is_object($wpsState)) {
+            foreach ($Wifi->getCmd('action') as $action) {
+                if ($action->getValue() == $wpsState->getId() && $action->getLogicalId() != 'wifiSessionWPSOff' && !in_array($action->getLogicalId(), $networks, true)) {
+                    log::add(Freebox_OS::LOG_EQ, 'debug', '| ──────▶︎ ' . (__('Suppression de la commande WPS inutile', __FILE__)) . ' : ' . $action->getName());
+                    $action->remove();
+                }
             }
         }
         log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');

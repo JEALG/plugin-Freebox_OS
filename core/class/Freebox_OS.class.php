@@ -1161,6 +1161,14 @@ class Freebox_OS extends eqLogic
 					}
 				}
 				$sections[] = $section(__('Capteurs', __FILE__), $sensors);
+				// Mode de veille (standby/config, Système > Mode de veille de Freebox OS) : interrupteur, type de mise en veille et fenêtre du planning en grille (desktop/modal/planning.php)
+				if (is_object($cmd('info', 'use_planning'))) {
+					$standbyTool = array('icon' => 'fas fa-calendar-alt', 'style' => 'planning', 'label' => __('Planning du mode de veille', __FILE__), 'modal' => 'planning&type=system&id=' . $this->getId(), 'width' => 900, 'height' => 560);
+					$sections[] = $section(__('Mode de veille', __FILE__), array(
+						$toggle('use_planning', 'use_planningOn', 'use_planningOff', __('Planification', __FILE__), 'fas fa-calendar-alt'),
+						$select('mode_planning', 'planning_mode', __('Type de mise en veille', __FILE__), 'fas fa-moon'),
+					), array($standbyTool));
+				}
 				// Langue : drapeau de la langue choisie à côté de la liste (images SVG intégrées, code de langue de la box => image)
 				$lang = $select('avalaible', 'lang', __('Langue', __FILE__), 'fas fa-language');
 				if ($lang !== null) {
@@ -1345,16 +1353,19 @@ class Freebox_OS extends eqLogic
 					$cards[] = $list(trim(str_replace(__('Etat Wifi', __FILE__), '', $card->getName())), 'fas fa-broadcast-tower icon_blue', array(array('ref' => $stations, 'bold' => false)), null, array('ref' => $ref($card), 'map' => $cardStates));
 				}
 				$head = array('icon' => 'fas fa-wifi', 'title' => __('Wifi', __FILE__), 'sub' => array(), 'badge' => empty($devices) ? null : array('sum' => $devices, 'color' => 'info', 'title' => __('Appareils connectés', __FILE__)));
+				// Redémarrage du Wifi (bouton orange, avec confirmation) : actif seulement quand le Wifi est activé
+				$wifiState = $ref($cmd('info', 'wifiStatut', true));
 				$sections[] = $section('', array(
 					$toggle('wifiStatut', 'wifiStatutOn', 'wifiStatutOff', __('Wifi', __FILE__), 'fas fa-wifi'),
 					$toggle('power_saving', 'power_savingOn', 'power_savingOff', __('Mode Éco-WiFi', __FILE__), 'fas fa-leaf'),
+					$buttons(array($button('wifiRestart', 'fas fa-sync', __('Redémarrer le Wifi', __FILE__), 'warning', __('Redémarrer le Wifi ? Les appareils connectés en Wifi seront coupés quelques secondes.', __FILE__), array('ref' => $wifiState, 'values' => array('1'))))),
 				));
-				// Planification : interrupteur et type de mise en veille (modifiable même si la planification est désactivée)
-				$planning = $toggle('use_planning', 'use_planningOn', 'use_planningOff', __('Planification', __FILE__), 'fas fa-calendar-alt');
-				$standby = $select('mode_planning', 'planning_mode', __('Type de mise en veille', __FILE__), 'fas fa-moon');
-				// Outil : fenêtre du planning Wifi en grille (desktop/modal/planning.php), avec les mêmes réglages
-				$planningTool = array('icon' => 'fas fa-calendar-alt', 'style' => 'planning', 'label' => __('Planning Wifi', __FILE__), 'modal' => 'planning&type=wifi&id=' . $this->getId(), 'width' => 900, 'height' => 560);
-				$sections[] = $section(__('Planification', __FILE__), array($planning, $standby), array($planningTool));
+				// Planification du Wifi (ancienne API wifi/planning, box sans mode de veille ; sinon mode de veille dans l'équipement Système)
+				if (is_object($cmd('info', 'use_planning'))) {
+					// Outil : fenêtre du planning Wifi en grille (desktop/modal/planning.php), avec le même réglage
+					$planningTool = array('icon' => 'fas fa-calendar-alt', 'style' => 'planning', 'label' => __('Planning Wifi', __FILE__), 'modal' => 'planning&type=wifi&id=' . $this->getId(), 'width' => 900, 'height' => 560);
+					$sections[] = $section(__('Planification', __FILE__), array($toggle('use_planning', 'use_planningOn', 'use_planningOff', __('Planification', __FILE__), 'fas fa-calendar-alt')), array($planningTool));
+				}
 				$sections[] = $section(__('Cartes Wifi', __FILE__), $cards);
 				$sections[] = $section('', array(
 					$select('mode_steering_level', 'steering_level', __('Steering', __FILE__), 'fas fa-random'),
@@ -1382,6 +1393,7 @@ class Freebox_OS extends eqLogic
 				// Filtrage MAC : la Freebox renvoie "Vide" quand aucun filtre n'est défini
 				$empty = array_values(array_unique(array('Vide', __('Vide', __FILE__))));
 				$sections[] = $section(__('Filtrage MAC', __FILE__), array(
+					$select('mode_mac_filter', 'mac_filter_state', __('Mode', __FILE__), 'fas fa-filter'),
 					$list(__('Liste blanche', __FILE__), 'fas fa-list-alt', array(array('ref' => $ref($cmd('info', 'whitelist')), 'bold' => false)), null, null, $empty),
 					$list(__('Liste noire', __FILE__), 'far fa-list-alt', array(array('ref' => $ref($cmd('info', 'blacklist')), 'bold' => false)), null, null, $empty),
 				));
@@ -2396,19 +2408,6 @@ class Freebox_OS extends eqLogic
 		config::save('FREEBOX_API_DOMAIN', (string) ($result['api_domain'] ?? ''), 'Freebox_OS');
 		config::save('FREEBOX_HTTPS_PORT', (string) ($result['https_port'] ?? ''), 'Freebox_OS');
 		config::save('FREEBOX_HTTPS_AVAILABLE', !empty($result['https_available']) ? 1 : 0, 'Freebox_OS');
-	}
-	// URL de l'interface Freebox OS à distance (vide si l'accès https à distance n'est pas disponible)
-	public static function getRemoteAccessUrl()
-	{
-		if (trim(config::byKey('FREEBOX_API_DOMAIN', 'Freebox_OS')) == '') {
-			self::saveRemoteAccess((new Free_API())->universal_get('universalAPI', null, null, 'api_version', true, true, true));
-		}
-		$domain = trim(config::byKey('FREEBOX_API_DOMAIN', 'Freebox_OS'));
-		$port = trim(config::byKey('FREEBOX_HTTPS_PORT', 'Freebox_OS'));
-		if ($domain == '' || $port == '' || config::byKey('FREEBOX_HTTPS_AVAILABLE', 'Freebox_OS') != 1) {
-			return '';
-		}
-		return 'https://' . $domain . ':' . $port;
 	}
 	public static function FreeboxAPI($type_Log = 'info', $checkBox = true)
 	{

@@ -108,6 +108,8 @@ function Freebox_OS_postUpdate()
 		foreach (array('receivers_info', 'media_type_info', 'media_info', 'password_info') as $oldId) {
 			removeLogicId($oldId, 'airmedia');
 		}
+		// Mode de veille : commandes de planification déplacées du Wifi vers le Système (même id : scénarios et historique conservés)
+		moveWifiPlanningToSystem();
 		log::add('Freebox_OS', 'info', '|  └───▶︎  OK  ' . __('Fin du nettoyage lors de la migration de box', __FILE__));
 		log::add('Freebox_OS', 'info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 2/3 ::/fg: ' . __('Changement de nom de certains équipements', __FILE__));
 		$eqLogics = eqLogic::byType($plugin->getId());
@@ -210,6 +212,60 @@ function removeLogicId($cmdDel, $eqLogicalId = null)
 			$cmd->remove();
 		}
 	}
+}
+
+/**
+ * Mode de veille (standby/config) géré par l'équipement Système : les commandes de planification de l'équipement Wifi
+ * (use_planning, use_planningOn, use_planningOff, planning_mode, mode_planning) sont déplacées vers l'équipement Système.
+ * Les commandes gardent leur id : scénarios, historiques et liens entre commandes restent valables.
+ * Nom, ordre et liste des choix repris de core/config/json/cmd/system.json (traduits).
+ * Seulement si la box a le mode de veille (commande has_standby du Système) ; une commande déjà présente dans le Système n'est pas déplacée
+ * (la recherche des équipements standards supprimera celle du Wifi). Erreur sur une commande : elle reste dans le Wifi, la mise à jour continue.
+ */
+function moveWifiPlanningToSystem()
+{
+	$wifi = eqLogic::byLogicalId('wifi', 'Freebox_OS');
+	$system = eqLogic::byLogicalId('system', 'Freebox_OS');
+	if (!is_object($wifi) || !is_object($system) || !is_object($system->getCmd('info', 'has_standby'))) {
+		return;
+	}
+	// Définitions des commandes dans system.json (même lecture que Freebox_OS::AddCommand_json)
+	$path = __DIR__ . '/../core/config/json/cmd/system.json';
+	$content = translate::exec((string) @file_get_contents($path), $path);
+	$config = json_decode(preg_replace('/,(\s*[}\]])/', '$1', preg_replace('#^\s*//.*$#m', '', $content)), true);
+	$defs = array();
+	foreach ((array) ($config['commands'] ?? array()) as $c) {
+		if (isset($c['logicalId'])) {
+			$defs[$c['logicalId']] = $c;
+		}
+	}
+	$order = 63;
+	// Infos d'abord, puis actions (ordre de system.json)
+	foreach (array('use_planning' => 'info', 'use_planningOn' => 'action', 'use_planningOff' => 'action', 'planning_mode' => 'info', 'mode_planning' => 'action') as $logicalId => $type) {
+		$position = $order++;
+		$cmd = $wifi->getCmd($type, $logicalId);
+		if (!is_object($cmd) || is_object($system->getCmd($type, $logicalId))) {
+			continue;
+		}
+		$oldName = $cmd->getName();
+		try {
+			$def = $defs[$logicalId] ?? array();
+			$cmd->setEqLogic_id($system->getId());
+			if (!empty($def['name'])) {
+				$cmd->setName($def['name']);
+			}
+			$cmd->setOrder($def['freebox']['order'] ?? $position);
+			if (!empty($def['configuration']['listValue'])) {
+				$cmd->setConfiguration('listValue', $def['configuration']['listValue']);
+			}
+			$cmd->save();
+			log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Commande déplacée vers l\'équipement Système', __FILE__) . ' ::/fg: ' . $oldName . ' ───▶︎ ' . $cmd->getName());
+		} catch (Throwable $e) {
+			log::add('Freebox_OS', 'warning', '|  └───▶︎ ' . __('Commande non déplacée vers l\'équipement Système', __FILE__) . ' : ' . $oldName . ' (' . $e->getMessage() . ')');
+		}
+	}
+	$wifi->refreshWidget();
+	$system->refreshWidget();
 }
 
 // Anciens fichiers du plugin qui ne sont plus utilisés : chemins depuis la racine du plugin, à compléter à chaque suppression de fichier

@@ -27,7 +27,7 @@ $("#table_cmd").sortable({axis: "y", cursor: "move", items: ".cmd", placeholder:
 $('.cmdAction[data-action=add]').on('click', function() {
 	addCmdToTable()
 	$('.cmd:last .cmdAttr[data-l1key=type]').trigger('change')
-	modifyWithoutSave = true
+	jeeFrontEnd.modifyWithoutSave = true
   })
 
 $('body').off('Freebox_OS::camera').on('Freebox_OS::camera', function (_event, _options) {
@@ -50,14 +50,14 @@ $('body').off('Freebox_OS::camera').on('Freebox_OS::camera', function (_event, _
 				error: function (request, status, error) {},
 				success: function (data) {
 					if (data.state != 'ok') {
-						$.fn.showAlert({
+						jeedomUtils.showAlert({
 							message: data.result,
 							level: 'danger'
 						});
 						return;
 					}
 					var cameraName = $('<div>').text(camera.name).html(); // échappe le nom venant de la Freebox
-					$.fn.showAlert({
+					jeedomUtils.showAlert({
 						message: '{{La caméra}} ( <b>' + cameraName + '</b> ) {{a été ajoutée avec succès}}',
 						level: 'success'
 					});
@@ -70,10 +70,13 @@ $('body').off('Freebox_OS::camera').on('Freebox_OS::camera', function (_event, _
 
 $('.authentification').on('click', function () {
     jeeDialog.dialog({
-        id: 'jee_modal',
+        // Fenêtre propre à l'assistant : sa hauteur est ajustée au contenu de l'étape,
+        // ce réglage ne doit pas toucher la fenêtre jee_modal partagée avec le core
+        id: 'md_fbxPair',
         title: '{{Authentification Freebox}}',
-        width: Math.min(1500, window.innerWidth - 40),
-        height: Math.min(870, window.innerHeight - 40),
+        // Taille adaptée à l'assistant (contenu limité à 1100 px de large)
+        width: Math.min(1160, window.innerWidth - 40),
+        height: Math.min(940, window.innerHeight - 40),
         contentUrl: 'index.php?v=d&plugin=Freebox_OS&modal=authentification'
     });
 })
@@ -89,7 +92,7 @@ $('.health').on('click', function () {
 })
 
 $('.eqLogicAction[data-action=eqlogic_standard]').on('click', function () {
-	$.fn.showAlert({
+	jeedomUtils.showAlert({
 		message: '{{Recherche des Équipements standards}}',
 		level: 'warning'
 	});
@@ -103,13 +106,13 @@ $('.eqLogicAction[data-action=eqlogic_standard]').on('click', function () {
 		dataType: 'json',
 		global: false,
 		error: function (request, status, error) {
-			$.fn.showAlert({
+			jeedomUtils.showAlert({
 				message: '{{Erreur recherche des Équipements standards}}',
 				level: 'danger'
 			});
 		},
 		success: function (data) {
-			$.fn.showAlert({
+			jeedomUtils.showAlert({
 				message: "{{Opération réalisée avec succès. Appuyez sur Ctrl + F5 (sur Mac CMD + R) si votre écran ne s'est pas actualisé}}",
 				level: 'success'
 
@@ -121,7 +124,7 @@ $('.eqLogicAction[data-action=eqlogic_standard]').on('click', function () {
 });
 
 $('.eqLogicAction[data-action=control_parental]').on('click', function () {
-	$.fn.showAlert({
+	jeedomUtils.showAlert({
 		message: '{{Recherche Contrôle Parental}}',
 		level: 'warning'
 	});
@@ -135,13 +138,13 @@ $('.eqLogicAction[data-action=control_parental]').on('click', function () {
 		dataType: 'json',
 		global: false,
 		error: function (request, status, error) {
-			$.fn.showAlert({
+			jeedomUtils.showAlert({
 				message: '{{Erreur recherche Contrôle Parental}}',
 				level: 'danger'
 			});
 		},
 		success: function (data) {
-			$.fn.showAlert({
+			jeedomUtils.showAlert({
 				message: "{{Opération réalisée avec succès.Appuyez sur Ctrl + F5 (sur Mac CMD + R) si votre écran ne s'est pas actualisé}}",
 				level: 'success'
 
@@ -153,7 +156,7 @@ $('.eqLogicAction[data-action=control_parental]').on('click', function () {
 });
 
 $('.eqLogicAction[data-action=search_debugTile]').on('click', function () {
-	$.fn.showAlert({
+	jeedomUtils.showAlert({
 		message: '{{Recherche Debug Tiles}}',
 		level: 'warning'
 	});
@@ -167,13 +170,13 @@ $('.eqLogicAction[data-action=search_debugTile]').on('click', function () {
 		dataType: 'json',
 		global: false,
 		error: function (request, status, error) {
-			$.fn.showAlert({
+			jeedomUtils.showAlert({
 				message: '{{Erreur recherche Debug Tiles}}',
 				level: 'danger'
 			});
 		},
 		success: function (data) {
-			$.fn.showAlert({
+			jeedomUtils.showAlert({
 				message: "{{Opération réalisée avec succès. Vous pouvez télécharger les logs}}",
 				level: 'success'
 
@@ -185,7 +188,7 @@ $('.eqLogicAction[data-action=search_debugTile]').on('click', function () {
 });
 
 $('.eqLogicAction[data-action=tile]').on('click', function () {
-	$.fn.showAlert({
+	jeedomUtils.showAlert({
 		message: '{{Recherche des Tiles}}',
 		level: 'warning'
 	});
@@ -199,13 +202,13 @@ $('.eqLogicAction[data-action=tile]').on('click', function () {
 		dataType: 'json',
 		global: false,
 		error: function (request, status, error) {
-			$.fn.showAlert({
+			jeedomUtils.showAlert({
 				message: '{{Erreur recherche des Tiles}}',
 				level: 'danger'
 			});
 		},
 		success: function (data) {
-			$.fn.showAlert({
+			jeedomUtils.showAlert({
 				message: "{{Opération réalisée avec succès. Appuyez sur Ctrl + F5 (sur Mac CMD + R) si votre écran ne s'est pas actualisé}}",
 				level: 'success'
 
@@ -219,7 +222,7 @@ $('.eqLogicAction[data-action=tile]').on('click', function () {
 });
 
 $('.Equipement').on('click', function () {
-	$.fn.showAlert({
+	jeedomUtils.showAlert({
 		message: '{{Recherche des commandes}}',
 		level: 'warning'
 	});
@@ -234,14 +237,14 @@ $('.Equipement').on('click', function () {
 		dataType: 'json',
 		global: false,
 		error: function (request, status, error) {
-			$.fn.showAlert({
+			jeedomUtils.showAlert({
 				message: '{{Erreur recherche des commandes}}',
 				level: 'danger'
 			});
 
 		},
 		success: function (data) {
-			$.fn.showAlert({
+			jeedomUtils.showAlert({
 				message: "{{Opération réalisée avec succès.}}",
 				level: 'success'
 
@@ -379,7 +382,7 @@ function addCmdToTable(_cmd) {
 		id: $('.eqLogicAttr[data-l1key=id]').value(),
 		filter: { type: 'info' },
 		error: function (error) {
-			$('#div_alert').showAlert({ message: error.message, level: 'danger' })
+			jeedomUtils.showAlert({ message: error.message, level: 'danger' })
 		},
 		success: function (result) {
 			tr.find('.cmdAttr[data-l1key=value]').append(result)
