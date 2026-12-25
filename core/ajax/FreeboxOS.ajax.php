@@ -868,7 +868,18 @@ try {
 			config::save('defaultParentObject', init('Categorie'), 'Freebox_OS');
 			// Création de l'équipement Air Média lors de la recherche (fonctionnement aléatoire selon les players)
 			config::save('FREEBOX_AIRMEDIA', (init('Airmedia') == 1) ? 1 : 0, 'Freebox_OS');
-			ajax::success(true);
+			// Connexion sécurisée active : nouvelle adresse testée, retour en HTTP si le certificat ne peut pas être vérifié
+			// (adresse IP, autre nom...), sinon plus aucune requête ne passerait
+			$httpsOff = '';
+			if (Free_API::isHttps()) {
+				$test = Free_API::testHttps();
+				if (!$test['success']) {
+					config::save('FREEBOX_HTTPS', 0, 'Freebox_OS');
+					$httpsOff = $test['error'] . ($test['hint'] != '' ? ' - ' . $test['hint'] : '');
+					log::add('Freebox_OS', 'warning', __('Connexion sécurisée (HTTPS) désactivée, la Freebox ne répond pas en HTTPS avec cette adresse', __FILE__) . ' : ' . $httpsOff);
+				}
+			}
+			ajax::success(array('https_off' => $httpsOff));
 			break;
 		// Connexion sécurisée (étape Sécurité de l'assistant d'appairage) : option, test (sans authentification), enregistrement
 		case 'GetHttps':

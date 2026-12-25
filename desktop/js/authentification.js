@@ -516,6 +516,18 @@ function SetSetting(ip, VersionAPP, Categorie, Airmedia) {
             handleAjaxError(request, status, error);
         },
         success: function (data) {
+            if (data.state != 'ok') {
+                jeedomUtils.showAlert({ message: data.result, level: 'danger' });
+                return;
+            }
+            // Adresse incompatible avec la connexion sécurisée : le plugin est repassé en HTTP
+            if (data.result && data.result.https_off) {
+                setLockState(false);
+                jeedomUtils.showAlert({
+                    message: '{{Connexion sécurisée (HTTPS) désactivée, la Freebox ne répond pas en HTTPS avec cette adresse}} : ' + data.result.https_off,
+                    level: 'warning'
+                });
+            }
             GetSetting();
         }
     });

@@ -1303,10 +1303,12 @@ class Free_Refresh
         // Utilisateurs connectés : connexions authentifiées, une ligne par connexion (sans connexion : pas de "result")
         $users = array();
         $connections = $Free_API->universal_get('universalAPI', null, null, 'vpn/connection/', true, true, true);
-        if (is_array($connections) && !empty($connections['success'])) {
-            foreach ((isset($connections['result']) && is_array($connections['result'])) ? $connections['result'] : array() as $connection) {
+        // Sans connexion, la box répond sans "result" : universal_get renvoie null, la liste est alors vidée
+        if ($connections === null || (is_array($connections) && !empty($connections['success']))) {
+            foreach ((is_array($connections) && isset($connections['result']) && is_array($connections['result'])) ? $connections['result'] : array() as $connection) {
                 if (empty($connection['authenticated'])) continue;
-                $users[] = ($connection['user'] ?? '?') . ' - ' . self::vpnServerName($connection['vpn'] ?? '') . ' (' . ($connection['src_ip'] ?? '?') . ' → ' . ($connection['local_ip'] ?? '?') . ')';
+                // Valeurs de la box échappées : la commande est affichée en HTML (lignes séparées par <br>)
+                $users[] = htmlspecialchars(($connection['user'] ?? '?') . ' - ' . self::vpnServerName($connection['vpn'] ?? '') . ' (' . ($connection['src_ip'] ?? '?') . ' → ' . ($connection['local_ip'] ?? '?') . ')', ENT_QUOTES);
             }
             $EqLogics->checkAndUpdateCmd('users', implode('<br>', $users));
         }
