@@ -91,9 +91,11 @@ $('.health').on('click', function () {
     });
 })
 
-$('.eqLogicAction[data-action=eqlogic_standard]').on('click', function () {
+// Recherche lancée depuis la page du plugin (équipements standards, contrôle parental) : page rechargée à la fin dans tous les cas
+// (réponse en erreur ou délai dépassé : la recherche a pu se terminer côté serveur, les nouveaux équipements s'affichent quand même)
+function freeboxSearch(_action, _startMessage, _errorMessage) {
 	jeedomUtils.showAlert({
-		message: '{{Recherche des Équipements standards}}',
+		message: _startMessage,
 		level: 'warning'
 	});
 	$.ajax({
@@ -101,58 +103,41 @@ $('.eqLogicAction[data-action=eqlogic_standard]').on('click', function () {
 		async: true,
 		url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
 		data: {
-			action: 'SearchArchi'
+			action: _action
 		},
 		dataType: 'json',
 		global: false,
 		error: function (request, status, error) {
 			jeedomUtils.showAlert({
-				message: '{{Erreur recherche des Équipements standards}}',
+				message: _errorMessage,
 				level: 'danger'
 			});
+			setTimeout(function () {
+				window.location.reload();
+			}, 3000);
 		},
 		success: function (data) {
-			jeedomUtils.showAlert({
-				message: "{{Opération réalisée avec succès. Appuyez sur Ctrl + F5 (sur Mac CMD + R) si votre écran ne s'est pas actualisé}}",
-				level: 'success'
-
-			});
+			if (data.state != 'ok') {
+				jeedomUtils.showAlert({
+					message: _errorMessage + ' : ' + data.result,
+					level: 'danger'
+				});
+				setTimeout(function () {
+					window.location.reload();
+				}, 3000);
+				return;
+			}
 			window.location.reload();
 		}
 	});
+}
 
+$('.eqLogicAction[data-action=eqlogic_standard]').on('click', function () {
+	freeboxSearch('SearchArchi', '{{Recherche des Équipements standards}}', '{{Erreur recherche des Équipements standards}}');
 });
 
 $('.eqLogicAction[data-action=control_parental]').on('click', function () {
-	jeedomUtils.showAlert({
-		message: '{{Recherche Contrôle Parental}}',
-		level: 'warning'
-	});
-	$.ajax({
-		type: 'POST',
-		async: true,
-		url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
-		data: {
-			action: 'SearchParental'
-		},
-		dataType: 'json',
-		global: false,
-		error: function (request, status, error) {
-			jeedomUtils.showAlert({
-				message: '{{Erreur recherche Contrôle Parental}}',
-				level: 'danger'
-			});
-		},
-		success: function (data) {
-			jeedomUtils.showAlert({
-				message: "{{Opération réalisée avec succès.Appuyez sur Ctrl + F5 (sur Mac CMD + R) si votre écran ne s'est pas actualisé}}",
-				level: 'success'
-
-			});
-			window.location.reload();
-		}
-	});
-
+	freeboxSearch('SearchParental', '{{Recherche Contrôle Parental}}', '{{Erreur recherche Contrôle Parental}}');
 });
 
 $('.eqLogicAction[data-action=search_debugTile]').on('click', function () {
@@ -274,6 +259,8 @@ $('.eqLogicAttr[data-l1key=configuration][data-l2key=logicalID]').on('change', f
 		case 'network':
 		case 'netshare':
 		case 'networkwifiguest':
+		case 'vpn_server':
+		case 'vpn_client':
 			$('#img_device').attr("src", 'plugins/Freebox_OS/core/img/' + $icon + '.png');
 			break;
 		default:

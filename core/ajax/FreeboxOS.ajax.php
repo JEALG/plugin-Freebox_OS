@@ -870,6 +870,36 @@ try {
 			config::save('FREEBOX_AIRMEDIA', (init('Airmedia') == 1) ? 1 : 0, 'Freebox_OS');
 			ajax::success(true);
 			break;
+		// Connexion sécurisée (étape Sécurité de l'assistant d'appairage) : option, test (sans authentification), enregistrement
+		case 'GetHttps':
+			ajax::success(array(
+				'https' => Free_API::isHttps() ? 1 : 0,
+				'ip' => config::byKey('FREEBOX_SERVER_IP', 'Freebox_OS'),
+			));
+			break;
+		case 'TestHttps':
+			ajax::success(Free_API::testHttps());
+			break;
+		case 'SetHttps':
+			$enable = (init('https') == 1);
+			// Activation seulement si le test réussit : sinon plus aucune requête ne passerait
+			if ($enable) {
+				$test = Free_API::testHttps();
+				if (!$test['success']) {
+					throw new Exception(__('Connexion sécurisée impossible', __FILE__) . ' : ' . $test['error'] . ($test['hint'] != '' ? ' - ' . $test['hint'] : ''));
+				}
+			}
+			$changed = (Free_API::isHttps() !== $enable);
+			config::save('FREEBOX_HTTPS', $enable ? 1 : 0, 'Freebox_OS');
+			log::add('Freebox_OS', 'info', '───▶︎ ' . __('Connexion sécurisée (HTTPS)', __FILE__) . ' : ' . ($enable ? __('activée', __FILE__) : __('désactivée', __FILE__)));
+			// Démon relancé pour rouvrir le WebSocket avec le nouveau protocole
+			$restart = false;
+			if ($changed && Freebox_OS::deamon_info()['state'] == 'ok') {
+				Freebox_OS::deamon_start();
+				$restart = true;
+			}
+			ajax::success(array('https' => $enable ? 1 : 0, 'restart' => $restart));
+			break;
 		case 'GetSessionData':
 			// Démarrage du démon seulement s'il ne tourne pas : deamon_start() arrête d'abord les crons
 			// et attend leur arrêt propre (plusieurs secondes), ce qui bloquait l'assistant à chaque passage sur l'étape "Droits"

@@ -1,0 +1,36 @@
+{
+    // Commandes d'un serveur VPN (une série par serveur renvoyé par vpn/ : openvpn_routed, openvpn_bridge, pptp, ipsec, wireguard), créées par Freebox_OS::AddCommand_json.
+    // Valeurs remplacées : %id% = id du serveur sur la box, %name% = nom affiché (traduit). Voir core/config/json/cmd/phone.json pour la description de chaque clé.
+    "commands": [
+        // État du serveur : code de la box (stopped, starting, started, stopping, error), traduit sur le widget
+        {
+            "name": "{{État}} %name%",
+            "logicalId": "%id%_state",
+            "type": "info",
+            "subtype": "string",
+            "display": {
+                "icon": "fas fa-shield-alt"
+            },
+            "configuration": {
+                "repeat": false
+            },
+            "freebox": {}
+        },
+        // Connexions authentifiées sur ce serveur (auth_connection_count)
+        {
+            "name": "{{Connexions}} %name%",
+            "logicalId": "%id%_connections",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "historized": true,
+            "display": {
+                "icon": "fas fa-user-check"
+            },
+            "configuration": {
+                "repeat": false
+            },
+            "freebox": {}
+        },
+    ],
+}

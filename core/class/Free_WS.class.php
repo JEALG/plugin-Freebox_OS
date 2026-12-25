@@ -502,7 +502,9 @@ class Free_WS
             throw new Exception(__('L\'adresse de la Freebox n\'est pas configurée', __FILE__));
         }
         $host = $server;
-        $port = 80;
+        // Connexion sécurisée (option de l'assistant d'appairage) : TLS sur le port 443, certificat vérifié (core/config/certificat/freebox_ca.pem)
+        $https = Free_API::isHttps();
+        $port = $https ? 443 : 80;
         if (preg_match('/^(.+):(\d+)$/', $server, $m)) {
             $host = $m[1];
             $port = (int) $m[2];
@@ -512,7 +514,18 @@ class Free_WS
             $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
         }
 
-        $this->socket = @stream_socket_client('tcp://' . $host . ':' . $port, $errno, $errstr, 10);
+        if ($https) {
+            $context = stream_context_create(array('ssl' => array(
+                'verify_peer' => true,
+                'verify_peer_name' => true,
+                'peer_name' => trim($host, '[]'),
+                'cafile' => Free_API::caFile(),
+                'SNI_enabled' => true,
+            )));
+            $this->socket = @stream_socket_client('ssl://' . $host . ':' . $port, $errno, $errstr, 10, STREAM_CLIENT_CONNECT, $context);
+        } else {
+            $this->socket = @stream_socket_client('tcp://' . $host . ':' . $port, $errno, $errstr, 10);
+        }
         if (!$this->socket) {
             throw new Exception(__('Connexion impossible', __FILE__) . ' ' . $host . ':' . $port . ' : ' . $errstr . ' (' . $errno . ')');
         }
@@ -584,6 +597,12 @@ class Free_WS
             }
             return null;
         }
+        // Données déjà reçues mais pas encore lues (en TLS, déchiffrées par OpenSSL sans être signalées par stream_select) : lues sans attendre
+        stream_set_blocking($this->socket, false);
+        while (($more = fread($this->socket, 65536)) !== false && $more !== '') {
+            $data .= $more;
+        }
+        stream_set_blocking($this->socket, true);
         $this->lastReceived = time();
         $this->buffer .= $data;
         return $this->parseFrames();

@@ -29,6 +29,7 @@ include_file('core', 'authentification', 'php');
 $steps = array(
     'home' => array('fab fa-ello', '{{Accueil}}'),
     'setting' => array('fas fa-cogs', '{{Réglages}}'),
+    'security' => array('fas fa-lock', '{{Sécurité}}'),
     'authentification' => array('fas fa-rss', '{{Authentification}}'),
     'rights' => array('fas fa-balance-scale-right', '{{Droits}}'),
     'room' => array('fas fa-bezier-curve', '{{Freebox Delta}}'),
@@ -36,6 +37,9 @@ $steps = array(
     'end' => array('fas fa-check', '{{Fin}}'),
 );
 $doc = 'https://jealg.github.io/documentation/plugin-freebox_os/fr_FR/appairage';
+// Cadenas entre la Freebox et Jeedom : fermé et animé si la connexion sécurisée (HTTPS) est active, ouvert sinon (mis à jour par GetHttps)
+$https = Free_API::isHttps();
+$lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="' . ($https ? '{{Connexion sécurisée (HTTPS)}}' : '{{Connexion non sécurisée (HTTP)}}') . '"><i class="fas ' . ($https ? 'fa-lock' : 'fa-lock-open') . '"></i></span>';
 ?>
 <div id="fbxPair">
     <div class="fbxPair-progress">
@@ -50,6 +54,7 @@ $doc = 'https://jealg.github.io/documentation/plugin-freebox_os/fr_FR/appairage'
             <span>Freebox</span>
         </div>
         <div class="fbxPair-link" id="fbxPair_link">
+            <?php echo $lock; ?>
             <div class="fbxPair-arrows fbxPair-toJeedom">
                 <i class="fas fa-chevron-right"></i><i class="fas fa-chevron-right"></i><i class="fas fa-chevron-right"></i><i class="fas fa-chevron-right"></i><i class="fas fa-chevron-right"></i>
             </div>
@@ -163,6 +168,53 @@ $doc = 'https://jealg.github.io/documentation/plugin-freebox_os/fr_FR/appairage'
                 </fieldset>
             </form>
             <p class="fbxPair-hint">{{Une fois validé, cliquez sur le bouton Sauvegarder}}</p>
+        </div>
+
+        <div class="FreeboxOS_Display security" style="display:none;">
+            <div class="fbxPair-tools">
+                <div class="fbxPair-nav"><a class="btn btn-default bt_FreeboxOS_Previous"><i class="fas fa-arrow-left"></i> {{Précédent}}</a></div>
+                <div class="fbxPair-stepTools">
+                    <a class="btn btn-primary fbxPair-doc" title="{{Documentation}}" target="_blank" href="<?php echo $doc; ?>"><i class="fas fa-book"></i><span class="hidden-xs"> {{Documentation}}</span></a>
+                    <a class="btn btn-warning bt_FreeboxOS_TestHttps" title="{{Tester la connexion sécurisée}}"><i class="fas fa-vial"></i><span class="hidden-xs"> {{Tester}}</span></a>
+                    <a class="btn btn-success bt_FreeboxOS_SaveHttps"><i class="fas fa-save"></i><span class="hidden-xs"> {{Sauvegarder}}</span></a>
+                </div>
+                <div class="fbxPair-nav fbxPair-navNext"><a class="btn btn-success bt_FreeboxOS_Next">{{Suivant}} <i class="fas fa-arrow-right"></i></a></div>
+            </div>
+            <div class="fbxPair-title"><i class="fas fa-lock"></i>
+                <h3>{{Sécurité}}</h3>
+            </div>
+            <div class="alert alert-info">{{La connexion sécurisée (HTTPS) chiffre les échanges entre Jeedom et la Freebox : le jeton de session et les réglages envoyés ne circulent plus en clair sur le réseau. Le certificat de la box est vérifié avec les autorités de certification Freebox fournies avec le plugin.}}</div>
+            <div class="alert alert-warning">{{Le chiffrement demande un peu plus de temps à chaque échange avec la Freebox : quelques millisecondes par requête sur le réseau local, ce qui peut rallonger légèrement les actualisations et la recherche des équipements. Le temps de réponse mesuré est affiché après le test.}}</div>
+            <form class="form-horizontal fbxPair-form">
+                <fieldset>
+                    <div class="form-group">
+                        <label class="col-sm-6 control-label">{{Adresse de la Freebox :}}</label>
+                        <div class="col-sm-6">
+                            <input id="input_freeboxHttpsIP" type="text" class="form-control" disabled />
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="col-sm-6 control-label">{{Connexion sécurisée (HTTPS) :}}
+                            <sup><i class="fas fa-question-circle" title="{{Cochez la case puis cliquez sur Sauvegarder : la connexion est d'abord testée, elle n'est activée que si le test réussit}}"></i></sup>
+                        </label>
+                        <div class="col-sm-6 fbxPair-check">
+                            <input id="checkbox_freeboxHttps" type="checkbox" />
+                        </div>
+                    </div>
+                </fieldset>
+            </form>
+            <div id="httpsResult" class="alert" style="display:none;"></div>
+            <table id="table_https" class="table table-condensed fbxPair-table" style="display:none;">
+                <tbody>
+                    <tr><td style="width: 40%">{{Adresse testée}}</td><td class="https_url"></td></tr>
+                    <tr><td>{{Certificat de la box}}</td><td class="https_subject"></td></tr>
+                    <tr><td>{{Émis par}}</td><td class="https_issuer"></td></tr>
+                    <tr><td>{{Valable jusqu'au}}</td><td class="https_expire"></td></tr>
+                    <tr><td>{{Modèle de la box}}</td><td class="https_box_model"></td></tr>
+                    <tr><td>{{Temps de réponse}}</td><td class="https_time"></td></tr>
+                </tbody>
+            </table>
+            <p class="fbxPair-hint">{{Cliquez sur Tester pour vérifier la connexion, puis sur Sauvegarder pour enregistrer votre choix}}</p>
         </div>
 
         <div class="FreeboxOS_Display authentification" style="display:none;">
@@ -379,7 +431,7 @@ $doc = 'https://jealg.github.io/documentation/plugin-freebox_os/fr_FR/appairage'
                     <span>Freebox</span>
                 </div>
                 <div class="fbxPair-equals">
-                    <i class="fas fa-equals"></i><i class="fas fa-equals"></i><i class="fas fa-equals"></i><i class="fas fa-equals"></i>
+                    <i class="fas fa-equals"></i><i class="fas fa-equals"></i><?php echo $lock; ?><i class="fas fa-equals"></i><i class="fas fa-equals"></i>
                 </div>
                 <div class="fbxPair-logo fbxPair-jeedom">
                     <img src="core/img/logo-jeedom-sans-nom-couleur.svg" alt="Jeedom" onerror="this.onerror=null;this.src='core/img/logo-jeedom-sans-nom-couleur-512x512.png';" />
@@ -471,10 +523,135 @@ $doc = 'https://jealg.github.io/documentation/plugin-freebox_os/fr_FR/appairage'
     }
 
     #fbxPair .fbxPair-link {
+        position: relative;
         display: flex;
         flex-direction: column;
         gap: 6px;
         min-width: 300px;
+    }
+
+    /* Cadenas : au milieu des flèches (en-tête) et entre les signes = (fin) ; ouvert et gris en HTTP,
+       fermé en HTTPS avec une couleur qui passe du rouge (Freebox) au vert (Jeedom) */
+    #fbxPair .fbxPair-lock {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        border: 2px solid rgba(var(--contrast-color, 128, 128, 128), .35);
+        background: var(--bg-modal-color, rgb(40, 40, 40));
+        color: rgba(var(--contrast-color, 128, 128, 128), .6);
+        font-size: 18px;
+        z-index: 1;
+    }
+
+    #fbxPair .fbxPair-link .fbxPair-lock {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+    }
+
+    /* HTTP : cadenas ouvert qui clignote en orange et se balance (connexion à sécuriser) */
+    #fbxPair .fbxPair-lock:not(.is-secure) {
+        animation: fbxPair-lockOpen 2s infinite;
+    }
+
+    #fbxPair .fbxPair-lock:not(.is-secure) i {
+        animation: fbxPair-lockShake 2s infinite;
+    }
+
+    #fbxPair .fbxPair-lock.is-secure {
+        animation: fbxPair-lockColor 3s infinite;
+    }
+
+    /* Jeedom sans nom : triangle danger qui passe du rouge à l'orange et pulse */
+    #fbxPair .fbxPair-lock.is-danger {
+        animation: fbxPair-lockDanger 1.2s infinite;
+    }
+
+    #fbxPair .fbxPair-lock.is-danger i {
+        animation: fbxPair-lockPulse 1.2s infinite;
+    }
+
+    #fbxPair .fbxPair-equals .fbxPair-lock {
+        width: 52px;
+        height: 52px;
+        font-size: 24px;
+        align-self: center;
+    }
+
+    @keyframes fbxPair-lockOpen {
+
+        0%,
+        100% {
+            color: rgba(var(--contrast-color, 128, 128, 128), .6);
+            border-color: rgba(var(--contrast-color, 128, 128, 128), .35);
+        }
+
+        50% {
+            color: var(--al-warning-color, rgb(240, 150, 0));
+            border-color: var(--al-warning-color, rgb(240, 150, 0));
+        }
+    }
+
+    @keyframes fbxPair-lockShake {
+
+        0%,
+        40%,
+        100% {
+            transform: rotate(0);
+        }
+
+        10%,
+        30% {
+            transform: rotate(-12deg);
+        }
+
+        20% {
+            transform: rotate(12deg);
+        }
+    }
+
+    @keyframes fbxPair-lockDanger {
+
+        0%,
+        100% {
+            color: var(--al-danger-color, rgb(190, 0, 0));
+            border-color: var(--al-danger-color, rgb(190, 0, 0));
+        }
+
+        50% {
+            color: var(--al-warning-color, rgb(240, 150, 0));
+            border-color: var(--al-warning-color, rgb(240, 150, 0));
+        }
+    }
+
+    @keyframes fbxPair-lockPulse {
+
+        0%,
+        100% {
+            transform: scale(1);
+        }
+
+        50% {
+            transform: scale(1.2);
+        }
+    }
+
+    @keyframes fbxPair-lockColor {
+
+        0%,
+        100% {
+            color: var(--al-danger-color, rgb(190, 0, 0));
+            border-color: var(--al-danger-color, rgb(190, 0, 0));
+        }
+
+        50% {
+            color: var(--al-success-color, rgb(76, 168, 52));
+            border-color: var(--al-success-color, rgb(76, 168, 52));
+        }
     }
 
     #fbxPair .fbxPair-arrows {
@@ -630,8 +807,9 @@ $doc = 'https://jealg.github.io/documentation/plugin-freebox_os/fr_FR/appairage'
         margin: 10px 0;
     }
 
+    /* Largeur suffisante pour garder les libellés sur une ligne (ex. "Ajouter automatiquement les équipements détectés dans :") */
     #fbxPair .fbxPair-form {
-        max-width: 750px;
+        max-width: 860px;
         margin: 0 auto;
     }
 
@@ -782,31 +960,32 @@ $doc = 'https://jealg.github.io/documentation/plugin-freebox_os/fr_FR/appairage'
     /* Signes = en alternance rouge (Freebox) et vert (Jeedom), comme les flèches de l'en-tête */
     #fbxPair .fbxPair-equals {
         display: flex;
+        align-items: center;
         gap: 14px;
         font-size: 26px;
     }
 
-    #fbxPair .fbxPair-equals i:nth-child(odd) {
+    #fbxPair .fbxPair-equals > i:nth-of-type(odd) {
         color: var(--al-danger-color);
     }
 
-    #fbxPair .fbxPair-equals i:nth-child(even) {
+    #fbxPair .fbxPair-equals > i:nth-of-type(even) {
         color: var(--al-success-color);
     }
 
-    #fbxPair .fbxPair-equals i {
+    #fbxPair .fbxPair-equals > i {
         animation: fbxPair-wave 1.5s infinite;
     }
 
-    #fbxPair .fbxPair-equals i:nth-child(2) {
+    #fbxPair .fbxPair-equals > i:nth-of-type(2) {
         animation-delay: .25s;
     }
 
-    #fbxPair .fbxPair-equals i:nth-child(3) {
+    #fbxPair .fbxPair-equals > i:nth-of-type(3) {
         animation-delay: .5s;
     }
 
-    #fbxPair .fbxPair-equals i:nth-child(4) {
+    #fbxPair .fbxPair-equals > i:nth-of-type(4) {
         animation-delay: .75s;
     }
 

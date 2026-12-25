@@ -126,6 +126,12 @@ class Free_Refresh
                 case 'VM':
                     Free_Refresh::refresh_VM($EqLogics, $Free_API);
                     break;
+                case 'vpn_server':
+                    Free_Refresh::refresh_vpn_server($EqLogics, $Free_API);
+                    break;
+                case 'vpn_client':
+                    Free_Refresh::refresh_vpn_client($EqLogics, $Free_API);
+                    break;
                 case 'wifi':
                     // 'planning' : renvoie aussi le planning lu (fenêtre planning)
                     return Free_Refresh::refresh_wifi($EqLogics, $Free_API, null, null, null, null, null, null, $typerefresh === 'planning');
@@ -1258,6 +1264,76 @@ class Free_Refresh
         $result = $Free_API->universal_get('universalAPI', null, null, 'tftp/config', true, true, false);
         $para_resultNET = array('nb' => 0, 1 => null, 2 => null, 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultNET, $para_LogicalId, $para_Value, $para_Config, $log_Erreur,  $para_Value_calcul, $para_Config_eq = null);
+    }
+    /**
+     * Nom affiché d'un serveur VPN de la box (id de vpn/), sinon l'id
+     */
+    public static function vpnServerName($_id)
+    {
+        $names = array(
+            'ipsec' => 'IPsec',
+            'openvpn_bridge' => __('OpenVPN (bridge)', __FILE__),
+            'openvpn_routed' => __('OpenVPN (routé)', __FILE__),
+            'pptp' => 'PPTP',
+            'wireguard' => 'WireGuard',
+        );
+        return $names[$_id] ?? (string) $_id;
+    }
+    /**
+     * Serveur VPN (lecture seule) : état et connexions de chaque serveur (vpn/), total et utilisateurs connectés (vpn/connection/)
+     */
+    public static function refresh_vpn_server($EqLogics, $Free_API)
+    {
+        $result = $Free_API->universal_get('universalAPI', null, null, 'vpn/', true, true, true);
+        if (!is_array($result) || empty($result['success'])) {
+            log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . __('Serveur VPN non disponible', __FILE__) . ':/fg:');
+            return;
+        }
+        $total = 0;
+        $started = array();
+        foreach ((isset($result['result']) && is_array($result['result'])) ? $result['result'] : array() as $server) {
+            if (empty($server['name'])) continue;
+            $count = (int) ($server['auth_connection_count'] ?? 0);
+            $total += $count;
+            if (($server['state'] ?? '') == 'started') $started[] = self::vpnServerName($server['name']);
+            $EqLogics->checkAndUpdateCmd($server['name'] . '_state', (string) ($server['state'] ?? ''));
+            $EqLogics->checkAndUpdateCmd($server['name'] . '_connections', $count);
+        }
+        $EqLogics->checkAndUpdateCmd('connection_count', $total);
+        // Utilisateurs connectés : connexions authentifiées, une ligne par connexion (sans connexion : pas de "result")
+        $users = array();
+        $connections = $Free_API->universal_get('universalAPI', null, null, 'vpn/connection/', true, true, true);
+        if (is_array($connections) && !empty($connections['success'])) {
+            foreach ((isset($connections['result']) && is_array($connections['result'])) ? $connections['result'] : array() as $connection) {
+                if (empty($connection['authenticated'])) continue;
+                $users[] = ($connection['user'] ?? '?') . ' - ' . self::vpnServerName($connection['vpn'] ?? '') . ' (' . ($connection['src_ip'] ?? '?') . ' → ' . ($connection['local_ip'] ?? '?') . ')';
+            }
+            $EqLogics->checkAndUpdateCmd('users', implode('<br>', $users));
+        }
+        log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . __('Serveur VPN', __FILE__) . ' ::/fg: ' . __('démarrés', __FILE__) . ' : ' . (empty($started) ? '-' : implode(', ', $started)) . ' - ' . __('connexions', __FILE__) . ' : ' . $total);
+    }
+    /**
+     * Client VPN (lecture seule) : état de la connexion de la box à un VPN externe (vpn_client/status)
+     */
+    public static function refresh_vpn_client($EqLogics, $Free_API)
+    {
+        $result = $Free_API->universal_get('universalAPI', null, null, 'vpn_client/status', true, true, true);
+        if (!is_array($result) || empty($result['success']) || !isset($result['result']) || !is_array($result['result'])) {
+            log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . __('Client VPN non disponible', __FILE__) . ':/fg:');
+            return;
+        }
+        $status = $result['result'];
+        $EqLogics->checkAndUpdateCmd('enabled', empty($status['enabled']) ? 0 : 1);
+        $EqLogics->checkAndUpdateCmd('state', (string) ($status['state'] ?? ''));
+        $EqLogics->checkAndUpdateCmd('active_vpn_description', (string) ($status['active_vpn_description'] ?? ''));
+        $EqLogics->checkAndUpdateCmd('type', (string) ($status['type'] ?? ''));
+        $EqLogics->checkAndUpdateCmd('ip', (string) ($status['IPv4']['ip_mask']['ip'] ?? ''));
+        // Débits en octets/s : convertis en ko/s
+        $EqLogics->checkAndUpdateCmd('rate_down', round(((float) ($status['stats']['rate_down'] ?? 0)) / 1000, 1));
+        $EqLogics->checkAndUpdateCmd('rate_up', round(((float) ($status['stats']['rate_up'] ?? 0)) / 1000, 1));
+        $EqLogics->checkAndUpdateCmd('last_up', !empty($status['last_up']) ? date('d/m/Y H:i:s', (int) $status['last_up']) : '');
+        $EqLogics->checkAndUpdateCmd('last_error', (string) ($status['last_error'] ?? ''));
+        log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . __('Client VPN', __FILE__) . ' ::/fg: ' . (empty($status['enabled']) ? __('désactivé', __FILE__) : ($status['state'] ?? '-')) . (!empty($status['active_vpn_description']) ? ' - ' . $status['active_vpn_description'] : ''));
     }
     public static function Free_removeLogicId($eqLogic, $cmdDell)
     {

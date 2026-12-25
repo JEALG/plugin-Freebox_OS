@@ -1,0 +1,39 @@
+{
+    // Commandes générales de l'équipement Serveur VPN (vpn/ et vpn/connection/), créées dans cet ordre par Freebox_OS::AddCommand_json.
+    // Voir core/config/json/cmd/phone.json pour la description de chaque clé. Commandes de chaque serveur : core/config/json/cmd/vpn_server_item.json.
+    // Lecture seule : aucune commande action (API marquée instable, pas encore utilisée en HTTPS par le plugin).
+    "commands": [
+        // Nombre total de connexions authentifiées, tous serveurs confondus, ordre 0
+        {
+            "name": "{{Connexions VPN}}",
+            "logicalId": "connection_count",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "historized": true,
+            "display": {
+                "icon": "fas fa-user-shield"
+            },
+            "configuration": {
+                "repeat": false
+            },
+            "freebox": {
+                "order": 0
+            }
+        },
+        // Utilisateurs connectés : une ligne par connexion (utilisateur, serveur, IP source, IP attribuée), séparées par <br>, vide si aucune
+        {
+            "name": "{{Utilisateurs connectés}}",
+            "logicalId": "users",
+            "type": "info",
+            "subtype": "string",
+            "display": {
+                "icon": "fas fa-users"
+            },
+            "configuration": {
+                "repeat": false
+            },
+            "freebox": {}
+        },
+    ],
+}

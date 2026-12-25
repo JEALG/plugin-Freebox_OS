@@ -34,6 +34,127 @@ class Free_API
         }
     }
 
+    /**
+     * Connexion sécurisée (HTTPS, option de l'assistant d'appairage) : adresse https://<adresse de la box>,
+     * certificat vérifié avec les autorités de certification Freebox et Iliadbox (core/config/certificat/freebox_ca.pem)
+     */
+    public static function isHttps()
+    {
+        return (string) config::byKey('FREEBOX_HTTPS', 'Freebox_OS', '0') === '1';
+    }
+
+    public static function caFile()
+    {
+        return realpath(__DIR__ . '/../config/certificat/freebox_ca.pem');
+    }
+
+    // Adresse de la box avec le protocole (http:// ou https://), sans / final
+    public static function baseUrl()
+    {
+        return (self::isHttps() ? 'https://' : 'http://') . rtrim(trim(config::byKey('FREEBOX_SERVER_IP', 'Freebox_OS')), '/');
+    }
+
+    // Options cURL de vérification du certificat (vide en HTTP)
+    public static function sslOptions()
+    {
+        if (!self::isHttps()) {
+            return array();
+        }
+        return array(
+            CURLOPT_CAINFO => self::caFile(),
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+        );
+    }
+
+    // Requête com_http vers la box : en HTTPS, vérification du certificat (désactivée par défaut dans com_http)
+    public static function http($_url, $_curlopt = array())
+    {
+        $http = new com_http($_url);
+        if (self::isHttps()) {
+            $http->setNoSslCheck(false);
+        }
+        $http->setCURLOPT($_curlopt + self::sslOptions());
+        return $http;
+    }
+
+    /**
+     * Test de la connexion sécurisée (assistant d'appairage) : GET https://<adresse>/api_version (sans authentification),
+     * certificat vérifié avec core/config/certificat/freebox_ca.pem, quelle que soit l'option enregistrée
+     */
+    public static function testHttps()
+    {
+        $server = rtrim(trim(config::byKey('FREEBOX_SERVER_IP', 'Freebox_OS')), '/');
+        $result = array(
+            'success' => false,
+            'url' => 'https://' . $server . '/api_version',
+            'error' => '',
+            'hint' => '',
+            'subject' => '',
+            'issuer' => '',
+            'expire' => '',
+            'tls' => '',
+            'time' => '',
+            'api_domain' => '',
+            'https_port' => '',
+            'box_model' => '',
+        );
+        $host = trim(preg_replace('/:\d+$/', '', $server), '[]');
+        if ($server === '') {
+            $result['error'] = __('L\'adresse de la Freebox n\'est pas configurée', __FILE__);
+            return $result;
+        }
+        if (self::caFile() === false) {
+            $result['error'] = __('Fichier des certificats introuvable', __FILE__) . ' : core/config/certificat/freebox_ca.pem';
+            return $result;
+        }
+        $curl = curl_init($result['url']);
+        curl_setopt_array($curl, array(
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_CAINFO => self::caFile(),
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_CERTINFO => true,
+        ));
+        $content = curl_exec($curl);
+        $info = curl_getinfo($curl);
+        $error = curl_error($curl);
+        curl_close($curl);
+        $result['time'] = round(($info['total_time'] ?? 0) * 1000) . ' ms';
+        log::add('Freebox_OS', 'debug', '[HTTPS] GET ' . $result['url'] . ' ───▶︎ ' . (($content === false) ? 'KO : ' . $error : 'HTTP ' . ($info['http_code'] ?? '') . ' (' . $result['time'] . ')'));
+        if ($content === false) {
+            $result['error'] = $error;
+            if (filter_var($host, FILTER_VALIDATE_IP)) {
+                $result['hint'] = __('Avec une adresse IP, le certificat ne peut pas être vérifié : utilisez l\'adresse mafreebox.freebox.fr', __FILE__);
+            } elseif (stripos($error, 'certificate') !== false || stripos($error, 'SSL') !== false) {
+                $result['hint'] = __('Le certificat présenté n\'est pas celui de la Freebox : vérifiez l\'adresse de la box', __FILE__);
+            } else {
+                $result['hint'] = __('La Freebox ne répond pas en HTTPS : vérifiez l\'adresse et que Jeedom est sur le réseau de la box', __FILE__);
+            }
+            return $result;
+        }
+        // Certificat de la box (premier de la chaîne)
+        $cert = $info['certinfo'][0] ?? array();
+        $cn = function ($_dn) {
+            return preg_match('/CN\s*=\s*([^,\/]+)/', (string) $_dn, $m) ? trim($m[1]) : (string) $_dn;
+        };
+        $result['subject'] = $cn($cert['Subject'] ?? '');
+        $result['issuer'] = $cn($cert['Issuer'] ?? '');
+        $result['expire'] = (string) ($cert['Expire date'] ?? '');
+        $json = json_decode((string) $content, true);
+        if (!is_array($json) || !isset($json['api_version'])) {
+            $result['error'] = __('Réponse invalide de la Freebox', __FILE__) . ' (HTTP ' . ($info['http_code'] ?? '') . ')';
+            return $result;
+        }
+        $result['api_domain'] = (string) ($json['api_domain'] ?? '');
+        $result['https_port'] = (string) ($json['https_port'] ?? '');
+        $result['box_model'] = (string) ($json['box_model_name'] ?? ($json['box_model'] ?? ''));
+        $result['success'] = true;
+        return $result;
+    }
+
     public function track_id() // Doit correspondre à la fonction "auth" de freeboxSession.js (homebridge freebox)
     {
         try {
@@ -42,8 +163,8 @@ class Free_API
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
                 log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
-            $_URL = $this->serveur . '/api/' . $API_version . '/login/authorize/';
-            $http = new com_http($_URL);
+            $_URL = self::baseUrl() . '/api/' . $API_version . '/login/authorize/';
+            $http = self::http($_URL);
             $http->setPost(
                 json_encode(
                     array(
@@ -72,8 +193,8 @@ class Free_API
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
                 log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
-            $_URL = $this->serveur . '/api/' . $API_version . '/login/authorize/';
-            $http = new com_http($_URL . $this->track_id);
+            $_URL = self::baseUrl() . '/api/' . $API_version . '/login/authorize/';
+            $http = self::http($_URL . $this->track_id);
             $result = $http->exec(30, 2);
             if (is_json($result)) {
                 return json_decode($result, true);
@@ -92,8 +213,8 @@ class Free_API
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
                 log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
-            $_URL = $this->serveur . '/api/' . $API_version . '/login/';
-            $http = new com_http($_URL);
+            $_URL = self::baseUrl() . '/api/' . $API_version . '/login/';
+            $http = self::http($_URL);
             $json = $http->exec(30, 2);
             log::add(Freebox_OS::$logCreate, 'debug', ' OK  [Freebox Password]');
             $json_connect = json_decode($json, true);
@@ -130,10 +251,10 @@ class Free_API
                 return 'valid';
             }
             // Endpoint de vérification.
-            $url = 'http://' . $this->serveur . '/api/' . $API_version . '/connection/';
+            $url = self::baseUrl() . '/api/' . $API_version . '/connection/';
             log::add(Freebox_OS::$logCreate, 'debug', '[Session Check] URL : ' . $url);
             // Requête GET authentifiée avec com_http.
-            $http = new com_http($url);
+            $http = self::http($url);
             $http->setHeader(array(
                 'Content-Type: application/json',
                 'X-Fbx-App-Auth: ' . $token
@@ -192,8 +313,8 @@ class Free_API
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
                 log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
-            $_URL = $this->serveur . '/api/' . $API_version . '/login/session/';
-            $http = new com_http($_URL);
+            $_URL = self::baseUrl() . '/api/' . $API_version . '/login/session/';
+            $http = self::http($_URL);
             $http->setPost(json_encode(array(
                 'app_id' => $this->app_id,
                 'app_version' =>  $API_version, // Ajout suivant fonction session Free homebridge
@@ -235,8 +356,8 @@ class Free_API
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
                 log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
-            $_URL = $this->serveur . '/api/' . $API_version . '/login/session';
-            $http = new com_http($_URL);
+            $_URL = self::baseUrl() . '/api/' . $API_version . '/login/session';
+            $http = self::http($_URL);
             $http->setPost(json_encode(array(
                 'app_id' => $this->app_id,
                 'password' => hash_hmac('sha1', $challenge->getValue(''), $this->app_token)
@@ -290,7 +411,7 @@ class Free_API
                 return false;
             }
 
-            $url = 'http://' . $this->serveur . $api_url;
+            $url = self::baseUrl() . $api_url;
 
             if (!isset($Type_log['log_request'])) {
                 $Type_log['log_request'] = true;
@@ -304,7 +425,7 @@ class Free_API
 
             // Requête via com_http (core Jeedom).
             $_timeout = 60;
-            $http = new com_http($url);
+            $http = self::http($url);
             $http->setHeader(array('Content-Type: application/json', 'X-Fbx-App-Auth: ' . $token));
 
             $curlopt = array(CURLOPT_CONNECTTIMEOUT => $_timeout);
@@ -317,7 +438,7 @@ class Free_API
             if ($params) {
                 $curlopt[CURLOPT_POSTFIELDS] = json_encode($params);
             }
-            $http->setCURLOPT($curlopt);
+            $http->setCURLOPT($curlopt + self::sslOptions());
 
             // Une seule tentative pour les écritures, pour éviter de rejouer une action.
             $maxRetry = ($method == 'GET') ? 2 : 1;
@@ -576,8 +697,8 @@ class Free_API
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
                 log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             }
-            $_URL = $this->serveur . '/api/' . $API_version . '/login/logout/';
-            $http = new com_http($_URL);
+            $_URL = self::baseUrl() . '/api/' . $API_version . '/login/logout/';
+            $http = self::http($_URL);
             $http->setHeader(array(
                 'Content-Type: application/json',
                 'X-Fbx-App-Auth: ' . $session_token->getValue('')
@@ -729,8 +850,8 @@ class Free_API
         if (!empty($_SERVER['HTTP_RANGE'])) {
             $headers[] = 'Range: ' . $_SERVER['HTTP_RANGE'];
         }
-        $curl = curl_init('http://' . $this->serveur . '/api/' . $this->API_version . '/dl/' . $_path);
-        curl_setopt_array($curl, array(
+        $curl = curl_init(self::baseUrl() . '/api/' . $this->API_version . '/dl/' . $_path);
+        curl_setopt_array($curl, self::sslOptions() + array(
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_NOBODY => (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'HEAD'),

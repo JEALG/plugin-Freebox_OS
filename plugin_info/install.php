@@ -11,10 +11,18 @@ function Freebox_OS_install()
 	// Cron FreeboxPUT (mise à jour des commandes)
 	Freebox_OS::cronCreate('FreeboxPUT');
 
+	// Nouvelle installation : connexion sécurisée (HTTPS) activée
+	if (config::byKey('FREEBOX_HTTPS', 'Freebox_OS') === '') {
+		config::save('FREEBOX_HTTPS', 1, 'Freebox_OS');
+	}
 	updateConfig();
 }
 function Freebox_OS_update()
 {
+	// Mise à jour : connexion HTTP gardée, la connexion sécurisée (HTTPS) s'active dans l'assistant d'appairage après un test
+	if (config::byKey('FREEBOX_HTTPS', 'Freebox_OS') === '') {
+		config::save('FREEBOX_HTTPS', 0, 'Freebox_OS');
+	}
 	// Clef API
 	jeedom::getApiKey('Freebox_OS');
 	$pluginId = basename(realpath(__DIR__ . '/..'));

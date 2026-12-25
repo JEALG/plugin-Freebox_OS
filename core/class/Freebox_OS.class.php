@@ -505,6 +505,7 @@ class Freebox_OS extends eqLogic
 	{
 		log::add('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('Réinitialisation des paramètres standards', __FILE__))  . ':/fg:');
 		config::save('FREEBOX_SERVER_IP', "mafreebox.freebox.fr", 'Freebox_OS');
+		config::save('FREEBOX_HTTPS', 1, 'Freebox_OS');
 		config::save('FREEBOX_SERVER_APP_NAME', "Plugin Freebox OS", 'Freebox_OS');
 		config::save('FREEBOX_SERVER_APP_ID', "plugin.freebox.jeedom", 'Freebox_OS');
 		config::save('FREEBOX_SERVER_DEVICE_NAME', config::byKey("name"), 'Freebox_OS');
@@ -1492,6 +1493,60 @@ class Freebox_OS extends eqLogic
 				));
 				break;
 
+			case 'vpn_server':
+				// Serveur VPN (lecture seule) : une ligne par serveur (état traduit, connexions), puis les utilisateurs connectés
+				$total = $ref($cmd('info', 'connection_count', true));
+				$head = array('icon' => 'fas fa-user-shield', 'title' => __('VPN Serveur', __FILE__), 'sub' => array(array('text' => __('Lecture seule', __FILE__))), 'badge' => ($total !== null) ? array('parts' => array(array('ref' => $total)), 'color' => 'info', 'title' => __('Connexions VPN', __FILE__)) : null);
+				$serverState = array('stopped' => __('Arrêté', __FILE__), 'starting' => __('Démarrage', __FILE__), 'started' => __('Démarré', __FILE__), 'stopping' => __('Arrêt en cours', __FILE__), 'error' => __('Erreur', __FILE__));
+				$servers = array();
+				$stateCmds = array_filter($this->getCmd('info'), function ($_cmd) {
+					return substr($_cmd->getLogicalId(), -6) == '_state';
+				});
+				usort($stateCmds, function ($a, $b) {
+					return (int) $a->getOrder() - (int) $b->getOrder();
+				});
+				foreach ($stateCmds as $stateCmd) {
+					$id = substr($stateCmd->getLogicalId(), 0, -6);
+					$row = $info($stateCmd->getLogicalId(), Free_Refresh::vpnServerName($id), 'fas fa-shield-alt', array('map' => $serverState, 'alert' => 'error'));
+					$connections = $cmd('info', $id . '_connections');
+					// Connexions du serveur sur la même ligne (ex. "Démarré · 2")
+					if ($row !== null && is_object($connections)) $row['parts'][] = array('ref' => $ref($connections), 'unit' => __('connexion(s)', __FILE__));
+					$servers[] = $row;
+				}
+				$sections[] = $section(__('Serveurs', __FILE__), $servers);
+				$sections[] = $section('', array(
+					$list(__('Utilisateurs connectés', __FILE__), 'fas fa-users', array(array('ref' => $ref($cmd('info', 'users')), 'bold' => false)), array($total)),
+				));
+				break;
+
+			case 'vpn_client':
+				// Client VPN (lecture seule) : connexion de la box à un VPN externe ; codes de la box traduits
+				$head = array('icon' => 'fas fa-cloud', 'title' => __('VPN Client', __FILE__), 'sub' => array(array('ref' => $ref($cmd('info', 'active_vpn_description', true)))), 'badge' => null);
+				$sections[] = $section('', array(
+					$info('enabled', __('Client VPN', __FILE__), 'fas fa-power-off', array('map' => array('1' => __('Activé', __FILE__), '0' => __('Désactivé', __FILE__)))),
+					$info('state', __('Connexion', __FILE__), 'fas fa-plug', array('map' => array('waiting_wan' => __('En attente de la connexion Internet', __FILE__), 'going_up' => __('Connexion en cours', __FILE__), 'up' => __('Connecté', __FILE__), 'going_down' => __('Déconnexion en cours', __FILE__), 'down' => __('Déconnecté', __FILE__)), 'alert' => 'down')),
+					$info('type', __('Type de VPN', __FILE__), 'fas fa-tag', array('map' => array('pptp' => 'PPTP', 'openvpn' => 'OpenVPN', 'wireguard' => 'WireGuard')), array('hideEmpty' => true)),
+					$info('ip', __('Adresse IP VPN', __FILE__), 'fas fa-network-wired', array(), array('hideEmpty' => true)),
+					$info('rate_down', __('Débit descendant', __FILE__), 'fas fa-arrow-down icon_green'),
+					$info('rate_up', __('Débit montant', __FILE__), 'fas fa-arrow-up icon_blue'),
+					$info('last_up', __('Dernière connexion', __FILE__), 'far fa-clock', array(), array('hideEmpty' => true)),
+					$info('last_error', __('Dernière erreur', __FILE__), 'fas fa-exclamation-triangle icon_orange', array('map' => array(
+						'none' => '',
+						'internal' => __('Erreur interne', __FILE__),
+						'authentication_failed' => __('Identifiants incorrects', __FILE__),
+						'auth_failed' => __('Identifiants incorrects', __FILE__),
+						'resolv_failed' => __('Nom du serveur introuvable', __FILE__),
+						'connect_timeout' => __('Délai de connexion dépassé', __FILE__),
+						'connect_failed' => __('Échec de la connexion', __FILE__),
+						'setup_control_failed' => __('Échec de la négociation PPTP', __FILE__),
+						'setup_call_failed' => __('Échec de la session PPTP', __FILE__),
+						'protocol' => __('Erreur de protocole', __FILE__),
+						'remote_terminated' => __('Connexion fermée par le serveur distant', __FILE__),
+						'remote_disconnect' => __('Connexion fermée par le serveur distant', __FILE__),
+					)), array('hideEmpty' => true)),
+				));
+				break;
+
 			case 'player':
 				// Télécommande : l'API du player n'a pas de touches (flèches, OK, menu) : chaînes (ouverture de "tv:?channel=N"), volume, mute, lecture (mediactrl), applications
 				// En-tête : état de la lecture en sous-titre, badge Allumé / Veille
@@ -1820,7 +1875,7 @@ class Freebox_OS extends eqLogic
 		// Widget dédié sur le Dashboard et le mobile, s'il est activé sur l'équipement (option "Template de widget", la même que dans la configuration avancée du core : display widgetTmpl)
 		// Profils du contrôle parental, VM, players et Freeplug : un équipement par profil / VM / player / Freeplug (logicalId "parental_<id>" / "VM_<id>" / "player_<id>" / id du Freeplug), même widget pour tous
 		$logicalId = in_array($this->getConfiguration('type'), array('parental', 'VM', 'player', 'freeplug'), true) ? $this->getConfiguration('type') : $this->getLogicalId();
-		if (!in_array($logicalId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'network', 'networkwifiguest', 'airmedia', 'player', 'freeplug'), true) || $this->getDisplay('widgetTmpl', 1) != 1 || !in_array(jeedom::versionAlias($_version), array('dashboard', 'mobile'), true)) {
+		if (!in_array($logicalId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'network', 'networkwifiguest', 'airmedia', 'player', 'freeplug', 'vpn_server', 'vpn_client'), true) || $this->getDisplay('widgetTmpl', 1) != 1 || !in_array(jeedom::versionAlias($_version), array('dashboard', 'mobile'), true)) {
 			return parent::toHtml($_version);
 		}
 		$replace = $this->preToHtml($_version);
@@ -1897,8 +1952,8 @@ class Freebox_OS extends eqLogic
 			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'eqLogic_network', 'Freebox_OS')));
 		}
 
-		// Widget universel (template "eqLogic_freebox") : Système, Téléphone, Téléchargements, Freebox débits, Wifi, Afficheur LCD, Disques, Contrôle parental, VM, Air Média, Player TV, Freeplug
-		if (in_array($logicalId, array('system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'airmedia', 'player', 'freeplug'), true)) {
+		// Widget universel (template "eqLogic_freebox") : Système, Téléphone, Téléchargements, Freebox débits, Wifi, Afficheur LCD, Disques, Contrôle parental, VM, Air Média, Player TV, Freeplug, Serveur VPN, Client VPN
+		if (in_array($logicalId, array('system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'airmedia', 'player', 'freeplug', 'vpn_server', 'vpn_client'), true)) {
 			$data = $this->widgetDescription($logicalId, jeedom::versionAlias($_version));
 			$replace['#fbx_data#'] = $esc(str_replace('#', '\\u0023', json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)));
 			return $this->postToHtml($_version, template_replace($replace, getTemplate('core', jeedom::versionAlias($_version), 'eqLogic_freebox', 'Freebox_OS')));
@@ -2266,7 +2321,8 @@ class Freebox_OS extends eqLogic
 		}
 
 		// Rafraîchissement après enregistrement (équipement désactivé : RefreshInformation ne le met pas à jour), sauf tiles gérés par le cron global
-		if (!(($this->getConfiguration('eq_group') == 'nodes' || $this->getConfiguration('eq_group') == 'tiles') && (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK' && config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == 1))) {
+		// et sauf équipement sans commande info (premier enregistrement à la création : commandes pas encore créées, appel API inutile)
+		if (count($this->getCmd('info')) > 0 && !(($this->getConfiguration('eq_group') == 'nodes' || $this->getConfiguration('eq_group') == 'tiles') && (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK' && config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == 1))) {
 			Free_Refresh::RefreshInformation($this->getId());
 			log::add('Freebox_OS', 'debug', '───────────────────────────────────────────');
 		}
@@ -2346,7 +2402,8 @@ class Freebox_OS extends eqLogic
 		$box_Firmware = "Firmware [" . config::byKey('TYPE_FIRMWARE', 'Freebox_OS') . ']';
 		$box_mode = (__('Mode Réseau', __FILE__)) . ' [' . config::byKey('TYPE_FREEBOX_MODE', 'Freebox_OS') . ']';
 		$IP = "IP Box [" . config::byKey('FREEBOX_SERVER_IP', 'Freebox_OS') . ']';
-		$ligne1 = $box . ' ; ' . $box_Firmware . ' ; ' . $box_mode . ' ; ' . $IP;
+		$HTTPS = "HTTPS [" . (Free_API::isHttps() ? 'OK' : 'NOK') . ']';
+		$ligne1 = $box . ' ; ' . $box_Firmware . ' ; ' . $box_mode . ' ; ' . $IP . ' ; ' . $HTTPS;
 
 		$Name = (__('Nom', __FILE__)) . ' [' . config::byKey('FREEBOX_SERVER_DEVICE_NAME', 'Freebox_OS') . ']';
 		$API = "API [" . config::byKey('FREEBOX_API', 'Freebox_OS') . ']';
@@ -2648,7 +2705,7 @@ class Freebox_OS extends eqLogic
 				// Template de widget coché si demandé pour ce scan ($Search_xxx et $widget_eq_xxx à true dans updateConfig), pour les équipements qui en ont un
 				// et seulement si la case n'a jamais été enregistrée (un choix de l'utilisateur, coché ou décoché, est conservé)
 				$widgetId = in_array($eqLogic->getConfiguration('type'), array('parental', 'VM', 'player', 'freeplug'), true) ? $eqLogic->getConfiguration('type') : $eqLogic->getLogicalId();
-				if (!empty($_search['widget_' . $scan]) && $eqLogic->getDisplay('widgetTmpl', '') === '' && in_array($widgetId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'airmedia', 'player', 'freeplug'), true)) {
+				if (!empty($_search['widget_' . $scan]) && $eqLogic->getDisplay('widgetTmpl', '') === '' && in_array($widgetId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'airmedia', 'player', 'freeplug', 'vpn_server', 'vpn_client'), true)) {
 					$eqLogic->setDisplay('widgetTmpl', 1);
 					log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Template de widget activé', __FILE__) . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
 				}

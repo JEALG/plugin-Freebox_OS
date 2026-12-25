@@ -170,6 +170,7 @@ $boxInfo = array(
 	array('{{Box}}', config::byKey('TYPE_FREEBOX_NAME', 'Freebox_OS')),
 	array('{{Adresse}}', config::byKey('FREEBOX_SERVER_IP', 'Freebox_OS')),
 	array('{{Version API}}', config::byKey('FREEBOX_API', 'Freebox_OS')),
+	array('{{Connexion sécurisée (HTTPS)}}', Free_API::isHttps() ? '{{Oui}}' : '{{Non}}'),
 	array('{{Mode réseau}}', config::byKey('TYPE_FREEBOX_MODE', 'Freebox_OS')),
 	array('{{Application}}', config::byKey('FREEBOX_SERVER_APP_NAME', 'Freebox_OS')),
 	array('{{Domotique}}', (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK') ? '{{Oui}}' : '{{Non}}'),

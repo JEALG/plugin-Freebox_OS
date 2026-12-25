@@ -31,12 +31,31 @@ eqLogic_id = null;
 })();
 
 $('.bt_FreeboxOS_Next').off('click').on('click', function () {
-    funNext();
+    confirmLeaveStep(funNext);
 });
 
 $('.bt_FreeboxOS_Previous').off('click').on('click', function () {
-    funPrev();
+    confirmLeaveStep(funPrev);
 });
+
+// Étape Sécurité : case modifiée sans Sauvegarder, confirmation avant de changer d'étape (le choix serait perdu)
+var fbxPairHttpsSaved = null;
+function confirmLeaveStep(_next) {
+    var step = $('.li_FreeboxOS_Summary.active').attr('data-href');
+    var checked = $('#checkbox_freeboxHttps').is(':checked');
+    if (step !== 'security' || fbxPairHttpsSaved === null || checked === fbxPairHttpsSaved) {
+        _next();
+        return;
+    }
+    jeeDialog.confirm('{{Connexion sécurisée (HTTPS) : modification non enregistrée.}}<br>{{Cliquez sur Annuler puis sur Sauvegarder pour la garder, ou sur OK pour continuer sans enregistrer.}}', function (result) {
+        if (result) {
+            logs('info', "───▶︎ :fg-warning:{{Connexion sécurisée}} ::/fg: {{modification non enregistrée}}");
+            // Case remise sur la valeur enregistrée
+            $('#checkbox_freeboxHttps').prop('checked', fbxPairHttpsSaved);
+            _next();
+        }
+    });
+}
 
 // Fin de l'assistant : ferme la fenêtre d'appairage
 $('.bt_FreeboxOS_Close').off('click').on('click', function () {
@@ -73,6 +92,16 @@ $('.bt_FreeboxOS_Save').on('click', function () {
     Categorie = $('#sel_object_default').val();
     Airmedia = $('#checkbox_freeboxAirmedia').is(':checked') ? 1 : 0;
     SetSetting(ip, VersionAPP, Categorie, Airmedia);
+});
+
+$('.bt_FreeboxOS_TestHttps').on('click', function () {
+    logs('info', "──────────▶︎ :fg-warning:{{Lancement}}:/fg: {{test de la connexion sécurisée}} ◀︎───────────");
+    TestHttps();
+});
+
+$('.bt_FreeboxOS_SaveHttps').on('click', function () {
+    logs('info', "──────────▶︎ :fg-warning:{{Sauvegarde de la connexion sécurisée}}:/fg: ◀︎───────────");
+    SetHttps($('#checkbox_freeboxHttps').is(':checked') ? 1 : 0);
 });
 
 $('.bt_Freebox_Autorisation').on('click', function () {
@@ -415,7 +444,11 @@ function GetSetting() {
             console.log('Nom API : ' + data.result.DeviceName)
             console.log('Objet par défaut : ' + data.result.Categorie)
             console.log('Version API : ' + data.result.API)
-            if (data.result.DeviceName == null || data.result.DeviceName == "") {
+            // Mettre à true pour simuler un Jeedom sans nom (capture de la documentation)
+            var forceNoName = false;
+            var noName = forceNoName || data.result.DeviceName == null || data.result.DeviceName == "";
+            setDangerState('name', noName, '{{Jeedom sans nom : appairage impossible}}');
+            if (noName) {
                 $('.bt_FreeboxOS_Next').hide();
                 $('.textFreebox').text('{{Votre Jeedom n\'a pas de Nom, il est impossible de continuer l\'appairage}}');
                 logs('error', "ERREUR : " + "{{Votre Jeedom n\'a pas de Nom, il est impossible de continuer l\'appairage}}");
@@ -487,6 +520,131 @@ function SetSetting(ip, VersionAPP, Categorie, Airmedia) {
         }
     });
 }
+// Étape Sécurité : connexion sécurisée (HTTPS)
+function GetHttps() {
+    $('#httpsResult').hide();
+    $('#table_https').hide();
+    $.ajax({
+        type: "POST",
+        url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
+        data: {
+            action: "GetHttps",
+        },
+        dataType: 'json',
+        error: function (request, status, error) {
+            handleAjaxError(request, status, error);
+        },
+        success: function (data) {
+            if (data.state != 'ok') {
+                jeedomUtils.showAlert({ message: data.result, level: 'danger' });
+                return;
+            }
+            $('#input_freeboxHttpsIP').val(data.result.ip);
+            $('#checkbox_freeboxHttps').prop('checked', data.result.https == 1);
+            fbxPairHttpsSaved = (data.result.https == 1);
+            setLockState(data.result.https == 1);
+            // Connexion sécurisée active : test lancé tout de suite, résultat et certificat affichés sans cliquer sur Tester
+            if (data.result.https == 1) {
+                TestHttps();
+            }
+            logs('info', "───▶︎ :fg-info:{{Connexion sécurisée}} ::/fg: " + (data.result.https == 1 ? 'OK' : 'NOK'));
+        }
+    });
+}
+
+// Cadenas de l'en-tête et de la fin : fermé et animé en HTTPS, ouvert en HTTP
+var fbxPairHttps = $('#fbxPair .fbxPair-lock').first().hasClass('is-secure');
+function setLockState(secure) {
+    fbxPairHttps = secure;
+    // Jeedom sans nom : l'icône danger reste affichée à la place du cadenas
+    if ($('#fbxPair .fbxPair-lock').first().hasClass('is-danger')) return;
+    $('#fbxPair .fbxPair-lock').toggleClass('is-secure', secure).attr('title', secure ? '{{Connexion sécurisée (HTTPS)}}' : '{{Connexion non sécurisée (HTTP)}}');
+    $('#fbxPair .fbxPair-lock i').toggleClass('fa-lock', secure).toggleClass('fa-lock-open', !secure);
+}
+
+// Problème bloquant (Jeedom sans nom, droits obligatoires manquants) : icône danger animée à la place du cadenas,
+// cadenas remis une fois tous les problèmes réglés. Problèmes en cours : motif => texte affiché au survol
+var fbxPairDanger = {};
+function setDangerState(reason, active, title) {
+    if (active) {
+        fbxPairDanger[reason] = title;
+    } else {
+        delete fbxPairDanger[reason];
+    }
+    var locks = $('#fbxPair .fbxPair-lock');
+    var titles = Object.values(fbxPairDanger);
+    if (titles.length > 0) {
+        locks.addClass('is-danger').removeClass('is-secure').attr('title', titles.join(' - '));
+        locks.find('i').removeClass('fa-lock fa-lock-open').addClass('fa-exclamation-triangle');
+    } else if (locks.first().hasClass('is-danger')) {
+        locks.removeClass('is-danger');
+        locks.find('i').removeClass('fa-exclamation-triangle');
+        setLockState(fbxPairHttps);
+    }
+}
+
+function showHttpsResult(result) {
+    var message = result.success ? '{{Connexion sécurisée OK : certificat de la Freebox vérifié}}' : '{{Connexion sécurisée impossible}} : ' + result.error + (result.hint ? '<br>' + result.hint : '');
+    $('#httpsResult').removeClass('alert-success alert-danger').addClass(result.success ? 'alert-success' : 'alert-danger').html(message).show();
+    $.each(['url', 'subject', 'issuer', 'expire', 'box_model', 'time'], function (i, key) {
+        $('#table_https .https_' + key).text(result[key] || '-');
+    });
+    $('#table_https').show();
+}
+
+function TestHttps() {
+    $('#httpsResult').removeClass('alert-success alert-danger').addClass('alert-info').html('<i class="fas fa-spinner fa-spin"></i> {{Test en cours}}').show();
+    $.ajax({
+        type: "POST",
+        url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
+        data: {
+            action: "TestHttps",
+        },
+        dataType: 'json',
+        error: function (request, status, error) {
+            $('#httpsResult').hide();
+            handleAjaxError(request, status, error);
+        },
+        success: function (data) {
+            $('#httpsResult').removeClass('alert-info');
+            if (data.state != 'ok') {
+                $('#httpsResult').hide();
+                jeedomUtils.showAlert({ message: data.result, level: 'danger' });
+                return;
+            }
+            logs('info', "───▶︎ :fg-info:{{Test de la connexion sécurisée}} ::/fg: " + (data.result.success ? 'OK' : 'NOK ' + data.result.error));
+            showHttpsResult(data.result);
+        }
+    });
+}
+
+function SetHttps(https) {
+    $.ajax({
+        type: "POST",
+        url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
+        data: {
+            action: "SetHttps",
+            https: https,
+        },
+        dataType: 'json',
+        error: function (request, status, error) {
+            handleAjaxError(request, status, error);
+        },
+        success: function (data) {
+            if (data.state != 'ok') {
+                jeedomUtils.showAlert({ message: data.result, level: 'danger' });
+                GetHttps();
+                return;
+            }
+            jeedomUtils.showAlert({
+                message: (data.result.https == 1 ? '{{Connexion sécurisée activée}}' : '{{Connexion sécurisée désactivée}}') + (data.result.restart ? ' - {{démon relancé}}' : ''),
+                level: 'success'
+            });
+            GetHttps();
+        }
+    });
+}
+
 function SetSettingTiles(CronTiles) {
     $.ajax({
         type: "POST",
@@ -559,6 +717,7 @@ function GetSessionData(auto) {
         },
         success: function (data) {
             if (!data.result || !data.result.success) {
+                setDangerState('rights', true, '{{Droits non vérifiés : connexion refusée par la Freebox}}');
                 $('#rightsSummary').removeClass('alert-success alert-warning').addClass('alert-danger')
                     .html('<i class="fas fa-times-circle"></i> {{Impossible de lire les droits : la Freebox a refusé la connexion. Vérifiez l\'authentification puis relancez la vérification.}}').show();
             }
@@ -661,6 +820,7 @@ function showRightsSummary(permissions) {
         }
     });
     var summary = $('#rightsSummary').removeClass('alert-success alert-warning alert-danger');
+    setDangerState('rights', missing.length > 0, '{{Droits obligatoires manquants}}');
     if (missing.length === 0) {
         summary.addClass('alert-success')
             .html('<i class="fas fa-check-circle"></i> {{Tous les droits nécessaires sont accordés, cliquez sur Suivant}}').show();
@@ -777,6 +937,10 @@ function funNext() {
             progress(15);
             GetSetting();
             break;
+        case 'security':
+            progress(20);
+            GetHttps();
+            break;
         case 'authentification':
             progress(25);
             break;
@@ -812,6 +976,10 @@ function funPrev() {
         case 'setting':
             progress(15);
             GetSetting();
+            break;
+        case 'security':
+            progress(20);
+            GetHttps();
             break;
         case 'authentification':
             progress(25);

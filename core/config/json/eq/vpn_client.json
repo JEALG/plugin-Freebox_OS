@@ -1,0 +1,20 @@
+{
+    // Équipement Client VPN (API vpn_client/status, marquée instable par Free), créé ou mis à jour par Freebox_OS::AddEqLogic_json (voir cette fonction pour le rôle de chaque clé).
+    // Lecture seule : aucune commande action tant que l'API n'est pas utilisée en HTTPS par le plugin. Les configurations (vpn_client/config) ne sont pas lues : elles contiennent des secrets.
+    // Clés : name, logicalId, category, room ; freebox (propres au plugin) : tiles, direct ; display : widgetTmpl ; configuration : autorefresh, group, type, action, logicalID_equip, player, playerConfig
+    "name": "{{VPN Client}}",
+    "logicalId": "vpn_client",
+    "category": "security",
+    // "room": "",
+    "freebox": {
+        // "tiles": false,
+        "direct": true,
+    },
+    "display": {
+        "widgetTmpl": true,
+    },
+    "configuration": {
+        "autorefresh": "15 3 * * *",
+        "group": "system",
+    },
+}

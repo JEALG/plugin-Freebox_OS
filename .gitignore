@@ -1,10 +1,8 @@
-core/template/.DS_Store
+# Fichiers système macOS
 .DS_Store
-core/.DS_Store
-core/template/.DS_Store
-core/.DS_Store
-core/template/.DS_Store
-desktop/.DS_Store
-desktop/.DS_Store
-core/.DS_Store
-core/.DS_Store
+
+# Clés et certificats : jamais publiés, sauf les autorités de certification Freebox (certificats publics, sans clé privée)
+*.pem
+*.key
+*.crt
+!core/config/certificat/freebox_ca.pem

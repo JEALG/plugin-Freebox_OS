@@ -93,6 +93,9 @@ class Free_CreateEq
                 case 'wifi':
                     Free_CreateEq::createEq_wifi($logicalinfo, $API_version);
                     break;
+                case 'vpn':
+                    Free_CreateEq::createEq_vpn($logicalinfo);
+                    break;
                 default:
                     Freebox_OS::FreeboxAPI('info', false);
                     $Setting = Free_CreateEq::createEq_Type_Box();
@@ -145,6 +148,8 @@ class Free_CreateEq
                         Free_CreateEq::createEq_network($logicalinfo, 'LAN');
                         Free_CreateEq::createEq_network($logicalinfo, 'WIFIGUEST');
                         Free_CreateEq::createEq_wifi($logicalinfo, $API_version);
+                        // Serveur VPN et Client VPN : créés seulement si la box répond (lecture seule)
+                        Free_CreateEq::createEq_vpn($logicalinfo);
                     } else {
                         log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . (__('Box en mode bridge : les équipements suivants ne sont pas créés', __FILE__)) . ':/fg:');
                         log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ ' . $logicalinfo['airmediaName']);
@@ -487,7 +492,7 @@ class Free_CreateEq
                 continue;
             }
             try {
-                $http = new com_http('http://' . $serveur . $icon);
+                $http = Free_API::http(Free_API::baseUrl() . $icon);
                 $content = $http->exec(10, 2);
             } catch (Exception $e) {
                 $ko++;
@@ -516,12 +521,12 @@ class Free_CreateEq
             } else {
                 try {
                     log::add(Freebox_OS::LOG_EQ, 'debug', $logSprite . __('Téléchargement de', __FILE__) . ' /resources/css/fbx.css');
-                    $http = new com_http('http://' . $serveur . '/resources/css/fbx.css');
+                    $http = Free_API::http(Free_API::baseUrl() . '/resources/css/fbx.css');
                     $css = (string) $http->exec(10, 2);
                     $sprite = false;
                     if (preg_match('/url\(["\']?[^"\')]*\/(spriter-generated-lan\.png)/', $css, $match)) {
                         log::add(Freebox_OS::LOG_EQ, 'debug', $logSprite . __('Téléchargement de', __FILE__) . ' /resources/images/' . $match[1]);
-                        $http = new com_http('http://' . $serveur . '/resources/images/' . $match[1]);
+                        $http = Free_API::http(Free_API::baseUrl() . '/resources/images/' . $match[1]);
                         $sprite = @imagecreatefromstring((string) $http->exec(10, 2));
                         if ($sprite === false) {
                             log::add(Freebox_OS::LOG_EQ, 'debug', $logSprite . __('Sprite invalide, utilisation des icônes de l\'API', __FILE__));
@@ -1096,6 +1101,46 @@ class Free_CreateEq
         log::add(Freebox_OS::LOG_EQ, $type_Log, '└────────────────────');
         return $Setting;
     }
+    /**
+     * Serveur VPN et Client VPN (API vpn/ et vpn_client/status, marquées instables par Free) : lecture seule, aucune commande action
+     * tant que le plugin n'utilise pas l'API en HTTPS. Chaque équipement est créé seulement si la box répond.
+     * Les configurations du client (vpn_client/config) ne sont jamais lues : elles contiennent des secrets (clés, mots de passe).
+     */
+    private static function createEq_vpn($logicalinfo)
+    {
+        // VPN Serveur : commandes générales puis une série par serveur de la box (OpenVPN, WireGuard, PPTP, IPsec)
+        log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: ' . __('VPN Serveur', __FILE__) . ' ──');
+        $servers = self::$Free_API->universal_get('universalAPI', null, null, 'vpn/', true, true, true);
+        if (is_array($servers) && !empty($servers['success']) && isset($servers['result']) && is_array($servers['result'])) {
+            $vpnServer = Freebox_OS::AddEqLogic_json('vpn_server');
+            if (is_object($vpnServer)) {
+                $vpnServer->AddCommand_json('vpn_server');
+                $order = 10;
+                foreach ($servers['result'] as $server) {
+                    if (empty($server['name'])) continue;
+                    $vpnServer->AddCommand_json('vpn_server_item', $order, array(), array('id' => $server['name'], 'name' => Free_Refresh::vpnServerName($server['name'])));
+                    $order += 2;
+                }
+                Free_Refresh::refresh_vpn_server($vpnServer, self::$Free_API);
+            }
+        } else {
+            log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . __('Serveur VPN non disponible', __FILE__) . ' ───▶︎ ' . (__('Pas de création de l\'équipement', __FILE__)) . ':/fg:');
+        }
+        log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
+        // VPN Client : état de la connexion de la box à un VPN externe
+        log::add(Freebox_OS::LOG_EQ, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: ' . __('VPN Client', __FILE__) . ' ──');
+        $status = self::$Free_API->universal_get('universalAPI', null, null, 'vpn_client/status', true, true, true);
+        if (is_array($status) && !empty($status['success'])) {
+            $vpnClient = Freebox_OS::AddEqLogic_json('vpn_client');
+            if (is_object($vpnClient)) {
+                $vpnClient->AddCommand_json('vpn_client');
+                Free_Refresh::refresh_vpn_client($vpnClient, self::$Free_API);
+            }
+        } else {
+            log::add(Freebox_OS::LOG_EQ, 'debug', '|:fg-warning: ───▶︎ ' . __('Client VPN non disponible', __FILE__) . ' ───▶︎ ' . (__('Pas de création de l\'équipement', __FILE__)) . ':/fg:');
+        }
+        log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
+    }
     private static function createEq_VM($logicalinfo)
     {
         log::add(Freebox_OS::LOG_EQ, 'debug', '| ──────▶︎ :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['VMName'] . ' ──');
@@ -1342,7 +1387,7 @@ class Free_CreateEq
             return '';
         }
         try {
-            $http = new com_http('http://' . $serveur . $iconPath);
+            $http = Free_API::http(Free_API::baseUrl() . $iconPath);
             $content = $http->exec(10, 2);
         } catch (Exception $e) {
             log::add(Freebox_OS::$logCreate, 'debug', '| [Download Icon] ' . $iconPath . ' : ' . $e->getMessage());

@@ -1,0 +1,142 @@
+{
+    // Commandes de l'équipement Client VPN (vpn_client/status), créées dans cet ordre par Freebox_OS::AddCommand_json.
+    // Voir core/config/json/cmd/phone.json pour la description de chaque clé.
+    // Lecture seule : aucune commande action (API marquée instable, pas encore utilisée en HTTPS par le plugin).
+    "commands": [
+        // Client VPN activé sur la box, ordre 0
+        {
+            "name": "{{Client VPN activé}}",
+            "logicalId": "enabled",
+            "type": "info",
+            "subtype": "binary",
+            "historized": true,
+            "display": {
+                "icon": "fas fa-power-off"
+            },
+            "configuration": {
+                "repeat": false
+            },
+            "freebox": {
+                "order": 0
+            }
+        },
+        // État : code de la box (waiting_wan, going_up, up, going_down, down), traduit sur le widget
+        {
+            "name": "{{État de la connexion}}",
+            "logicalId": "state",
+            "type": "info",
+            "subtype": "string",
+            "display": {
+                "icon": "fas fa-plug"
+            },
+            "configuration": {
+                "repeat": false
+            },
+            "freebox": {}
+        },
+        // Nom (description) de la configuration active
+        {
+            "name": "{{Configuration active}}",
+            "logicalId": "active_vpn_description",
+            "type": "info",
+            "subtype": "string",
+            "display": {
+                "icon": "fas fa-file-alt"
+            },
+            "configuration": {
+                "repeat": false
+            },
+            "freebox": {}
+        },
+        // Type de la configuration active : pptp, openvpn, wireguard
+        {
+            "name": "{{Type de VPN}}",
+            "logicalId": "type",
+            "type": "info",
+            "subtype": "string",
+            "display": {
+                "icon": "fas fa-tag"
+            },
+            "configuration": {
+                "repeat": false
+            },
+            "freebox": {}
+        },
+        // Adresse IPv4 attribuée par le VPN (IPv4.ip_mask.ip), vide si déconnecté
+        {
+            "name": "{{Adresse IP VPN}}",
+            "logicalId": "ip",
+            "type": "info",
+            "subtype": "string",
+            "display": {
+                "icon": "fas fa-network-wired"
+            },
+            "configuration": {
+                "repeat": false
+            },
+            "freebox": {}
+        },
+        // Débit descendant (stats.rate_down, converti en ko/s)
+        {
+            "name": "{{Débit descendant}}",
+            "logicalId": "rate_down",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "ko/s",
+            "historized": true,
+            "display": {
+                "icon": "fas fa-arrow-down icon_green"
+            },
+            "configuration": {
+                "repeat": false
+            },
+            "freebox": {}
+        },
+        // Débit montant (stats.rate_up, converti en ko/s)
+        {
+            "name": "{{Débit montant}}",
+            "logicalId": "rate_up",
+            "type": "info",
+            "subtype": "numeric",
+            "template": "core::line",
+            "unit": "ko/s",
+            "historized": true,
+            "display": {
+                "icon": "fas fa-arrow-up icon_blue"
+            },
+            "configuration": {
+                "repeat": false
+            },
+            "freebox": {}
+        },
+        // Date de la dernière connexion réussie (last_up), vide si jamais
+        {
+            "name": "{{Dernière connexion}}",
+            "logicalId": "last_up",
+            "type": "info",
+            "subtype": "string",
+            "display": {
+                "icon": "far fa-clock"
+            },
+            "configuration": {
+                "repeat": false
+            },
+            "freebox": {}
+        },
+        // Dernière erreur : code de la box (none, authentication_failed, connect_timeout...), traduit sur le widget
+        {
+            "name": "{{Dernière erreur}}",
+            "logicalId": "last_error",
+            "type": "info",
+            "subtype": "string",
+            "display": {
+                "icon": "fas fa-exclamation-triangle"
+            },
+            "configuration": {
+                "repeat": false
+            },
+            "freebox": {}
+        },
+    ],
+}
