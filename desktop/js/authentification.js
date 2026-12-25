@@ -134,10 +134,10 @@ $('.bt_FreeboxOS_Room').on('click', function () {
 $('.bt_FreeboxOS_Save_room').on('click', function () {
     checkvalue = $('.checkbox_freeboxTiles:checked').val();
     if (checkvalue == null) {
-        logs('info', "───▶︎ :fg-info:Cron Global Titles ::/fg: NOK");
+        logs('info', "───▶︎ :fg-info:Cron Global Titles ::/fg: " + okNok(false));
         cron_tiles = '0';
     } else {
-        logs('info', "───▶︎ :fg-info:Cron Global Titles ::/fg: OK:");
+        logs('info', "───▶︎ :fg-info:Cron Global Titles ::/fg: " + okNok(true));
         cron_tiles = '1';
     };
     console.log('CRON TILES : ' + cron_tiles)
@@ -436,7 +436,7 @@ function GetSetting() {
             $('#sel_object_default').val(data.result.Categorie);
             logs('info', "───▶︎ :fg-info:{{Objet par défaut}} ::/fg: " + data.result.Categorie);
             $('#checkbox_freeboxAirmedia').prop('checked', data.result.Airmedia == 1);
-            logs('info', "───▶︎ :fg-info:{{Création de l'équipement Air Média}} ::/fg: " + (data.result.Airmedia == 1 ? 'OK' : 'NOK'));
+            logs('info', "───▶︎ :fg-info:{{Création de l'équipement Air Média}} ::/fg: " + okNok(data.result.Airmedia == 1));
             logs('info', "───▶︎ :fg-info:{{Version API Freebox}} ::/fg: " + data.result.API);     
             $('#input_API').val(data.result.API);
 
@@ -489,11 +489,11 @@ function GetSettingTiles() {
         },
         success: function (data) {
             if (data.result.CronTiles == 0) {
-                logs('info', "───▶︎ :fg-warning:Cron Global Titles ACTIVATION ::/fg: NOK");
+                logs('info', "───▶︎ :fg-warning:Cron Global Titles ACTIVATION ::/fg: " + okNok(false));
                 console.log('Cron Global Titles ACTIVATION - FALSE - : ' + data.result.CronTiles);
                 $('.checkbox_freeboxTiles').prop('checked', false);
             } else {
-                logs('info', "───▶︎ :fg-info:Cron Global Titles ACTIVATION ::/fg: OK");
+                logs('info', "───▶︎ :fg-info:Cron Global Titles ACTIVATION ::/fg: " + okNok(true));
                 console.log('Cron Global Titles ACTIVATION - TRUE - : ' + data.result.CronTiles);
                 $('.checkbox_freeboxTiles').prop('checked',true);
             };
@@ -559,7 +559,7 @@ function GetHttps() {
             if (data.result.https == 1) {
                 TestHttps();
             }
-            logs('info', "───▶︎ :fg-info:{{Connexion sécurisée}} ::/fg: " + (data.result.https == 1 ? 'OK' : 'NOK'));
+            logs('info', "───▶︎ :fg-info:{{Connexion sécurisée}} ::/fg: " + okNok(data.result.https == 1));
         }
     });
 }
@@ -599,9 +599,31 @@ function showHttpsResult(result) {
     var message = result.success ? '{{Connexion sécurisée OK : certificat de la Freebox vérifié}}' : '{{Connexion sécurisée impossible}} : ' + result.error + (result.hint ? '<br>' + result.hint : '');
     $('#httpsResult').removeClass('alert-success alert-danger').addClass(result.success ? 'alert-success' : 'alert-danger').html(message).show();
     $.each(['url', 'subject', 'issuer', 'expire', 'box_model', 'time'], function (i, key) {
-        $('#table_https .https_' + key).text(result[key] || '-');
+        var cell = $('#table_https .https_' + key);
+        // Adresse testée et certificat : domaine d accès à distance et IP masqués, oeil pour les afficher
+        if ((key === 'url' || key === 'subject') && result[key] && httpsMask(result[key]) !== result[key]) {
+            cell.empty().append(httpsSecret(result[key]));
+        } else {
+            cell.text(result[key] || '-');
+        }
     });
     $('#table_https').show();
+}
+
+// Données sensibles de la connexion sécurisée : domaine xxx.fbxos.fr / xxx.freeboxos.fr et adresse IP (3 premiers nombres)
+function httpsMask(_text) {
+    return String(_text).replace(/[a-z0-9-]+\.(fbxos|freeboxos)\.fr(:\d+)?/gi, '***.$1.fr').replace(/\b(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}\b/g, '$1.x');
+}
+
+function httpsSecret(_text) {
+    var text = $('<span>').text(httpsMask(_text));
+    var icon = $('<i class="fas fa-eye cursor" style="margin-left:6px;">').attr('title', '{{Afficher}}');
+    icon.on('click', function () {
+        var show = icon.hasClass('fa-eye');
+        icon.toggleClass('fa-eye', !show).toggleClass('fa-eye-slash', show).attr('title', show ? '{{Masquer}}' : '{{Afficher}}');
+        text.text(show ? _text : httpsMask(_text));
+    });
+    return $('<span>').append(text, icon);
 }
 
 function TestHttps() {
@@ -624,7 +646,7 @@ function TestHttps() {
                 jeedomUtils.showAlert({ message: data.result, level: 'danger' });
                 return;
             }
-            logs('info', "───▶︎ :fg-info:{{Test de la connexion sécurisée}} ::/fg: " + (data.result.success ? 'OK' : 'NOK ' + data.result.error));
+            logs('info', "───▶︎ :fg-info:{{Test de la connexion sécurisée}} ::/fg: " + okNok(data.result.success) + (data.result.success ? '' : ' ' + data.result.error));
             showHttpsResult(data.result);
         }
     });
@@ -752,7 +774,7 @@ function GetSessionData(auto) {
 
                 if (showRightsSummary(permissions)) {
                     stopRightsAutoCheck();
-                    logs('info', "───▶︎ :fg-info:{{Les droits sont}}:/fg: OK");
+                    logs('info', "───▶︎ :fg-info:{{Les droits sont}}:/fg: " + okNok(true));
                     $('.textFreebox').show();
                     $('.bt_FreeboxOS_Next').show();
                     $('.bt_FreeboxOS_Previous').show();
@@ -886,9 +908,9 @@ function getBox(type) {
                 } else {
                     funPrev()
                 }
-                logs('info', "───▶︎ :fg-info:{{Compatibilité avec la partie domotique}} ::/fg: NOK");
+                logs('info', "───▶︎ :fg-info:{{Compatibilité avec la partie domotique}} ::/fg: " + okNok(false));
             } else {
-                logs('info', "───▶︎ :fg-info:{{Compatibilité avec la partie domotique}} ::/fg: OK");
+                logs('info', "───▶︎ :fg-info:{{Compatibilité avec la partie domotique}} ::/fg: " + okNok(true));
                 //SearchTile_room();
             }
         }
@@ -1011,6 +1033,11 @@ function funPrev() {
             progress(100);
             break;
     }
+}
+
+// OK (vert) / NOK (rouge) dans les logs, comme Free_API::okNok côté PHP
+function okNok(ok) {
+    return ok ? ':fg-success:OK:/fg:' : ':fg-danger:NOK:/fg:';
 }
 
 function logs(loglevel, logText) {

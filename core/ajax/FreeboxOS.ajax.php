@@ -5,7 +5,7 @@ try {
 	include_file('core', 'authentification', 'php');
 	// Actions de lecture (fenêtre outil réseau ouverte depuis le widget) : tout utilisateur connecté ayant les droits sur l'équipement.
 	// Toutes les autres actions (scans, modifications, réglages) : administrateur uniquement.
-	$readActions = array('HostInfo', 'PortForwarding', 'GetPlanning', 'ParentalRules', 'DMZ', 'Incoming', 'Traffic');
+	$readActions = array('HostInfo', 'PortForwarding', 'GetPlanning', 'ParentalRules', 'DMZ', 'Incoming', 'Traffic', 'Contacts');
 	$isAdmin = isConnect('admin');
 	if (!isConnect() || (!$isAdmin && !in_array(init('action'), $readActions, true))) {
 		throw new Exception(__('401 - Accès non autorisé', __FILE__));
@@ -189,6 +189,51 @@ try {
 			});
 			ajax::success($services);
 			break;
+		case 'Contacts':
+		case 'AddContact':
+		case 'DeleteContact':
+			// Fenêtre "Contacts" (desktop/modal/contacts.php) ouverte depuis le widget Téléphone ; id = équipement Téléphone
+			// Lecture : tout utilisateur ayant les droits sur l'équipement ; ajout et suppression : administrateur uniquement ($readActions)
+			$phone = eqLogic::byId(init('id'));
+			if (!is_object($phone) || $phone->getEqType_name() != 'Freebox_OS' || $phone->getLogicalId() != 'phone' || (!$isAdmin && !$phone->hasRight('r'))) {
+				throw new Exception(__('401 - Accès non autorisé', __FILE__));
+			}
+			$Free_API = new Free_API();
+			$Free_API->eqName = $phone->getName();
+			if (init('action') == 'AddContact') {
+				$first = trim((string) init('first_name'));
+				$last = trim((string) init('last_name'));
+				$company = trim((string) init('company'));
+				$number = str_replace(array(' ', '.', '-', '(', ')'), '', trim((string) init('number')));
+				if ($first === '' && $last === '' && $company === '') {
+					throw new Exception(__('Saisir le prénom, le nom ou la société du contact', __FILE__));
+				}
+				if ($number !== '' && !preg_match('/^\+?[0-9]{2,20}$/', $number)) {
+					throw new Exception(__('Numéro de téléphone invalide', __FILE__) . ' : ' . init('number'));
+				}
+				$result = $Free_API->contacts('POST', array('first_name' => $first, 'last_name' => $last, 'company' => $company, 'number' => $number, 'type' => init('type')));
+				if (!is_int($result)) {
+					throw new Exception($result);
+				}
+			} elseif (init('action') == 'DeleteContact') {
+				if ($Free_API->contacts('DELETE', (int) init('contact')) !== true) {
+					throw new Exception(__('La Freebox a refusé la suppression du contact', __FILE__) . ' (' . __('voir le log du plugin', __FILE__) . ')');
+				}
+			}
+			// Liste relue sur la box, commandes "Nb Contacts" et "Liste des contacts" mises à jour
+			$contacts = Free_Refresh::refresh_phone_contacts($phone, $Free_API);
+			if ($contacts === false) {
+				// Commandes Contacts absentes ou droit noté refusé : liste lue quand même (droit accordé depuis, ou message d'erreur)
+				$contacts = $Free_API->contacts('GET');
+			}
+			if ($contacts === 'insufficient_rights') {
+				throw new Exception(__('Droit "Accès aux contacts" non accordé à l\'application dans Freebox OS', __FILE__));
+			}
+			if (!is_array($contacts)) {
+				throw new Exception(__('Contacts non disponibles (voir le log du plugin)', __FILE__));
+			}
+			ajax::success(Free_Refresh::contactsSort($contacts));
+			break;
 		case 'DMZ':
 			// DMZ de la box (fenêtre outil réseau) : lecture pour tout utilisateur ayant les droits sur l'appareil
 			$getCmd(init('id'));
@@ -243,14 +288,14 @@ try {
 				$ipv6[] = $cmd->getConfiguration('IPV6');
 			}
 			$connection = '';
+			$ssid = '';
 			$accessPoint = $host['access_point'] ?? array();
 			if (($accessPoint['connectivity_type'] ?? '') == 'wifi') {
 				$wifi = $accessPoint['wifi_information'] ?? array();
 				$bands = array('2d4g' => '2,4 GHz', '5g' => '5 GHz', '6g' => '6 GHz', '60g' => '60 GHz');
 				$details = array();
-				if (!empty($wifi['ssid'])) {
-					$details[] = $wifi['ssid'];
-				}
+				// Nom du réseau Wifi (SSID) renvoyé à part : masqué dans la fenêtre, oeil pour l'afficher
+				$ssid = $wifi['ssid'] ?? '';
 				if (!empty($wifi['band'])) {
 					$details[] = $bands[$wifi['band']] ?? $wifi['band'];
 				}
@@ -410,6 +455,7 @@ try {
 				'ipv4' => $ipv4,
 				'ipv6' => $ipv6,
 				'connection' => $connection,
+				'ssid' => $ssid,
 				'traffic' => $traffic,
 				// Profil de contrôle parental : réponse de la box, sinon configuration "control_parental" de la commande
 				'host_types' => $hostTypes,
@@ -581,7 +627,7 @@ try {
 				throw new Exception(__('Planning envoyé invalide', __FILE__));
 			}
 			$new = array_values($new);
-			log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ [' . __('Planning', __FILE__) . '] ::/fg: ' . $type . ' - ' . $eqLogic->getName());
+			Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ [' . __('Planning', __FILE__) . '] ::/fg: ' . $type . ' - ' . $eqLogic->getName());
 			// Envoi centralisé dans Free_Update (update_wifi / update_download / update_LCD), suivi de la mise à jour des commandes
 			$ok = Free_Update::UpdateAction('planning', 'action', null, $eqLogic, array('mapping' => $new), null);
 			if ($ok !== true) {
@@ -727,6 +773,10 @@ try {
 			Free_CreateEq::createEq('parental');
 			ajax::success(true);
 			break;
+		case 'ResetDisplay':
+			// Page du plugin (administrateur) : affichage des équipements standards et de leurs commandes repris des fichiers JSON, sans requête vers la box
+			ajax::success(Freebox_OS::resetDisplay());
+			break;
 		case 'SearchDebugTile':
 			Free_CreateTil::createTil('Tiles_debug');
 			ajax::success(true);
@@ -737,7 +787,7 @@ try {
 			try {
 				$pieces = Free_CreateTil::createTil('Tiles_group');
 			} catch (Throwable $e) {
-				log::add('Freebox_OS', 'warning', __('Liste des pièces indisponible', __FILE__) . ' : ' . $e->getMessage());
+				Free_API::log('Freebox_OS', 'warning', __('Liste des pièces indisponible', __FILE__) . ' : ' . $e->getMessage());
 				$pieces = array();
 			}
 			$config = config::byKey('FREEBOX_PIECE', 'Freebox_OS', array());
@@ -876,7 +926,7 @@ try {
 				if (!$test['success']) {
 					config::save('FREEBOX_HTTPS', 0, 'Freebox_OS');
 					$httpsOff = $test['error'] . ($test['hint'] != '' ? ' - ' . $test['hint'] : '');
-					log::add('Freebox_OS', 'warning', __('Connexion sécurisée (HTTPS) désactivée, la Freebox ne répond pas en HTTPS avec cette adresse', __FILE__) . ' : ' . $httpsOff);
+					Free_API::log('Freebox_OS', 'warning', __('Connexion sécurisée (HTTPS) désactivée, la Freebox ne répond pas en HTTPS avec cette adresse', __FILE__) . ' : ' . $httpsOff);
 				}
 			}
 			ajax::success(array('https_off' => $httpsOff));
@@ -902,7 +952,7 @@ try {
 			}
 			$changed = (Free_API::isHttps() !== $enable);
 			config::save('FREEBOX_HTTPS', $enable ? 1 : 0, 'Freebox_OS');
-			log::add('Freebox_OS', 'info', '───▶︎ ' . __('Connexion sécurisée (HTTPS)', __FILE__) . ' : ' . ($enable ? __('activée', __FILE__) : __('désactivée', __FILE__)));
+			Free_API::log('Freebox_OS', 'info', '───▶︎ ' . __('Connexion sécurisée (HTTPS)', __FILE__) . ' : ' . ($enable ? __('activée', __FILE__) : __('désactivée', __FILE__)));
 			// Démon relancé pour rouvrir le WebSocket avec le nouveau protocole
 			$restart = false;
 			if ($changed && Freebox_OS::deamon_info()['state'] == 'ok') {
@@ -1014,7 +1064,7 @@ try {
 			if (!in_array($loglevel, ['debug', 'info', 'warning', 'error'], true)) {
 				$loglevel = 'info';
 			}
-			log::add('Freebox_OS', $loglevel, init('logsText'));
+			Free_API::log('Freebox_OS', $loglevel, init('logsText'));
 			ajax::success();
 			break;
 	}

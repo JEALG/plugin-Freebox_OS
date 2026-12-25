@@ -335,6 +335,35 @@ $readOnly = !isConnect('admin');
         }, '{{IP fixe}} : {{modification enregistrée}}', confirm);
     });
 
+    // Données sensibles (ex. nom du réseau Wifi) : 3 premiers caractères puis *, oeil pour afficher ou masquer le texte complet
+    function secretMask(_text) {
+        _text = String(_text);
+        return _text.substr(0, 3) + new Array(Math.max(_text.length - 3, 3) + 1).join('*');
+    }
+
+    // Adresse MAC : 3 premiers octets gardés (fabricant), les 3 suivants masqués
+    function macMask(_text) {
+        _text = String(_text).trim();
+        var masked = _text.replace(/([0-9a-f]{2}[:-]){2}[0-9a-f]{2}$/i, '**:**:**');
+        // Autre format (sans séparateur...) : même masque que le nom du réseau Wifi
+        return masked !== _text ? masked : secretMask(_text);
+    }
+
+    // _mac : masque et libellés de l'oeil pour une adresse MAC (sinon nom, ex. réseau Wifi)
+    function secretField(_text, _mac) {
+        var mask = _mac ? macMask : secretMask;
+        var showTitle = _mac ? '{{Afficher}}' : '{{Afficher le nom complet}}';
+        var hideTitle = _mac ? '{{Masquer}}' : '{{Masquer le nom}}';
+        var text = $('<span>').text(mask(_text));
+        var icon = $('<i class="fas fa-eye cursor" style="margin-left:6px;">').attr('title', showTitle);
+        icon.on('click', function() {
+            var show = icon.hasClass('fa-eye');
+            icon.toggleClass('fa-eye', !show).toggleClass('fa-eye-slash', show).attr('title', show ? hideTitle : showTitle);
+            text.text(show ? _text : mask(_text));
+        });
+        return $('<span>').append(text, icon);
+    }
+
     function fillHostInfo(_info) {
         hostInfoData = _info;
         var rows = [
@@ -347,10 +376,12 @@ $readOnly = !isConnect('admin');
             // Catégorie du type : nom traduit par le plugin (Free_Refresh::networkTypesInfo)
             ['{{Catégorie}}', _info.host_category ? $('<span>').append(_info.host_category_icon ? $('<i>').addClass(_info.host_category_icon).css('margin-right', '6px') : '', document.createTextNode(_info.host_category)) : ''],
             // Wake on LAN à côté de l'adresse MAC qu'il utilise
-            ['{{Adresse MAC}}', _info.mac],
+            // Adresse MAC masquée par défaut, oeil pour l'afficher
+            ['{{Adresse MAC}}', _info.mac ? secretField(_info.mac, true) : _info.mac],
             ['{{Wake on LAN}}', wakeOnLanControl()],
             ['{{Fabricant}}', _info.vendor],
-            ['{{Connexion}}', _info.connection],
+            // Nom du réseau Wifi (SSID) masqué, oeil pour l'afficher
+            ['{{Connexion}}', _info.ssid ? $('<span>').append(document.createTextNode(_info.connection + ' - '), secretField(_info.ssid)) : _info.connection],
             ['{{Contrôle parental}}', parentalSelect(_info)],
             ['{{Première activité}}', _info.first_activity],
             ['{{Dernière activité}}', _info.last_activity],

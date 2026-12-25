@@ -180,7 +180,7 @@ $boxInfo = array(
 
 // Log : résumé de la santé à l'ouverture de la fenêtre
 log::add('Freebox_OS', 'debug', '┌── :fg-success:' . __('Santé', __FILE__) . ':/fg: ──');
-log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . __('Démon', __FILE__) . ' ::/fg: ' . ($deamonOk ? 'OK' : 'NOK'));
+log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . __('Démon', __FILE__) . ' ::/fg: ' . Free_API::okNok($deamonOk));
 log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . __('Équipements', __FILE__) . ' ::/fg: ' . $counts['total'] . ' - OK : ' . $counts['ok'] . ' - NOK : ' . $counts['nok'] . ' - ' . __('Désactivés', __FILE__) . ' : ' . $counts['disabled'] . ' - ' . __('Batterie faible', __FILE__) . ' : ' . $counts['battery']);
 if (count($nokNames) > 0) {
 	log::add('Freebox_OS', 'debug', '| :fg-warning:───▶︎ ' . __('Équipements NOK', __FILE__) . ' ::/fg: ' . implode(', ', $nokNames));

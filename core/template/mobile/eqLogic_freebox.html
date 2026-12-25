@@ -120,6 +120,39 @@
 					go();
 				}
 			};
+			// Données sensibles (option secret, ex. nom du réseau Wifi) : 3 premiers caractères puis *, oeil pour afficher ou masquer le texte complet
+			var mask = function(text) {
+				text = String(text);
+				return text.substr(0, 3) + new Array(Math.max(text.length - 3, 3) + 1).join('*');
+			};
+			var secret = function(text) {
+				var span = el('span', 'fbx-secret', mask(text));
+				span.setAttribute('data-full', text);
+				return span;
+			};
+			// Oeil : petit bouton du titre de la partie (comme les outils), jamais grisé (data-keep), ouvert à tous (affichage seulement)
+			var eye = function(box) {
+				var button = el('button', 'btn btn-default btn-xs fbx-tool');
+				button.type = 'button';
+				button.setAttribute('data-role', 'none');
+				button.setAttribute('data-keep', '1');
+				var icon = el('i', 'fas fa-eye');
+				button.appendChild(icon);
+				button.title = T.showSecret || '';
+				button.addEventListener('click', function(event) {
+					event.stopPropagation();
+					var show = icon.classList.contains('fa-eye');
+					icon.classList.toggle('fa-eye', !show);
+					icon.classList.toggle('fa-eye-slash', show);
+					button.title = (show ? T.hideSecret : T.showSecret) || '';
+					box.classList.toggle('fbx-shown', show);
+					box.querySelectorAll('.fbx-secret').forEach(function(span) {
+						var full = span.getAttribute('data-full') || '';
+						span.textContent = (show || full === '') ? full : mask(full);
+					});
+				});
+				return button;
+			};
 			var label = function(item) {
 				var span = el('span');
 				if (item.icon) span.innerHTML = '<i class="' + item.icon + '"></i>';
@@ -143,7 +176,7 @@
 						if (item.stats.trend) stats.appendChild(el('i', item.stats.trend + ' fbx-trend')); // tendance : monte, descend ou stable
 						row.appendChild(stats);
 					}
-					var value = el('span');
+					var value = el('span', item.secret ? 'fbx-secret' : '');
 					row.appendChild(value);
 					box.appendChild(row);
 					var bar = null;
@@ -154,7 +187,13 @@
 					}
 					var paint = function() {
 						var content = join(item.parts, item.sep);
-						value.textContent = content;
+						if (item.secret) {
+							// Valeur masquée (ex. adresses IP), affichée en entier si l'oeil de la partie est ouvert
+							value.setAttribute('data-full', content);
+							value.textContent = (content === '' || box.classList.contains('fbx-shown')) ? content : mask(content);
+						} else {
+							value.textContent = content;
+						}
 						var alert = item.parts.some(function(part) { return part.alert !== undefined && get(part.ref) === String(part.alert); });
 						value.classList.toggle('fbx-alert', alert);
 						var hidden = (item.hideEmpty && content === '') || (item.hideZero && number(item.parts[0].ref) === 0);
@@ -437,7 +476,7 @@
 						button.type = 'button';
 						button.setAttribute('data-role', 'none');
 						button.innerHTML = '<i class="' + entry.icon + '"></i> ';
-						button.appendChild(document.createTextNode(entry.label));
+						button.appendChild(entry.secret ? secret(entry.label) : document.createTextNode(entry.label));
 						lock(button);
 						// Option when : bouton grisé tant que l'info liée ne vaut pas un des états attendus (état vide : bouton actif)
 						if (entry.when) {
@@ -793,6 +832,17 @@
 					};
 					paintOff();
 					watch(section.off.ref, paintOff);
+				}
+				// Données masquées (option secret, ex. noms des réseaux WPS) : oeil sur la ligne du titre de la partie (ex. WPS)
+				if (box.querySelector('.fbx-secret')) {
+					var head = box.querySelector('.fbx-title');
+					if (!head) {
+						head = el('div', 'fbx-title');
+						head.appendChild(el('span', 'fbx-muted', ''));
+						head.appendChild(el('span'));
+						box.insertBefore(head, box.firstChild);
+					}
+					head.lastChild.appendChild(eye(box));
 				}
 				body.appendChild(box);
 			});

@@ -24,18 +24,22 @@ class Free_CreateTil
     public static function createTil($create = 'default')
     {
         // Recherche domotique : détails dans le log Freebox_OS::LOG_TILES (création des équipements et des commandes comprise), début et fin dans le log du plugin
-        log::add('Freebox_OS', 'info', '┌── ' . __('Recherche des équipements domotique', __FILE__) . ' (' . $create . ') : ' . __('détails dans le log', __FILE__) . ' ' . Freebox_OS::LOG_TILES);
+        Free_API::log('Freebox_OS', 'info', '┌── ' . __('Recherche des équipements domotique', __FILE__) . ' (' . $create . ') : ' . __('détails dans le log', __FILE__) . ' ' . Freebox_OS::LOG_TILES);
         $previousLog = Freebox_OS::$logCreate;
         Freebox_OS::$logCreate = Freebox_OS::LOG_TILES;
         try {
             return self::createTil_run($create);
         } finally {
             Freebox_OS::$logCreate = $previousLog;
-            log::add('Freebox_OS', 'info', '└── ' . __('Fin de la recherche des équipements domotique', __FILE__) . ' (' . $create . ')');
+            Free_API::log('Freebox_OS', 'info', '└── ' . __('Fin de la recherche des équipements domotique', __FILE__) . ' (' . $create . ')');
         }
     }
     private static function createTil_run($create)
     {
+        // Droit "home" (Gestion de l'alarme et maison connectée) : aucune création domotique sans ce droit (contrôle du type de box et réglage du cron toujours faits)
+        if ($create !== 'box' && $create !== 'SetSettingTiles' && !Free_API::rightAllowsCreate('home', __('Domotique', __FILE__), Freebox_OS::LOG_TILES)) {
+            return;
+        }
         // Préfixe des templates du core, transmis à toutes les fonctions de création : seul endroit à modifier
         $templatecore_V4 = 'core::';
         $date = time();
@@ -44,7 +48,7 @@ class Free_CreateTil
             Free_CreateEq::createEq('box');
         }
         $Type_box = config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS');
-        log::add(Freebox_OS::LOG_TILES, 'debug', '───▶︎ Type de box compatible Tiles ? : [  ' . $Type_box . '  ]');
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '───▶︎ Type de box compatible Tiles ? : [  ' . $Type_box . '  ]');
         $Free_API = new Free_API();
         if ($Type_box == 'OK' || $create == "box") {
             $logicalinfo = Freebox_OS::getlogicalinfo();
@@ -87,10 +91,10 @@ class Free_CreateTil
                 $Type_box = config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS');
             }
             if ($Type_box === 'OK') {
-                log::add(Freebox_OS::LOG_TILES, 'debug', '───▶︎ ' . (__('Votre Box prend en charge cette fonctionnalité de', __FILE__)) . ' Tiles,' . (__('merci de relancer le scan', __FILE__)));
+                Free_API::log(Freebox_OS::LOG_TILES, 'debug', '───▶︎ ' . (__('Votre Box prend en charge cette fonctionnalité de', __FILE__)) . ' Tiles,' . (__('merci de relancer le scan', __FILE__)));
             } else {
                 Freebox_OS::DisableEqLogic(null, true);
-                log::add(Freebox_OS::LOG_TILES, 'error', 'KO - ' . (__('Votre Box ne prend pas en charge cette fonctionnalité de ', __FILE__)) . ' Tiles');
+                Free_API::log(Freebox_OS::LOG_TILES, 'error', 'KO - ' . (__('Votre Box ne prend pas en charge cette fonctionnalité de ', __FILE__)) . ' Tiles');
             }
             return;
         }
@@ -114,7 +118,7 @@ class Free_CreateTil
             $defaultRoom = intval(config::byKey('defaultParentObject', "Freebox_OS", '', true));
             $url = explode('@', explode('://', init('url'))[1]);
             $room = init('room');
-            log::add(Freebox_OS::LOG_TILES, 'debug', '┌───────── ' . (__('Création de la caméra', __FILE__)) . ' : ' . init('name'));
+            Free_API::log(Freebox_OS::LOG_TILES, 'debug', '┌───────── ' . (__('Création de la caméra', __FILE__)) . ' : ' . init('name'));
             $username = explode(':', $url[0])[0];
             $password = explode(':', $url[0])[1];
 
@@ -134,7 +138,7 @@ class Free_CreateTil
             $EqLogic->setconfiguration("protocole", "http");
             $EqLogic->setconfiguration("ip", $ip);
             $EqLogic->setconfiguration("port", $port);
-            log::add(Freebox_OS::LOG_TILES, 'debug', '│ IP : ' . $ip . ' - Port : ' . $port);
+            Free_API::log(Freebox_OS::LOG_TILES, 'debug', '│ IP : ' . $ip . ' - Port : ' . $port);
             $EqLogic->setconfiguration("username", $username);
             $EqLogic->setconfiguration("password", $password);
             $EqLogic->setconfiguration("videoFramerate", 15);
@@ -144,7 +148,7 @@ class Free_CreateTil
             $URLrtsp = str_replace($username, "#username#", $URLrtsp);
             $URLrtsp = str_replace($password, "#password#", $URLrtsp);
             $EqLogic->setconfiguration('cameraStreamAccessUrl', $URLrtsp);
-            log::add(Freebox_OS::LOG_TILES, 'debug', '│ URL du flux : ' . $URLrtsp);
+            Free_API::log(Freebox_OS::LOG_TILES, 'debug', '│ URL du flux : ' . $URLrtsp);
             $EqLogic->save();
         }
         // Changement URL
@@ -155,23 +159,23 @@ class Free_CreateTil
         $EqLogic->setconfiguration('cameraStreamAccessUrl', $URLrtsp);
         $rtsp = 0; // 0 = désactiver - 1 = activer
         $EqLogic->setconfiguration("streamRTSP", $rtsp);
-        log::add(Freebox_OS::LOG_TILES, 'debug', '│ Stream du flux RTSP: ' . $rtsp);
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '│ Stream du flux RTSP: ' . $rtsp);
         if ($rtsp == 1) {
-            //log::add(Freebox_OS::LOG_TILES, 'debug', '│ Test 1 : ' . $URLrtsp);
+            //Free_API::log(Freebox_OS::LOG_TILES, 'debug', '│ Test 1 : ' . $URLrtsp);
             $urlStream = str_replace("stream.m3u8", "snapshot.cgi?size=4&quality=1", $URLrtsp);
-            log::add(Freebox_OS::LOG_TILES, 'debug', '│ URL du Stream : ' . $urlStream);
+            Free_API::log(Freebox_OS::LOG_TILES, 'debug', '│ URL du Stream : ' . $urlStream);
             $EqLogic->setconfiguration('urlStream', $urlStream);
             $URLrtsp = init('url');
             $URLrtsp = str_replace("http", "rtsp", $URLrtsp);
-            //log::add(Freebox_OS::LOG_TILES, 'debug', '│ Test 2 : ' . $URLrtsp);
+            //Free_API::log(Freebox_OS::LOG_TILES, 'debug', '│ Test 2 : ' . $URLrtsp);
             $URLrtsp = str_replace($username . ':' . $password . '@', "", $URLrtsp);
             $URLrtsp = str_replace($ip, "#ip#", $URLrtsp);
             $URLrtsp = str_replace("/img/stream.m3u8", "/live", $URLrtsp);
             $EqLogic->setconfiguration('cameraStreamAccessUrl', $URLrtsp);
-            log::add(Freebox_OS::LOG_TILES, 'debug', '│ Changement URL du flux en RSTP : ' . $URLrtsp);
+            Free_API::log(Freebox_OS::LOG_TILES, 'debug', '│ Changement URL du flux en RSTP : ' . $URLrtsp);
         }
         $EqLogic->save();
-        log::add(Freebox_OS::LOG_TILES, 'debug', '└────────────────────');
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '└────────────────────');
     }
 
     public static function createTil_Group($templatecore_V4)
@@ -188,7 +192,7 @@ class Free_CreateTil
             if ($group == "" || $group == null) continue;
             if (!in_array($group, $result_GP)) {
                 array_push($result_GP, $group);
-                log::add(Freebox_OS::LOG_TILES, 'debug', '───▶︎ Pièce : ' . $group);
+                Free_API::log(Freebox_OS::LOG_TILES, 'debug', '───▶︎ Pièce : ' . $group);
             }
         }
         return $result_GP;
@@ -196,14 +200,14 @@ class Free_CreateTil
 
     private static function createTil_homeadapters($Free_API, $logicalinfo, $templatecore_V4)
     {
-        log::add(Freebox_OS::LOG_TILES, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: ' . $logicalinfo['homeadaptersName'] . ' ──');
-        log::add(Freebox_OS::LOG_TILES, 'debug', '[WARNING] - ' . (__('Création équipement', __FILE__)) . ' : Home Adapters');
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: ' . $logicalinfo['homeadaptersName'] . ' ──');
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '[WARNING] - ' . (__('Création équipement', __FILE__)) . ' : Home Adapters');
         Freebox_OS::AddEqLogic($logicalinfo['homeadaptersName'], $logicalinfo['homeadaptersID'], 'default', false, null, null, null, '12 */12 * * *', null, null, 'tiles_SP');
-        log::add(Freebox_OS::LOG_TILES, 'debug', '[  OK  ] - ' . (__('Création équipement', __FILE__)) . ' : Home Adapters');
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', ' OK  ' . (__('Création équipement', __FILE__)) . ' : Home Adapters');
     }
     public static function createTil_homeadapters_SP($Free_API, $logicalinfo, $templatecore_V4)
     {
-        log::add(Freebox_OS::LOG_TILES, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: ' . $logicalinfo['homeadaptersName'] . ' ──');
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: ' . $logicalinfo['homeadaptersName'] . ' ──');
         $homeadapters = Freebox_OS::AddEqLogic($logicalinfo['homeadaptersName'], $logicalinfo['homeadaptersID'], 'default', false, null, null, null, '12 */12 * * *', null, null,  'tiles_SP');
         $result = $Free_API->universal_get('universalAPI', null, null, 'home/adapters');
         foreach ($result as $Equipement) {
@@ -221,23 +225,22 @@ class Free_CreateTil
                 //$homeadapters->checkAndUpdateCmd($Equipement['id'], $homeadapters_value);
             }
         }
-        log::add(Freebox_OS::LOG_TILES, 'debug', '└────────────────────');
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '└────────────────────');
     }
     private static function createTil_debug($Free_API, $logicalinfo, $templatecore_V4)
     {
         //log::remove('Freebox_OS');
-        log::add(Freebox_OS::LOG_TILES, 'debug', '[WARNING]');
-        log::add(Freebox_OS::LOG_TILES, 'debug', '[WARNING] - LOG DEBUG : ' . 'TILES / NODES');
-        log::add(Freebox_OS::LOG_TILES, 'debug', '[INFO] - Log pour debug : ' . 'nodes');
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '[WARNING]');
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '[WARNING] - LOG DEBUG : ' . 'TILES / NODES');
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '[INFO] - Log pour debug : ' . 'nodes');
         $Free_API->universal_get('universalAPI', null, null, 'home/nodes');
-        log::add(Freebox_OS::LOG_TILES, 'debug', '[INFO] - Log pour debug : ' . 'tiles');
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '[INFO] - Log pour debug : ' . 'tiles');
         $Free_API->universal_get('tiles');
-        log::add(Freebox_OS::LOG_TILES, 'debug', '[INFO] - Log pour debug : ' . 'caméras');
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '[INFO] - Log pour debug : ' . 'caméras');
         $Free_API->universal_get('universalAPI', null, null, 'camera');
-        log::add(Freebox_OS::LOG_TILES, 'debug', '[INFO] - Log pour debug : ' . 'home adapters');
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '[INFO] - Log pour debug : ' . 'home adapters');
         $Free_API->universal_get('universalAPI', null, null, 'home/adapters');
-        log::add(Freebox_OS::LOG_TILES, 'debug', '[  OK  ] - FIN LOG DEBUG : ' . 'TILES / NODES');
-        log::add(Freebox_OS::LOG_TILES, 'debug', '[  OK  ]');
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', ' OK  FIN LOG DEBUG : ' . 'TILES / NODES');
     }
     private static function createTil_Tiles($Free_API, $logicalinfo, $templatecore_V4)
     {
@@ -269,7 +272,7 @@ class Free_CreateTil
                         } else {
                             $_eq_action = null;
                         }
-                        log::add(Freebox_OS::LOG_TILES, 'debug', '┌── :fg-success:Début de création pour : ' . $Equipement['label'] . ' / ' . $_eq_action . ' / ' . $Equipement['id'] . ' :/fg: ──');
+                        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '┌── :fg-success:Début de création pour : ' . $Equipement['label'] . ' / ' . $_eq_action . ' / ' . $Equipement['id'] . ' :/fg: ──');
                     } else {
                         $_eq_category = false;
                     }
@@ -326,20 +329,20 @@ class Free_CreateTil
                     );
                     $Equipement['label'] = str_replace(array_keys($replace_device_type), $replace_device_type, $Equipement['label']);
                     if ($_eq_type != 'camera' && $boucle_num != 2) {
-                        log::add(Freebox_OS::LOG_TILES, 'debug', '┌── :fg-success:Début de création des commandes pour ::/fg: '  .  $Equipement['label'] . ' ──');
+                        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '┌── :fg-success:Début de création des commandes pour ::/fg: '  .  $Equipement['label'] . ' ──');
                         $Tile = Freebox_OS::AddEqLogic(($Equipement['label'] != '' ? $Equipement['label'] : $_eq_type), $_eq_node, $category, true, $_eq_type,  $_eq_action, null, $_autorefresh, $room, null, $eq_group);
                     } else {
-                        //log::add(Freebox_OS::LOG_TILES, 'debug', '[WARNING] - DEBUT CREATION : ' . $Equipement['label']);
+                        //Free_API::log(Freebox_OS::LOG_TILES, 'debug', '[WARNING] - DEBUT CREATION : ' . $Equipement['label']);
                         $Tile = Freebox_OS::AddEqLogic(($Equipement['label'] != '' ? $Equipement['label'] : $_eq_type), $_eq_node, $category, true, $_eq_type,  $_eq_action, null, $_autorefresh, $room, null, $eq_group);
                     }
 
                     $_eqLogic = null;
-                    log::add(Freebox_OS::LOG_TILES, 'debug', '┌── :fg-success:Début de création des commandes pour ::/fg: '  .  $Equipement['label'] . ' ──');
+                    Free_API::log(Freebox_OS::LOG_TILES, 'debug', '┌── :fg-success:Début de création des commandes pour ::/fg: '  .  $Equipement['label'] . ' ──');
                     $Setting_mouv_sensor = null;
                     foreach ($_eq_data as $Command) {
                         if ($boucle_num == 2) { // 
                             $_cmd_ep_id = $Command['id'];
-                            //log::add(Freebox_OS::LOG_TILES, 'debug', '| ───▶︎ Label : ' . $Command['label'] . ' - id : ' . $_cmd_ep_id . ' - name : ' . $Command['name'] . ' -- Access : ' . $Command['ui']['access'] . ' -- Type de Valeur : ' . $Command['value_type']);
+                            //Free_API::log(Freebox_OS::LOG_TILES, 'debug', '| ───▶︎ Label : ' . $Command['label'] . ' - id : ' . $_cmd_ep_id . ' - name : ' . $Command['name'] . ' -- Access : ' . $Command['ui']['access'] . ' -- Type de Valeur : ' . $Command['value_type']);
                         } else if ($boucle_num == 1) {
                             $_cmd_ep_id = $Command['ep_id'];
                         }
@@ -359,26 +362,26 @@ class Free_CreateTil
                                 $parameter['id'] = 'FreeboxCamera_' . $_eq_node;
                                 $parameter['room'] = $_eq_room;
                                 $parameter['url'] = $Command['value'];
-                                //log::add(Freebox_OS::LOG_TILES, 'debug', '[WARNING] - PARAMETRAGE POUR LES CAMERAS : ' . $parameter['name']);
-                                log::add(Freebox_OS::LOG_TILES, 'debug', '───▶︎ Caméra trouvée pour l\'équipement FREEBOX : ' . $parameter['name'] . ' -- Pièce : ' . $parameter['room']);
-                                log::add(Freebox_OS::LOG_TILES, 'debug', '───▶︎ Id : ' . $parameter['id']);
+                                //Free_API::log(Freebox_OS::LOG_TILES, 'debug', '[WARNING] - PARAMETRAGE POUR LES CAMERAS : ' . $parameter['name']);
+                                Free_API::log(Freebox_OS::LOG_TILES, 'debug', '───▶︎ Caméra trouvée pour l\'équipement FREEBOX : ' . $parameter['name'] . ' -- Pièce : ' . $parameter['room']);
+                                Free_API::log(Freebox_OS::LOG_TILES, 'debug', '───▶︎ Id : ' . $parameter['id']);
 
                                 $WebcamOK = false;
                                 foreach (eqLogic::byLogicalId($parameter['id'], 'camera', true) as $_eqLogic) {
                                     $WebcamOK = 1;
-                                    log::add(Freebox_OS::LOG_TILES, 'debug', '───▶︎ La caméra a déjà été créée ');
+                                    Free_API::log(Freebox_OS::LOG_TILES, 'debug', '───▶︎ La caméra a déjà été créée ');
                                 };
                                 if ($WebcamOK == false) {
                                     event::add('Freebox_OS::camera', json_encode($parameter));
                                     $WebcamOKAll = 1;
                                 }
-                                //log::add(Freebox_OS::LOG_TILES, 'debug', '[  OK  ] - FIN CREATION POUR LES CAMERAS');
+                                //Free_API::log(Freebox_OS::LOG_TILES, 'debug', '[  OK  ] - FIN CREATION POUR LES CAMERAS');
                                 continue;
                             }
 
                             if (!is_object($Tile)) continue;
                             $command['label'] = str_replace(array_keys($replace_device_type), $replace_device_type, $Command['label']);
-                            log::add(Freebox_OS::LOG_TILES, 'debug', '| :fg-info:───▶︎ Label ::/fg: ' . $Command['label'] . ' :fg-info:-- Name ::/fg: ' . $Command['name'] . ' :fg-info:-- Type (eq) ::/fg: ' . $_eq_type . ' :fg-info:-- Action (eq)::/fg: ' . $_eq_action . ' :fg-info:-- Index ::/fg: ' . $_cmd_ep_id . ' :fg-info:-- Value Type ::/fg: ' . $Command['value_type'] . ' :fg-info:-- Access ::/fg: ' . $Command['ui']['access']);
+                            Free_API::log(Freebox_OS::LOG_TILES, 'debug', '| :fg-info:───▶︎ Label ::/fg: ' . $Command['label'] . ' :fg-info:-- Name ::/fg: ' . $Command['name'] . ' :fg-info:-- Type (eq) ::/fg: ' . $_eq_type . ' :fg-info:-- Action (eq)::/fg: ' . $_eq_action . ' :fg-info:-- Index ::/fg: ' . $_cmd_ep_id . ' :fg-info:-- Value Type ::/fg: ' . $Command['value_type'] . ' :fg-info:-- Access ::/fg: ' . $Command['ui']['access']);
                             if (isset($Command['ui']['unit'])) {
                                 $_unit = $Command['ui']['unit'];
                             } else {
@@ -439,7 +442,7 @@ class Free_CreateTil
                                         }
 
                                         if ($Command['ui']['access'] === 'rw' ||  $Command['ui']['access'] === 'r') {
-                                            log::add(Freebox_OS::LOG_TILES, 'debug', '|:fg-info: ───▶︎ ' . (__('Réglage pour la commande de type', __FILE__)) . ':/fg::fg-warning: Range Icon :/fg::fg-info:' . (__('pour', __FILE__)) . '::/fg: ' . $setting['Search']);
+                                            Free_API::log(Freebox_OS::LOG_TILES, 'debug', '|:fg-info: ───▶︎ ' . (__('Réglage pour la commande de type', __FILE__)) . ':/fg::fg-warning: Range Icon :/fg::fg-info:' . (__('pour', __FILE__)) . '::/fg: ' . $setting['Search']);
                                             if ($setting['Search'] != 'pir_battery_r_nodes' && $setting['Search'] != 'kfb_battery_r_nodes') {
                                                 $order = $setting['Order'];
                                                 $Info = $Tile->AddCommand($setting['Label_I'], $_cmd_ep_id, 'info', $setting['SubType_I'], $Templatecore_I, $_unit, $setting['Generic_type_I'], $setting['IsVisible_I'], 'default', $link_logicalId, 0, $setting['Icon_I'], $setting['ForceLineB'], $setting['Min'], $setting['Max'],  $setting['Order'], $setting['IsHistorized'], false, $setting['Repeatevent'], null, true, null, null, null, null, $setting['invertSlide'], null, $eq_group);
@@ -481,7 +484,7 @@ class Free_CreateTil
                                                 $_slider_color->save();
                                                 // Anciennes versions : la commande couleur était un curseur, elle devient une commande couleur du core
                                                 if ($_eq_action == "color_picker" && $Command['ui']['access'] === 'rw' && is_object($Action) && $Action->getSubType() != 'color') {
-                                                    log::add('Freebox_OS', 'debug', ':fg-info:| ' . (__('Commande couleur convertie au type Couleur', __FILE__)) . ' : :/fg:' . $Action->getName());
+                                                    Free_API::log('Freebox_OS', 'debug', ':fg-info:| ' . (__('Commande couleur convertie au type Couleur', __FILE__)) . ' : :/fg:' . $Action->getName());
                                                     $Action->setSubType('color');
                                                     $Action->setConfiguration('minValue', '');
                                                     $Action->setConfiguration('maxValue', '');
@@ -515,10 +518,10 @@ class Free_CreateTil
                                             if ($_eq_type == 'alarm_control') {
                                                 $Tile->batteryStatus($Command['value']);
                                             } elseif ($Command['value'] != '' || $Command['value'] != null) {
-                                                log::add(Freebox_OS::LOG_TILES, 'debug', '| ───▶︎ Valeur Batterie : ' . $Command['value']);
+                                                Free_API::log(Freebox_OS::LOG_TILES, 'debug', '| ───▶︎ Valeur Batterie : ' . $Command['value']);
                                                 $Tile->batteryStatus($Command['value']);
                                             } else {
-                                                log::add(Freebox_OS::LOG_TILES, 'debug', '[WARNING] - La valeur de la batterie est nulle ' . $Command['value'] . ' ==> pas de traitement par Jeedom de l\'alarme batterie');
+                                                Free_API::log(Freebox_OS::LOG_TILES, 'debug', '[WARNING] - La valeur de la batterie est nulle ' . $Command['value'] . ' ==> pas de traitement par Jeedom de l\'alarme batterie');
                                             }
                                             $Tile->batteryStatus($Command['value']);
                                             $Tile->setConfiguration("battery_type", $battery);
@@ -593,12 +596,12 @@ class Free_CreateTil
                                             $info = $Tile->AddCommand($setting['Label_I'], $_cmd_ep_id, 'info', 'string', $setting['Templatecore'], $_unit, $setting['Generic_type_I'], $setting['IsVisible_I'], 'default', 'default', 0, $setting['Icon_I'], 0, 'default', 'default', $setting['Order'], 0, false, true, null, true, null, null, null, null, null, null, $eq_group);
                                             $Link_I_ALARM = $info;
                                             if ($Command['name'] == "state" && $_eq_type == 'alarm_control') {
-                                                log::add(Freebox_OS::LOG_TILES, 'debug', '|:fg-warning: ───▶︎ ' . (__('Ajout commande spécifique pour', __FILE__)) . ':/fg::fg-success: Homebridge :/fg:');
+                                                Free_API::log(Freebox_OS::LOG_TILES, 'debug', '|:fg-warning: ───▶︎ ' . (__('Ajout commande spécifique pour', __FILE__)) . ':/fg::fg-success: Homebridge :/fg:');
                                                 $ALARM_ENABLE = $Tile->AddCommand('Actif', 'ALARM_enable', 'info', 'binary', 'core::lock', null, 'ALARM_ENABLE_STATE', 1, 'default', $_cmd_ep_id, 0, null, 0, 'default', 'default', 1, 1, false, true, null, null, null, null, null, null, null, null, $eq_group);
                                                 $Link_I_ALARM_ENABLE = $ALARM_ENABLE;
                                                 $Tile->AddCommand('Statut', 'ALARM_state', 'info', 'binary', 'core::alert', null, 'ALARM_STATE', 1, 'default', $_cmd_ep_id, 1, null, 0, 'default', 'default',  2, 1, false, true, null, null, null, null, null, null, null, null, $eq_group);
                                                 $Tile->AddCommand('Mode', 'ALARM_mode', 'info', 'string', null, null, 'ALARM_MODE', 0, 0, $_cmd_ep_id, 0, null, 0, 'default', 'default', 3, 1, false, true, null, null, null, null, null, null, null, null, $eq_group);
-                                                log::add(Freebox_OS::LOG_TILES, 'debug', '|:fg-warning: ───▶︎ ' . (__('Fin ajout commande spécifique pour', __FILE__)) . ':/fg::fg-success: Homebridge :/fg:');
+                                                Free_API::log(Freebox_OS::LOG_TILES, 'debug', '|:fg-warning: ───▶︎ ' . (__('Fin ajout commande spécifique pour', __FILE__)) . ':/fg::fg-success: Homebridge :/fg:');
                                             }
 
                                             if ($Command['ui']['access'] === 'rw') {
@@ -628,7 +631,7 @@ class Free_CreateTil
                             }
                         }
                     }
-                    log::add(Freebox_OS::LOG_TILES, 'debug', '└────────────────────');
+                    Free_API::log(Freebox_OS::LOG_TILES, 'debug', '└────────────────────');
                 }
             }
             $boucle_num++;
@@ -658,7 +661,7 @@ class Free_CreateTil
             $objectId = intval($config[$pieceName]);
             return is_object(jeeObject::byId($objectId)) ? $objectId : null;
         } catch (Throwable $e) {
-            log::add(Freebox_OS::LOG_TILES, 'warning', '───▶︎ ' . __('Pièce', __FILE__) . ' ' . $pieceName . ' : ' . $e->getMessage());
+            Free_API::log(Freebox_OS::LOG_TILES, 'warning', '───▶︎ ' . __('Pièce', __FILE__) . ' ' . $pieceName . ' : ' . $e->getMessage());
             return null;
         }
     }
@@ -680,7 +683,7 @@ class Free_CreateTil
             $Label_O = str_replace("État", "Etat", $Label_O);
         }
         $Search =  $Setting1 . '_' . $Setting2  . $Setting3 . $Setting4 . "_" . $Access  . $eq_group;
-        log::add(Freebox_OS::LOG_TILES, 'debug', '|:fg-info: ───▶︎ ' . (__('Réglage pour la commande de type', __FILE__)) . ':/fg::fg-warning: STRING :/fg::fg-info:' . (__('pour', __FILE__)) . '::/fg: ' . $Search);
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '|:fg-info: ───▶︎ ' . (__('Réglage pour la commande de type', __FILE__)) . ':/fg::fg-warning: STRING :/fg::fg-info:' . (__('pour', __FILE__)) . '::/fg: ' . $Search);
         $IsVisible = 1;
         $IsVisible_I = 1;
         $Templatecore = null;
@@ -787,7 +790,7 @@ class Free_CreateTil
         $_Cmd_ep_id2 = null;
         $TypeCMD_BOOL = 'null';
         $Search =  $Setting1 . '_' . $Setting2  . $Setting3 . $Setting4 . "_" . $Access  . $eq_group;
-        log::add(Freebox_OS::LOG_TILES, 'debug', '|:fg-info: ───▶︎ ' . (__('Réglage pour la commande de type', __FILE__)) . ':/fg::fg-warning: VOID :/fg::fg-info:' . (__('pour', __FILE__)) . '::/fg: ' . $Search);
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '|:fg-info: ───▶︎ ' . (__('Réglage pour la commande de type', __FILE__)) . ':/fg::fg-warning: VOID :/fg::fg-info:' . (__('pour', __FILE__)) . '::/fg: ' . $Search);
 
         switch ($Search) {
             case 'shutter_toggle_w_nodes':
@@ -907,7 +910,7 @@ class Free_CreateTil
         }
 
         $Search =  $Setting1 . '_' . $Setting2  . $Setting3 . $Setting4 . "_" . $Access  . $eq_group;
-        log::add(Freebox_OS::LOG_TILES, 'debug', '|:fg-info: ───▶︎ ' . (__('Réglage pour la commande de type', __FILE__)) . ':/fg::fg-warning: INT :/fg::fg-info:' . (__('pour', __FILE__)) . '::/fg: ' . $Search);
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '|:fg-info: ───▶︎ ' . (__('Réglage pour la commande de type', __FILE__)) . ':/fg::fg-warning: INT :/fg::fg-info:' . (__('pour', __FILE__)) . '::/fg: ' . $Search);
 
         $Generic_type = null;
         $Generic_type_I = null;
@@ -1155,7 +1158,7 @@ class Free_CreateTil
         }
 
         $Search =  $Setting1 . '_' . $Setting2  . $Setting3 . $Setting4 . "_" . $Access  . $eq_group;
-        log::add(Freebox_OS::LOG_TILES, 'debug', '|:fg-info: ───▶︎ ' . (__('Réglage pour la commande de type', __FILE__)) . ':/fg::fg-warning: BOOL :/fg::fg-info:' . (__('pour', __FILE__)) . '::/fg: ' . $Search);
+        Free_API::log(Freebox_OS::LOG_TILES, 'debug', '|:fg-info: ───▶︎ ' . (__('Réglage pour la commande de type', __FILE__)) . ':/fg::fg-warning: BOOL :/fg::fg-info:' . (__('pour', __FILE__)) . '::/fg: ' . $Search);
 
         // Reset Template
         $TemplatecoreON = null;

@@ -140,6 +140,14 @@ $('.eqLogicAction[data-action=control_parental]').on('click', function () {
 	freeboxSearch('SearchParental', '{{Recherche Contrôle Parental}}', '{{Erreur recherche Contrôle Parental}}');
 });
 
+// Réinitialisation de l'affichage des équipements standards (après confirmation)
+$('.eqLogicAction[data-action=reset_display]').on('click', function () {
+	jeeDialog.confirm('{{Afficher tous les équipements standards et remettre l affichage d origine de leurs commandes (icônes, widgets, visibilité, ordre) ? Les réglages d affichage faits sur ces commandes seront perdus.}}', function (result) {
+		if (!result) return;
+		freeboxSearch('ResetDisplay', '{{Réinitialisation de l affichage en cours}}', '{{Erreur lors de la réinitialisation de l affichage}}');
+	});
+});
+
 $('.eqLogicAction[data-action=search_debugTile]').on('click', function () {
 	jeedomUtils.showAlert({
 		message: '{{Recherche Debug Tiles}}',

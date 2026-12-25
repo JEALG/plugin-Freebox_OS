@@ -35,6 +35,11 @@ function Freebox_OS_update()
 	// Anciens fichiers supprimés après la copie des nouveaux (pre_update s'exécute avec l'ancienne version du plugin)
 	removeOldFiles();
 
+	// Widgets recalculés avec les nouveaux fichiers du plugin (sinon le core garde l'ancien rendu en cache jusqu'à la sauvegarde de l'équipement)
+	foreach (eqLogic::byType('Freebox_OS') as $eqLogic) {
+		$eqLogic->emptyCacheWidget();
+	}
+
 	// Anciens crons
 	Freebox_OS::cronDaemon('RefreshToken', 'remove');
 

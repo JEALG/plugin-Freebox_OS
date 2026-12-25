@@ -161,7 +161,7 @@ class Free_Remote
         $keys = self::keys();
         $_key = trim((string) $_key);
         if (!isset($keys[$_key])) {
-            log::add('Freebox_OS', 'warning', '[Télécommande] ' . __('Touche inconnue', __FILE__) . ' : ' . $_key);
+            Free_API::log('Freebox_OS', 'warning', '[Télécommande] ' . __('Touche inconnue', __FILE__) . ' : ' . $_key);
             return false;
         }
         $key = $keys[$_key];
@@ -176,7 +176,7 @@ class Free_Remote
     private static function pressHttp($_eqLogic, $_key, $key, $_code)
     {
         if ($key[4] === null) {
-            log::add('Freebox_OS', 'warning', '[Télécommande] ' . __('Touche non disponible avec le code télécommande (HTTP)', __FILE__) . ' : ' . $key[3]);
+            Free_API::log('Freebox_OS', 'warning', '[Télécommande] ' . __('Touche non disponible avec le code télécommande (HTTP)', __FILE__) . ' : ' . $key[3]);
             return false;
         }
         $addr = $_eqLogic->getCmd('info', 'addr');
@@ -185,18 +185,18 @@ class Free_Remote
             $host = strstr((string) $_eqLogic->getConfiguration('player_HID', ''), ':', true) ?: 'hd1.freebox.fr';
         }
         $url = 'http://' . $host . '/pub/remote_control?code=' . $_code . '&key=' . rawurlencode($key[4]);
-        log::add('Freebox_OS', 'debug', '┌── :fg-success:[Télécommande HTTP] ' . __('Touche', __FILE__) . ' ' . $key[3] . ' (' . $key[4] . ') :/fg:──');
-        log::add('Freebox_OS', 'debug', '| ───▶︎ GET ' . str_replace('code=' . $_code, 'code=********', $url));
+        Free_API::log('Freebox_OS', 'debug', '┌── :fg-success:[Télécommande HTTP] ' . __('Touche', __FILE__) . ' ' . $key[3] . ' (' . $key[4] . ') :/fg:──');
+        Free_API::log('Freebox_OS', 'debug', '| ───▶︎ GET ' . str_replace('code=' . $_code, 'code=********', $url));
         $context = stream_context_create(array('http' => array('timeout' => 3, 'ignore_errors' => true)));
         $response = @file_get_contents($url, false, $context);
         $status = isset($http_response_header[0]) ? $http_response_header[0] : __('pas de réponse', __FILE__);
-        log::add('Freebox_OS', 'debug', '| ◀︎─── ' . $status . (($response !== false && $response !== '') ? ' : ' . substr(str_replace(array("\r", "\n"), ' ', $response), 0, 200) : ''));
+        Free_API::log('Freebox_OS', 'debug', '| ◀︎─── ' . $status . (($response !== false && $response !== '') ? ' : ' . substr(str_replace(array("\r", "\n"), ' ', $response), 0, 200) : ''));
         if (strpos($status, ' 200') === false) {
-            log::add('Freebox_OS', 'warning', '[Télécommande] ' . $_eqLogic->getName() . ' : ' . __('Touche refusée par le player (code télécommande, adresse ou player non compatible)', __FILE__) . ' : ' . $status);
-            log::add('Freebox_OS', 'debug', '└── KO  ' . __('Touche non envoyée', __FILE__));
+            Free_API::log('Freebox_OS', 'warning', '[Télécommande] ' . $_eqLogic->getName() . ' : ' . __('Touche refusée par le player (code télécommande, adresse ou player non compatible)', __FILE__) . ' : ' . $status);
+            Free_API::log('Freebox_OS', 'debug', '└── KO  ' . __('Touche non envoyée', __FILE__));
             return false;
         }
-        log::add('Freebox_OS', 'debug', '└── OK  ' . __('Touche envoyée', __FILE__));
+        Free_API::log('Freebox_OS', 'debug', '└── OK  ' . __('Touche envoyée', __FILE__));
         return true;
     }
 
@@ -204,15 +204,15 @@ class Free_Remote
     private static function pressHid($_eqLogic, $_key, $key)
     {
         if ($key[0] === null) {
-            log::add('Freebox_OS', 'warning', '[Télécommande] ' . __('Touche disponible seulement avec le code télécommande (saisi dans l\'équipement)', __FILE__) . ' : ' . $key[3]);
+            Free_API::log('Freebox_OS', 'warning', '[Télécommande] ' . __('Touche disponible seulement avec le code télécommande (saisi dans l\'équipement)', __FILE__) . ' : ' . $key[3]);
             return false;
         }
         $address = (string) $_eqLogic->getConfiguration('player_HID', '');
         if (!preg_match('/^([\d.]+):(\d+)$/', $address, $match)) {
-            log::add('Freebox_OS', 'warning', '[Télécommande] ' . __('Adresse de la télécommande du player inconnue : cliquer sur Rafraîchir dans l\'équipement (player compatible, box en mode routeur), ou saisir le code télécommande', __FILE__) . ' : ' . $_eqLogic->getName());
+            Free_API::log('Freebox_OS', 'warning', '[Télécommande] ' . __('Adresse de la télécommande du player inconnue : cliquer sur Rafraîchir dans l\'équipement (player compatible, box en mode routeur), ou saisir le code télécommande', __FILE__) . ' : ' . $_eqLogic->getName());
             return false;
         }
-        log::add('Freebox_OS', 'debug', '┌── :fg-success:[Télécommande HID] ' . __('Touche', __FILE__) . ' ' . $key[3] . ' (' . $_key . ') ───▶︎ ' . $address . ' :/fg:──');
+        Free_API::log('Freebox_OS', 'debug', '┌── :fg-success:[Télécommande HID] ' . __('Touche', __FILE__) . ' ' . $key[3] . ' (' . $_key . ') ───▶︎ ' . $address . ' :/fg:──');
         $hid = new self();
         try {
             $hid->connect($match[1], (int) $match[2]);
@@ -223,11 +223,11 @@ class Free_Remote
             } finally {
                 $hid->data($key[0], 0, $key[2]);
             }
-            log::add('Freebox_OS', 'debug', '└── OK  ' . __('Touche envoyée', __FILE__));
+            Free_API::log('Freebox_OS', 'debug', '└── OK  ' . __('Touche envoyée', __FILE__));
             return true;
         } catch (Exception $e) {
-            log::add('Freebox_OS', 'warning', '[Télécommande] ' . $_eqLogic->getName() . ' : ' . $e->getMessage());
-            log::add('Freebox_OS', 'debug', '└── KO  ' . __('Touche non envoyée', __FILE__));
+            Free_API::log('Freebox_OS', 'warning', '[Télécommande] ' . $_eqLogic->getName() . ' : ' . $e->getMessage());
+            Free_API::log('Freebox_OS', 'debug', '└── KO  ' . __('Touche non envoyée', __FILE__));
             return false;
         } finally {
             $hid->close();
@@ -248,7 +248,7 @@ class Free_Remote
             $deadline = microtime(true) + 1.0;
             while (($packet = $this->read($deadline)) !== null) {
                 if ($packet['cmd'] == self::RUDP_CONN_RSP) {
-                    log::add('Freebox_OS', 'debug', '| ───▶︎ ' . __('Connexion acceptée par le player', __FILE__));
+                    Free_API::log('Freebox_OS', 'debug', '| ───▶︎ ' . __('Connexion acceptée par le player', __FILE__));
                     return;
                 }
             }
@@ -314,7 +314,7 @@ class Free_Remote
         if ($this->remote !== null) $_opt |= self::OPT_ACK;
         $packet = pack('CCnnn', $_cmd, $_opt, $this->remote ?? 0, $this->local, $_reliable ? 0 : $this->unreliable) . $_payload;
         fwrite($this->socket, $packet);
-        log::add('Freebox_OS', 'debug', '| ───▶︎ ' . __('Envoyé', __FILE__) . ' : ' . bin2hex($packet));
+        Free_API::log('Freebox_OS', 'debug', '| ───▶︎ ' . __('Envoyé', __FILE__) . ' : ' . bin2hex($packet));
     }
 
     // Paquet reçu avant $_deadline (null sinon) ; accuse les paquets fiables du player (NOOP) et répond à ses PING
@@ -327,7 +327,7 @@ class Free_Remote
         if (!@stream_select($read, $write, $except, (int) $wait, (int) (($wait - (int) $wait) * 1000000))) return null;
         $data = fread($this->socket, 2048);
         if ($data === false || strlen($data) < 8) return null;
-        log::add('Freebox_OS', 'debug', '| ◀︎─── ' . __('Reçu', __FILE__) . ' : ' . bin2hex($data));
+        Free_API::log('Freebox_OS', 'debug', '| ◀︎─── ' . __('Reçu', __FILE__) . ' : ' . bin2hex($data));
         $packet = unpack('Ccmd/Copt/nack/nrel/nunrel', $data);
         if ($packet['opt'] & self::OPT_RELIABLE) {
             $this->remote = $packet['rel'];

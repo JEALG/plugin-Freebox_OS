@@ -28,7 +28,7 @@ class Free_API
         $Config_KEY = config::byKey('FREEBOX_API', 'Freebox_OS');
         if (empty($Config_KEY)) {
             $this->API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-            log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('Version API Non Défini Compatible avec la Freebox', __FILE__)) . ' : ' . $this->API_version);
+            Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('Version API Non Défini Compatible avec la Freebox', __FILE__)) . ' : ' . $this->API_version);
         } else {
             $this->API_version = config::byKey('FREEBOX_API', 'Freebox_OS');
         }
@@ -95,8 +95,6 @@ class Free_API
             'expire' => '',
             'tls' => '',
             'time' => '',
-            'api_domain' => '',
-            'https_port' => '',
             'box_model' => '',
         );
         $host = trim(preg_replace('/:\d+$/', '', $server), '[]');
@@ -123,7 +121,7 @@ class Free_API
         $error = curl_error($curl);
         curl_close($curl);
         $result['time'] = round(($info['total_time'] ?? 0) * 1000) . ' ms';
-        log::add('Freebox_OS', 'debug', '[HTTPS] GET ' . $result['url'] . ' ───▶︎ ' . (($content === false) ? 'KO : ' . $error : 'HTTP ' . ($info['http_code'] ?? '') . ' (' . $result['time'] . ')'));
+        Free_API::log('Freebox_OS', 'debug', '[HTTPS] GET ' . self::maskString($result['url']) . ' ───▶︎ ' . (($content === false) ? 'KO : ' . $error : 'HTTP ' . ($info['http_code'] ?? '') . ' (' . $result['time'] . ')'));
         if ($content === false) {
             $result['error'] = $error;
             if (filter_var($host, FILTER_VALIDATE_IP)) {
@@ -148,8 +146,7 @@ class Free_API
             $result['error'] = __('Réponse invalide de la Freebox', __FILE__) . ' (HTTP ' . ($info['http_code'] ?? '') . ')';
             return $result;
         }
-        $result['api_domain'] = (string) ($json['api_domain'] ?? '');
-        $result['https_port'] = (string) ($json['https_port'] ?? '');
+        // Domaine et port d'accès à distance non renvoyés à la page (inutilisés, données sensibles)
         $result['box_model'] = (string) ($json['box_model_name'] ?? ($json['box_model'] ?? ''));
         $result['success'] = true;
         return $result;
@@ -161,7 +158,7 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = self::baseUrl() . '/api/' . $API_version . '/login/authorize/';
             $http = self::http($_URL);
@@ -181,7 +178,7 @@ class Free_API
             }
             return $result;
         } catch (Exception $e) {
-            log::add(Freebox_OS::$logCreate, 'error', '[Freebox TrackId] : ' . $e->getCode());
+            Free_API::log(Freebox_OS::$logCreate, 'error', '[Freebox TrackId] : ' . $e->getCode());
         }
     }
 
@@ -191,7 +188,7 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = self::baseUrl() . '/api/' . $API_version . '/login/authorize/';
             $http = self::http($_URL . $this->track_id);
@@ -201,7 +198,7 @@ class Free_API
             }
             return $result;
         } catch (Exception $e) {
-            log::add(Freebox_OS::$logCreate, 'error', '[Freebox Autorisation] : ' . $e->getCode());
+            Free_API::log(Freebox_OS::$logCreate, 'error', '[Freebox Autorisation] : ' . $e->getCode());
         }
     }
 
@@ -211,12 +208,12 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = self::baseUrl() . '/api/' . $API_version . '/login/';
             $http = self::http($_URL);
             $json = $http->exec(30, 2);
-            log::add(Freebox_OS::$logCreate, 'debug', ' OK  [Freebox Password]');
+            Free_API::log(Freebox_OS::$logCreate, 'debug', ' OK  [Freebox Password]');
             $json_connect = json_decode($json, true);
             if (!is_array($json_connect) || empty($json_connect['success']) || !isset($json_connect['result']['challenge'])) {
                 return false;
@@ -224,7 +221,7 @@ class Free_API
             cache::set('Freebox_OS::Challenge', $json_connect['result']['challenge'], 0);
             return true;
         } catch (Exception $e) {
-            log::add(Freebox_OS::$logCreate, 'error', '[Freebox Password] : ' . $e->getCode());
+            Free_API::log(Freebox_OS::$logCreate, 'error', '[Freebox Password] : ' . $e->getCode());
             return false;
         }
     }
@@ -252,7 +249,7 @@ class Free_API
             }
             // Endpoint de vérification.
             $url = self::baseUrl() . '/api/' . $API_version . '/connection/';
-            log::add(Freebox_OS::$logCreate, 'debug', '[Session Check] URL : ' . $url);
+            Free_API::log(Freebox_OS::$logCreate, 'debug', '[Session Check] URL : ' . $url);
             // Requête GET authentifiée avec com_http.
             $http = self::http($url);
             $http->setHeader(array(
@@ -263,20 +260,20 @@ class Free_API
             $content = $http->exec(15, 1);
             // Vérification du contenu reçu.
             if ($content === false || $content == '') {
-                log::add(Freebox_OS::$logCreate, 'debug', ' KO  [Session Check] ' . (__('La réponse est vide', __FILE__)));
+                Free_API::log(Freebox_OS::$logCreate, 'debug', ' KO  [Session Check] ' . (__('La réponse est vide', __FILE__)));
                 return 'error';
             }
             // Décodage JSON.
             $result = json_decode($content, true);
 
             if (!is_array($result) || !isset($result['success'])) {
-                log::add(Freebox_OS::$logCreate, 'warning', ' KO  [Session Check] ' . (__('La réponse est invalide', __FILE__)) . ' : ' . $content);
+                Free_API::log(Freebox_OS::$logCreate, 'warning', ' KO  [Session Check] ' . (__('La réponse est invalide', __FILE__)));
                 return 'error';
             }
             // SESSION_TOKEN valide.
             if ($result['success'] === true) {
                 cache::set('Freebox_OS::SessionCheck', $tokenHash, 300);
-                log::add(Freebox_OS::$logCreate, 'debug', ' OK  [Session Check] ' . (__('Le token est valide', __FILE__)));
+                Free_API::log(Freebox_OS::$logCreate, 'debug', ' OK  [Session Check] ' . (__('Le token est valide', __FILE__)));
                 return 'valid';
             }
 
@@ -286,15 +283,15 @@ class Free_API
                 if (is_object($sessionCheck)) {
                     $sessionCheck->remove();
                 }
-                log::add(Freebox_OS::$logCreate, 'debug', ' KO  [Session Check] ' . (__('Le token est invalide', __FILE__)));
+                Free_API::log(Freebox_OS::$logCreate, 'debug', ' KO  [Session Check] ' . (__('Le token est invalide', __FILE__)));
                 return 'invalid';
             }
             // Autre erreur Freebox.
-            log::add(Freebox_OS::$logCreate, 'warning', '[Session Check] Échec : ' . json_encode($result));
+            Free_API::log(Freebox_OS::$logCreate, 'warning', '[Session Check] Échec : ' . ($result['error_code'] ?? '') . ' ' . ($result['msg'] ?? ''));
 
             return 'error';
         } catch (Exception $e) {
-            log::add(Freebox_OS::$logCreate, 'error', ' KO  [Session Check] : ' . $e->getMessage());
+            Free_API::log(Freebox_OS::$logCreate, 'error', ' KO  [Session Check] : ' . $e->getMessage());
             return 'error';
         }
     }
@@ -311,7 +308,7 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = self::baseUrl() . '/api/' . $API_version . '/login/session/';
             $http = self::http($_URL);
@@ -321,7 +318,7 @@ class Free_API
                 'password' => hash_hmac('sha1', $challenge->getValue(''), $this->app_token)
             )));
             $json = $http->exec(30, 2);
-            log::add(Freebox_OS::$logCreate, 'debug', ' OK  [Freebox Open Session]');
+            Free_API::log(Freebox_OS::$logCreate, 'debug', ' OK  [Freebox Open Session]');
             $result = json_decode($json, true);
 
             if (!is_array($result) || empty($result['success']) || empty($result['result']['session_token'])) {
@@ -330,17 +327,235 @@ class Free_API
                 if ($this->ErrorLoop < 5) {
                     return $this->getFreeboxOpenSession();
                 }
-                log::add(Freebox_OS::$logCreate, 'debug', ' KO  [Freebox Etat Session]');
+                Free_API::log(Freebox_OS::$logCreate, 'debug', ' KO  [Freebox Etat Session]');
                 return false;
             }
             $this->ErrorLoop = 0;
             cache::set('Freebox_OS::SessionToken', $result['result']['session_token'], 0);
-            log::add(Freebox_OS::$logCreate, 'debug', ' OK  [Freebox Etat Session]');
+            self::savePermissions($result);
+            Free_API::log(Freebox_OS::$logCreate, 'debug', ' OK  [Freebox Etat Session]');
             return true;
         } catch (Exception $e) {
-            log::add(Freebox_OS::$logCreate, 'error', '[Freebox Open Session] : ' . $e->getCode());
+            Free_API::log(Freebox_OS::$logCreate, 'error', '[Freebox Open Session] : ' . $e->getCode());
             return false;
         }
+    }
+
+    /**
+     * Droits de l'application (permissions de la réponse login/session) mémorisés dans FREEBOX_RIGHTS :
+     * tableau droit => 1 (accordé) ou 0 (refusé), lu à l'appairage (étape Droits) et à chaque ouverture de session.
+     * Utilisé par la recherche des équipements (ex. contacts du Téléphone) et par les infos Community.
+     */
+    public static function savePermissions($_result)
+    {
+        if (!is_array($_result) || empty($_result['success']) || !isset($_result['result']['permissions']) || !is_array($_result['result']['permissions'])) {
+            return;
+        }
+        $rights = array();
+        foreach ($_result['result']['permissions'] as $right => $granted) {
+            $rights[(string) $right] = ($granted === true) ? 1 : 0;
+        }
+        ksort($rights);
+        $old = config::byKey('FREEBOX_RIGHTS', 'Freebox_OS', array());
+        if (!is_array($old) || $old != $rights) {
+            config::save('FREEBOX_RIGHTS', $rights, 'Freebox_OS');
+            Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . __('Droits de l\'application mis à jour', __FILE__) . ' : ' . self::rightsText($rights, true));
+        }
+    }
+
+    /**
+     * Droit $_right de l'application : true (accordé), false (refusé) ou null (inconnu : droits jamais lus).
+     */
+    public static function hasRight($_right)
+    {
+        $rights = config::byKey('FREEBOX_RIGHTS', 'Freebox_OS', array());
+        if (!is_array($rights) || !isset($rights[$_right])) {
+            return null;
+        }
+        return $rights[$_right] == 1;
+    }
+
+    /**
+     * Recherche des équipements : false si le droit $_right est refusé à l'application (droit inconnu : création autorisée, comme avant),
+     * avec un avertissement dans le log $_log ($_name : équipement ou commandes non créés).
+     */
+    public static function rightAllowsCreate($_right, $_name, $_log = null)
+    {
+        if (self::hasRight($_right) !== false) {
+            return true;
+        }
+        Free_API::log(($_log !== null) ? $_log : Freebox_OS::$logCreate, 'warning', '| :fg-warning:───▶︎ ' . $_name . ' ───▶︎ ' . __('Pas de création', __FILE__) . ':/fg: : ' . __('droit de l\'application non accordé dans Freebox OS', __FILE__) . ' (' . $_right . ')');
+        return false;
+    }
+
+    /**
+     * OK (vert) / NOK (rouge) pour les logs : donnée sensible remplacée par son seul état
+     */
+    // Données sensibles dans les logs (réponses de la box, paramètres des requêtes, messages du WebSocket) : masquées avant l'écriture, par maskLog
+    //    - secrets (mots de passe, clés, tokens, challenge, ports d'accès à distance) : ***
+    //    - adresse MAC : 3 premiers octets gardés (fabricant) ; IPv4 locale : 3 premiers nombres ; IPv4 publique : x.x.x.x ; IPv6 : premier groupe seulement
+    //    - domaine d'accès à distance (xxx.fbxos.fr) ; numéros de série, uid, identifiants, numéros de téléphone : 3 premiers caractères (maskText)
+    //    - nom du réseau Wifi (SSID) : *** partout, y compris dans les noms de commandes (ex. "WPS (nom du réseau)")
+    //    - VPN (serveurs, connexions, client) : OK / NOK seulement
+    // VM : cloudinit_userdata contient les clés SSH et la configuration des utilisateurs
+    const MASK_SECRET_KEYS = array('password', 'passwd', 'pass', 'key', 'psk', 'token', 'app_token', 'session_token', 'challenge', 'password_salt', 'secret', 'private_key', 'https_port', 'remote_access_port', 'api_port', 'cloudinit_userdata');
+    // Numéros de série des appareils du réseau (upnp serialNumber), identifiants, numéros de téléphone
+    const MASK_TEXT_KEYS = array('api_domain', 'remote_domain', 'serial', 'serial_number', 'serialnumber', 'sfp_serial', 'uid', 'login', 'login_name', 'logon_user', 'user', 'username', 'phone_number', 'caller_number');
+    // Clés masquées en plus pour certaines requêtes : noms des profils du contrôle parental, journal d'appels et contacts (noms, numéros),
+    // ports ouverts depuis Internet (fw/incoming : accès à distance http / https, FTP, VPN...) ; clé précédée de ! = *** (sinon 3 premiers caractères)
+    const MASK_URL_KEYS = array('profile' => array('name'), 'network_control' => array('profile_name'), 'call/log' => array('name', 'number'), 'contact' => array('display_name', 'first_name', 'last_name', 'company', 'number', 'notes', 'birthday'), 'number' => array('number'), 'fw/incoming' => array('!in_port'), 'ftp/config' => array('!port_ctrl', '!port_data'));
+
+    // Log du plugin : toutes les lignes passent par ici (remplace log::add) pour masquer les données sensibles (maskString : MAC, IP, domaine d'accès à distance)
+    // Masquage fait seulement si la ligne est écrite (niveau du log), pour ne rien coûter en temps normal
+    public static function log($_log, $_level, $_message)
+    {
+        $levels = array('debug' => 100, 'info' => 200, 'notice' => 250, 'warning' => 300, 'error' => 400, 'alert' => 500);
+        if (($levels[strtolower((string) $_level)] ?? 400) < log::getLogLevel($_log)) {
+            return;
+        }
+        log::add($_log, $_level, self::maskString((string) $_message));
+    }
+    public static function maskLog($_data, $_url = '')
+    {
+        if (!is_array($_data)) {
+            $decoded = json_decode((string) $_data, true);
+            if (!is_array($decoded)) {
+                return self::maskString((string) $_data);
+            }
+            $_data = $decoded;
+        }
+        $url = '/' . ltrim((string) $_url, '/');
+        if (preg_match('#/vpn(_client)?/#', $url)) {
+            return self::okNok(!empty($_data['success'])) . ' (' . __('VPN : contenu masqué', __FILE__) . ')';
+        }
+        $extraKeys = array();
+        foreach (self::MASK_URL_KEYS as $path => $keys) {
+            if (preg_match('#/' . preg_quote($path, '#') . '(/|$|\?)#', $url)) {
+                $extraKeys = array_merge($extraKeys, $keys);
+            }
+        }
+        return json_encode(self::maskValue($_data, '', $extraKeys), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+    private static function maskValue($_value, $_key, $_extraKeys)
+    {
+        if (is_array($_value)) {
+            foreach ($_value as $key => $value) {
+                // Liste (clé numérique) : règle de la clé parente
+                $_value[$key] = self::maskValue($value, is_string($key) ? strtolower($key) : $_key, $_extraKeys);
+            }
+            return $_value;
+        }
+        if ($_value === null || is_bool($_value) || $_value === '') {
+            return $_value;
+        }
+        if (in_array($_key, self::MASK_SECRET_KEYS, true) || in_array('!' . $_key, $_extraKeys, true) || preg_match('/(password|passwd|token|secret|_key$)/', $_key)) {
+            return '***';
+        }
+        // Nom du réseau Wifi : toute clé "ssid" ou "xxx_ssid" (ex. custom_key_ssid = réseau invité), retenu pour être masqué aussi dans les autres lignes du log
+        if (preg_match('/(^|_)ssid$/', $_key)) {
+            self::addSsid($_value);
+            return '***';
+        }
+        if (in_array($_key, self::MASK_TEXT_KEYS, true) || in_array($_key, $_extraKeys, true)) {
+            return self::maskText($_value);
+        }
+        return is_string($_value) ? self::maskString($_value) : $_value;
+    }
+    // Texte libre (URL, message, valeur) : adresses MAC, IP et domaine d'accès à distance masqués
+    public static function maskString($_text)
+    {
+        $_text = (string) $_text;
+        // Noms des réseaux Wifi déjà vus (réponses de la box) : *** partout (ex. nom de commande "WPS (nom du réseau)")
+        foreach (self::ssidList() as $ssid) {
+            $_text = str_replace($ssid, '***', $_text);
+        }
+        // Valeur IPv6 entière (préfixe /xx gardé)
+        $parts = explode('/', $_text, 2);
+        if (strpos($parts[0], ':') !== false && filter_var($parts[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            return strtok($parts[0], ':') . ':****' . (isset($parts[1]) ? '/' . $parts[1] : '');
+        }
+        // Domaines d'accès à distance : xxx.fbxos.fr (API), xxx.freeboxos.fr (accès à distance, FTP)
+        $_text = preg_replace('/\b[a-z0-9-]+\.(fbxos|freeboxos)\.fr(:\d+)?/i', '***.$1.fr', $_text);
+        // IPv6 dans un texte (ex. services mdns "2a01:...%17:443 (tcp)") : premier groupe seulement ; MAC et heures (3 groupes) non valides en IPv6
+        $_text = preg_replace_callback('/(?<![0-9A-Fa-f:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![0-9A-Fa-f])/', function ($_match) {
+            // Au moins 2 groupes non vides : "::" seul (ex. balise de couleur "::/fg:" du log) n'est pas une adresse à masquer
+            if (count(array_filter(explode(':', $_match[0]), 'strlen')) < 2 || !filter_var($_match[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+                return $_match[0];
+            }
+            return strtok($_match[0], ':') . ':****';
+        }, $_text);
+        $_text = preg_replace('/\b([0-9A-Fa-f]{2}([:-])[0-9A-Fa-f]{2}\2[0-9A-Fa-f]{2})\2[0-9A-Fa-f]{2}\2[0-9A-Fa-f]{2}\2[0-9A-Fa-f]{2}\b/', '$1$2**$2**$2**', $_text);
+        // Adresse MAC sans séparateur dans un nom (12 caractères, ex. "HueSyncBox-C4299604190A", "9009d048ccb1") ou identifiant EUI-64 dérivé (16 caractères, ex. "Miele-001D63FFFEC7D09C") :
+        // 6 premiers caractères gardés (fabricant), chiffres et lettres obligatoires
+        $_text = preg_replace_callback('/(?<![0-9A-Za-z])([0-9A-Fa-f]{6})([0-9A-Fa-f]{6}|[0-9A-Fa-f]{10})(?![0-9A-Za-z])/', function ($_match) {
+            if (!preg_match('/[0-9]/', $_match[0]) || !preg_match('/[A-Fa-f]/', $_match[0])) {
+                return $_match[0];
+            }
+            return $_match[1] . str_repeat('*', strlen($_match[2]));
+        }, $_text);
+        return preg_replace_callback('/\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/', function ($_match) {
+            if (!filter_var($_match[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || in_array($_match[1], array('0', '127', '255'), true)) {
+                return $_match[0]; // masques de sous-réseau, adresses standards
+            }
+            if (!filter_var($_match[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                return $_match[1] . '.' . $_match[2] . '.' . $_match[3] . '.x'; // IP locale
+            }
+            return 'x.x.x.x'; // IP publique
+        }, $_text);
+    }
+    // Noms des réseaux Wifi à masquer dans les logs : lus une fois par processus dans le cache, complétés à chaque SSID reçu de la box
+    private static $ssids = null;
+    private static function ssidList()
+    {
+        if (self::$ssids === null) {
+            $list = cache::byKey('Freebox_OS::ssids')->getValue(array());
+            self::$ssids = is_array($list) ? $list : array();
+        }
+        return self::$ssids;
+    }
+    // SSID retenu (4 caractères minimum : un nom trop court masquerait des mots ordinaires du log)
+    public static function addSsid($_ssid)
+    {
+        $_ssid = (string) $_ssid;
+        if (mb_strlen($_ssid) < 4 || $_ssid === '***') {
+            return;
+        }
+        $list = self::ssidList();
+        if (!in_array($_ssid, $list, true)) {
+            $list[] = $_ssid;
+            // Nom le plus long d'abord ("Maison 5G" avant "Maison")
+            usort($list, function ($_a, $_b) {
+                return mb_strlen($_b) - mb_strlen($_a);
+            });
+            self::$ssids = $list;
+            cache::set('Freebox_OS::ssids', $list);
+        }
+    }
+    // Donnée sensible dans les logs : 3 premiers caractères puis * (même masque que l'oeil des widgets et des fenêtres)
+    public static function maskText($_text)
+    {
+        $_text = (string) $_text;
+        return mb_substr($_text, 0, 3) . str_repeat('*', max(mb_strlen($_text) - 3, 3));
+    }
+    public static function okNok($_ok)
+    {
+        return $_ok ? ':fg-success:OK:/fg:' : ':fg-danger:NOK:/fg:';
+    }
+
+    /**
+     * Droits mémorisés en texte : "calls OK, contacts NOK..." (vide si jamais lus), en couleur (okNok) pour les logs si $_log.
+     */
+    public static function rightsText($_rights = null, $_log = false)
+    {
+        $rights = ($_rights === null) ? config::byKey('FREEBOX_RIGHTS', 'Freebox_OS', array()) : $_rights;
+        if (!is_array($rights) || empty($rights)) {
+            return '';
+        }
+        $text = array();
+        foreach ($rights as $right => $granted) {
+            $text[] = $right . ' ' . ($_log ? self::okNok($granted == 1) : ($granted == 1 ? 'OK' : 'NOK')); // couleurs seulement dans les logs (pas dans le texte pour le forum)
+        }
+        return implode(', ', $text);
     }
 
     public function getFreeboxOpenSessionData()
@@ -354,7 +569,7 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = self::baseUrl() . '/api/' . $API_version . '/login/session';
             $http = self::http($_URL);
@@ -363,11 +578,15 @@ class Free_API
                 'password' => hash_hmac('sha1', $challenge->getValue(''), $this->app_token)
             )));
             $json = $http->exec(30, 2);
-            log::add(Freebox_OS::$logCreate, 'debug', '[get Freebox Open Session Data] : ' . $json);
             $result = json_decode($json, true);
+            // Réponse non écrite (jeton de session, challenge) : état de la session et droits en OK / NOK
+            Free_API::log(Freebox_OS::$logCreate, 'debug', '[get Freebox Open Session Data] : ' . self::okNok(is_array($result) && !empty($result['success'])) . ((is_array($result) && !empty($result['error_code'])) ? ' (' . $result['error_code'] . ')' : '') . ((is_array($result) && isset($result['result']['permissions'])) ? ' - ' . __('Droits', __FILE__) . ' : ' . self::rightsText(array_map(function ($_granted) {
+                return ($_granted === true) ? 1 : 0;
+            }, (array) $result['result']['permissions']), true) : ''));
+            self::savePermissions($result);
             return $result;
         } catch (Exception $e) {
-            log::add(Freebox_OS::$logCreate, 'error', '[get Freebox Open Session Data] : ' . $e->getCode());
+            Free_API::log(Freebox_OS::$logCreate, 'error', '[get Freebox Open Session Data] : ' . $e->getCode());
         }
     }
 
@@ -380,34 +599,34 @@ class Free_API
             // Vérification du SESSION_TOKEN.
             $sessionStatus = $this->checkSessionToken();
             if ($sessionStatus === 'error') {
-                log::add(Freebox_OS::$logCreate, 'error', ' KO  ' . '[Freebox Fetch] : ' . (__('Impossible de vérifier la session', __FILE__)));
+                Free_API::log(Freebox_OS::$logCreate, 'error', ' KO  ' . '[Freebox Fetch] : ' . (__('Impossible de vérifier la session', __FILE__)));
                 return false;
             }
             // Renouvellement si le token est invalide ou absent.
             if ($sessionStatus === 'invalid') {
-                log::add(Freebox_OS::$logCreate, 'debug', ' KO  ' . (__('Le token est invalide', __FILE__)) . ' : ' .  (__('Renouvellement nécessaire', __FILE__)));
+                Free_API::log(Freebox_OS::$logCreate, 'debug', ' KO  ' . (__('Le token est invalide', __FILE__)) . ' : ' .  (__('Renouvellement nécessaire', __FILE__)));
                 $this->close_session();
 
                 if ($this->getFreeboxOpenSession() === false) {
-                    log::add(Freebox_OS::$logCreate, 'error', ' KO  ' . (__('Impossible de renouveler le Token', __FILE__)));
+                    Free_API::log(Freebox_OS::$logCreate, 'error', ' KO  ' . (__('Impossible de renouveler le Token', __FILE__)));
                     return false;
                 }
 
                 $session_token = cache::byKey('Freebox_OS::SessionToken');
                 $token = is_object($session_token) ? $session_token->getValue('') : '';
                 if ($token == '') {
-                    log::add(Freebox_OS::$logCreate, 'error', ' KO  ' . '[Freebox Fetch] : ' . (__('Le Token est absent après renouvellement', __FILE__)));
+                    Free_API::log(Freebox_OS::$logCreate, 'error', ' KO  ' . '[Freebox Fetch] : ' . (__('Le Token est absent après renouvellement', __FILE__)));
                     return false;
                 }
 
                 cache::set('Freebox_OS::SessionCheck', hash('sha256', $token), 300);
-                log::add(Freebox_OS::$logCreate, 'debug', ' OK  ' . (__('Le token a été renouvelé', __FILE__)));
+                Free_API::log(Freebox_OS::$logCreate, 'debug', ' OK  ' . (__('Le token a été renouvelé', __FILE__)));
             }
             // Récupération du token.
             $session_token = cache::byKey('Freebox_OS::SessionToken');
             $token = is_object($session_token) ? $session_token->getValue('') : '';
             if ($token == '') {
-                log::add(Freebox_OS::$logCreate, 'error', ' KO  ' . '[Freebox Fetch] : ' . (__('Le Token est introuvable', __FILE__)));
+                Free_API::log(Freebox_OS::$logCreate, 'error', ' KO  ' . '[Freebox Fetch] : ' . (__('Le Token est introuvable', __FILE__)));
                 return false;
             }
 
@@ -417,10 +636,13 @@ class Free_API
                 $Type_log['log_request'] = true;
             }
 
-            if ($Type_log['log_request'] != false) {
-                $params_log = empty($params) ? '' : json_encode($params);
-                $requetURL = '[Freebox Request Connexion] : ' . $method . ' ' . (__('sur l\'adresse', __FILE__)) . ' : ' . $url . $params_log;
-                log::add(Freebox_OS::$logCreate, 'debug', $requetURL);
+            // Log en Debug seulement : masquage (Free_API::maskLog) fait uniquement si le log est écrit
+            $logDebug = (log::getLogLevel(Freebox_OS::$logCreate) <= 100);
+            if ($Type_log['log_request'] != false && $logDebug) {
+                // Adresse et paramètres masqués (Free_API::maskLog) : mots de passe, clés, adresses MAC et IP
+                $params_log = empty($params) ? '' : self::maskLog($params, $api_url);
+                $requetURL = '[Freebox Request Connexion] : ' . $method . ' ' . (__('sur l\'adresse', __FILE__)) . ' : ' . self::maskString($url) . $params_log;
+                Free_API::log(Freebox_OS::$logCreate, 'debug', $requetURL);
             }
 
             // Requête via com_http (core Jeedom).
@@ -445,15 +667,16 @@ class Free_API
             try {
                 $content = $http->exec($_timeout, $maxRetry);
             } catch (Exception $e) {
+                // Message écrit dans les logs par l'appelant : adresse de la box (domaine d'accès à distance, IP) masquée
                 return '[WARNING] ' . (__('Erreur de connexion cURL vers', __FILE__)) . ' ' .
-                    $this->serveur . $api_url . ' : ' . $e->getMessage();
+                    self::maskString($this->serveur . $api_url . ' : ' . $e->getMessage());
             }
 
             if (!isset($Type_log['log_result'])) {
                 $Type_log['log_result'] = true;
             }
-            if ($Type_log['log_result'] != false) {
-                log::add(Freebox_OS::$logCreate, 'debug', '[Freebox Request Result] : ' . str_replace(array("\r", "\n"), '', (string) $content));
+            if ($Type_log['log_result'] != false && $logDebug) {
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '[Freebox Request Result] : ' . self::maskLog(str_replace(array("\r", "\n"), '', (string) $content), $api_url));
             }
 
             $result = json_decode($content, true);
@@ -472,7 +695,7 @@ class Free_API
                     $log_level_color_end = ':/fg:';
                 }
                 // Requête entre parenthèses (ex. api/v16/airmedia/receivers) et nom de l'équipement, pour retrouver la requête en erreur
-                log::add(Freebox_OS::$logCreate, $msg['log_level'], $log_level_color_start . $msg['msg_box1'] . ' (' . ltrim($api_url, '/') . ') ───▶︎ ' . $log_level_color_end . (($this->eqName !== '') ? $this->eqName . ' : ' : '') . (__('Code Erreur', __FILE__)) . ' = ' . $errCode);
+                Free_API::log(Freebox_OS::$logCreate, $msg['log_level'], $log_level_color_start . self::maskString($msg['msg_box1']) . ' (' . self::maskString(ltrim($api_url, '/')) . ') ───▶︎ ' . $log_level_color_end . (($this->eqName !== '') ? $this->eqName . ' : ' : '') . (__('Code Erreur', __FILE__)) . ' = ' . $errCode);
 
                 if ($msg['return_result'] === false) {
                     return false;
@@ -484,10 +707,10 @@ class Free_API
                     }
                     $this->close_session();
                     if ($this->getFreeboxOpenSession() === false) {
-                        log::add(Freebox_OS::$logCreate, 'error', ' KO  ' . (__('Impossible de renouveler le Token', __FILE__)));
+                        Free_API::log(Freebox_OS::$logCreate, 'error', ' KO  ' . (__('Impossible de renouveler le Token', __FILE__)));
                         return false;
                     }
-                    log::add(Freebox_OS::$logCreate, $msg['log_level'], $msg['msg_box2'] . ' : ' . $errCode);
+                    Free_API::log(Freebox_OS::$logCreate, $msg['log_level'], $msg['msg_box2'] . ' : ' . $errCode);
                     // La requête initiale n'est pas rejouée.
                     return 'auth_required';
                 } elseif ($msg['return_result'] == 'result') {
@@ -499,7 +722,7 @@ class Free_API
             }
             return $result;
         } catch (Exception $e) {
-            log::add(Freebox_OS::$logCreate, 'error', '[Freebox Request] : ' . $e->getMessage());
+            Free_API::log(Freebox_OS::$logCreate, 'error', '[Freebox Request] : ' . $e->getMessage());
             return false;
         }
     }
@@ -588,6 +811,11 @@ class Free_API
                     'level' => 'Debug',
                 ),
                 array(
+                    'url'   => array('/call/voicemail'),
+                    'text'  => __('Messagerie vocale indisponible sur la Freebox (aucun message ou messagerie non activée)', __FILE__),
+                    'level' => 'Debug',
+                ),
+                array(
                     'text'  => __('Erreur interne de la Freebox', __FILE__),
                     'level' => 'Debug',
                 ),
@@ -599,7 +827,7 @@ class Free_API
                     'level' => 'Error',
                 ),
                 array(
-                    'url'   => array('/connection/aggregation'),
+                    'url'   => array('/connection/aggregation', '/connection/lte/aggregation'),
                     'text'  => __('Aucun module 4G détecté', __FILE__),
                     'level' => 'Debug',
                 ),
@@ -610,6 +838,13 @@ class Free_API
                 ),
                 array(
                     'text'  => __('ID invalide ou ID de règle invalide', __FILE__),
+                    'level' => 'Debug',
+                ),
+            ),
+            // Fonction absente sur ce modèle de box (ex. bandeau LED sur une box sans bandeau)
+            'notsupp' => array(
+                array(
+                    'text'  => __('Fonction non supportée par cette Freebox', __FILE__),
                     'level' => 'Debug',
                 ),
             ),
@@ -626,7 +861,16 @@ class Free_API
                     'return' => 'result',
                 ),
             ),
-            'insufficient_rights' => array('text' => __('Erreur Autorisation : Les autorisations de votre application ne vous permettent pas d\'accéder à cette API', __FILE__)),
+            'insufficient_rights' => array(
+                // Contacts : droit facultatif, erreur renvoyée à l'appelant (fenêtre et widget Téléphone) sans message d'erreur à chaque actualisation
+                array(
+                    'url'    => array('/contact', '/number/'),
+                    'text'   => __('Droit "Accès aux contacts" non accordé à l\'application dans Freebox OS', __FILE__),
+                    'level'  => 'Debug',
+                    'return' => 'result',
+                ),
+                array('text' => __('Erreur Autorisation : Les autorisations de votre application ne vous permettent pas d\'accéder à cette API', __FILE__)),
+            ),
             'missing_right' => array('text' => __('Erreur Autorisation : Les autorisations de votre application ne vous permettent pas d\'accéder à cette API', __FILE__)),
             'denied_from_external_ip' => array('text' => __('Erreur Accès : Vous essayez d\'obtenir un Token d\'application depuis une adresse IP distante', __FILE__)),
             'new_apps_denied' => array('text' => __('Erreur Application : L\'application a été désactivé', __FILE__)),
@@ -663,7 +907,7 @@ class Free_API
                 $result['log_level']     = $rule['level'] ?? $result['log_level'];
                 $result['return_result'] = $rule['return'] ?? false;
                 if (isset($rule['log'])) {
-                    log::add(Freebox_OS::$logCreate, 'debug', ':fg-warning: ───▶︎ ' . $rule['log'] . ':/fg: : ' . $api_url);
+                    Free_API::log(Freebox_OS::$logCreate, 'debug', ':fg-warning: ───▶︎ ' . $rule['log'] . ':/fg: : ' . $api_url);
                 }
                 break;
             }
@@ -673,7 +917,7 @@ class Free_API
 
     public function close_session()
     {
-        //log::add(Freebox_OS::$logCreate, 'debug', ' OK  ' . (__('Fermeture de la session', __FILE__)));
+        //Free_API::log(Freebox_OS::$logCreate, 'debug', ' OK  ' . (__('Fermeture de la session', __FILE__)));
 
         try {
             // Suppression du challenge.
@@ -689,13 +933,13 @@ class Free_API
             // Récupération du SESSION_TOKEN.
             $session_token = cache::byKey('Freebox_OS::SessionToken');
             if (!is_object($session_token) || $session_token->getValue('') == '') {
-                log::add(Freebox_OS::$logCreate, 'debug', ' OK  ' . __('Aucune session à fermer', __FILE__));
+                Free_API::log(Freebox_OS::$logCreate, 'debug', ' OK  ' . __('Aucune session à fermer', __FILE__));
                 return;
             }
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
             }
             $_URL = self::baseUrl() . '/api/' . $API_version . '/login/logout/';
             $http = self::http($_URL);
@@ -708,14 +952,14 @@ class Free_API
 
             $result = json_decode($json, true);
             // Log de la réponse brute de la Freebox (" OK  " devant si la fermeture est confirmée)
-            log::add(Freebox_OS::$logCreate, 'debug', ((isset($result['success']) && $result['success'] === true) ? ' OK  ' : '') . '[Freebox Close Session] : ' . $json);
+            Free_API::log(Freebox_OS::$logCreate, 'debug', ((isset($result['success']) && $result['success'] === true) ? ' OK  ' : '') . '[Freebox Close Session] : ' . $json);
             // Analyse du résultat de la fermeture.
             if (isset($result['success']) && $result['success'] === true) {
-                log::add(Freebox_OS::$logCreate, 'debug', ' OK  ' . __('La session avec la FREEBOX est correctement fermée', __FILE__));
+                Free_API::log(Freebox_OS::$logCreate, 'debug', ' OK  ' . __('La session avec la FREEBOX est correctement fermée', __FILE__));
             } elseif (isset($result['error_code']) && $result['error_code'] === 'invalid_session') {
-                log::add(Freebox_OS::$logCreate, 'debug', ' OK  ' . __('La session avec la FREEBOX est déjà fermée ou invalide', __FILE__));
+                Free_API::log(Freebox_OS::$logCreate, 'debug', ' OK  ' . __('La session avec la FREEBOX est déjà fermée ou invalide', __FILE__));
             } else {
-                log::add(Freebox_OS::$logCreate, 'warning', ' KO  ' . __('La fermeture de la session Freebox n’a pas été confirmée', __FILE__));
+                Free_API::log(Freebox_OS::$logCreate, 'warning', ' KO  ' . __('La fermeture de la session Freebox n’a pas été confirmée', __FILE__));
             }
             // Suppression du SESSION_TOKEN.
             $SessionToken = cache::byKey('Freebox_OS::SessionToken');
@@ -724,21 +968,21 @@ class Free_API
             }
             return $json;
         } catch (Exception $e) {
-            log::add(Freebox_OS::$logCreate, 'debug', '[Freebox Close Session] : ' . $e->getCode() . ' ' . (__('ou session déjà fermée', __FILE__)));
+            Free_API::log(Freebox_OS::$logCreate, 'debug', '[Freebox Close Session] : ' . $e->getCode() . ' ' . (__('ou session déjà fermée', __FILE__)));
         }
     }
 
     public function PortForwarding($id, $fonction = "GET", $active = null, $Mac = null, $fields = null, $lan_ip = null)
     {
         $id = strtoupper(str_replace("ether-", "", $id));
-        log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('Lecture des ports', __FILE__)) . ' : ' . (__('Adresse Mac', __FILE__)) . ' : ' . $Mac . ' - ' . (__('fonction', __FILE__)) . ' ' . $fonction . ' - ' . (__('action', __FILE__)) . ' ' . $active);
+        Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('Lecture des ports', __FILE__)) . ' : ' . (__('Adresse Mac', __FILE__)) . ' : ' . $Mac . ' - ' . (__('fonction', __FILE__)) . ' ' . $fonction . ' - ' . (__('action', __FILE__)) . ' ' . $active);
 
         if ($fonction == "GET") {
             // Liste des redirections (requête commune universal_get)
             $PortForwarding = $this->universal_get('universalAPI', null, null, 'fw/redir/', true, true, true);
             // Erreur ou retour inattendu (false, chaîne d'erreur, 'service_down'...)
             if (!is_array($PortForwarding)) {
-                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('Aucune donnée', __FILE__)));
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('Aucune donnée', __FILE__)));
                 return false;
             }
             $result = array();
@@ -773,7 +1017,7 @@ class Free_API
                     ));
                 }
             }
-            log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . __('Redirections de ports', __FILE__) . ' : ' . count($result) . ' / ' . count($ports) . ' (MAC : ' . $Mac . ' - IP : ' . ($lan_ip ?: $hostIp) . ')');
+            Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . __('Redirections de ports', __FILE__) . ' : ' . count($result) . ' / ' . count($ports) . ' (MAC : ' . self::maskString($Mac) . ' - IP : ' . self::maskString($lan_ip ?: $hostIp) . ')');
             return $result;
         } elseif ($fonction == "PUT") {
             if ($active == 1 || $active == 0) {
@@ -802,13 +1046,67 @@ class Free_API
         if ($_method == 'GET') {
             $result = $this->universal_get('universalAPI', null, null, 'fw/incoming/', true, true, true);
             if (!is_array($result) || empty($result['success'])) {
-                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . __('Connexions entrantes', __FILE__) . ' : ' . __('Aucune donnée', __FILE__));
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . __('Connexions entrantes', __FILE__) . ' : ' . __('Aucune donnée', __FILE__));
                 return false;
             }
             return (isset($result['result']) && is_array($result['result'])) ? $result['result'] : array();
         }
-        log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . __('Connexions entrantes', __FILE__) . ' : ' . $_id . ' ───▶︎ ' . ($_enabled ? 1 : 0));
+        Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . __('Connexions entrantes', __FILE__) . ' : ' . $_id . ' ───▶︎ ' . ($_enabled ? 1 : 0));
         return $this->universal_put(null, 'universal_put', $_id, null, 'fw/incoming/', 'PUT', array('enabled' => (bool) $_enabled)) === true;
+    }
+    /**
+     * Contacts de la Freebox (API contact, droit "contacts" de l'application, facultatif).
+     * GET : liste des contacts (array, numéros compris), 'insufficient_rights' si le droit manque, false si la box ne répond pas.
+     * POST : création ($_data : first_name, last_name, company, number, type), retourne l'id du contact, ou un message d'erreur (texte).
+     * DELETE : suppression du contact $_data (id), retourne true si la box accepte.
+     * Résultats jamais écrits dans le log (photos en base64 et données personnelles).
+     */
+    public function contacts($_method = 'GET', $_data = null)
+    {
+        $api = '/api/' . $this->API_version . '/';
+        $noResult = array('log_request' => true, 'log_result' => false);
+        if ($_method == 'GET') {
+            $result = $this->fetch($api . 'contact/?limit=-1', null, 'GET', $noResult);
+            if ($result === 'insufficient_rights' || $result === 'missing_right') {
+                return 'insufficient_rights';
+            }
+            if (!is_array($result) || empty($result['success'])) {
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . __('Contacts', __FILE__) . ' : ' . __('Aucune donnée', __FILE__));
+                return false;
+            }
+            return (isset($result['result']) && is_array($result['result'])) ? $result['result'] : array();
+        }
+        if ($_method == 'DELETE') {
+            Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . __('Contacts', __FILE__) . ' : ' . __('suppression du contact', __FILE__) . ' ' . (int) $_data);
+            $result = $this->fetch($api . 'contact/' . (int) $_data, null, 'DELETE', $noResult);
+            return is_array($result) && !empty($result['success']);
+        }
+        // Création : contact puis son numéro
+        $first = trim((string) ($_data['first_name'] ?? ''));
+        $last = trim((string) ($_data['last_name'] ?? ''));
+        $company = trim((string) ($_data['company'] ?? ''));
+        $display = trim($first . ' ' . $last);
+        if ($display === '') {
+            $display = $company;
+        }
+        Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . __('Contacts', __FILE__) . ' : ' . __('création du contact', __FILE__));
+        $result = $this->fetch($api . 'contact/', array('display_name' => $display, 'first_name' => $first, 'last_name' => $last, 'company' => $company), 'POST', $noResult);
+        if ($result === 'insufficient_rights' || $result === 'missing_right') {
+            return __('Droit "Accès aux contacts" non accordé à l\'application dans Freebox OS', __FILE__);
+        }
+        if (!is_array($result) || empty($result['success']) || !isset($result['result']['id'])) {
+            return __('La Freebox a refusé la création du contact', __FILE__) . ' (' . __('voir le log du plugin', __FILE__) . ')';
+        }
+        $id = (int) $result['result']['id'];
+        $number = trim((string) ($_data['number'] ?? ''));
+        if ($number !== '') {
+            $type = in_array($_data['type'] ?? '', array('fixed', 'mobile', 'work', 'fax', 'other'), true) ? $_data['type'] : 'mobile';
+            $result = $this->fetch($api . 'number/', array('contact_id' => $id, 'number' => $number, 'type' => $type, 'is_default' => true), 'POST', $noResult);
+            if (!is_array($result) || empty($result['success'])) {
+                return __('Contact créé, mais la Freebox a refusé le numéro', __FILE__) . ' (' . __('voir le log du plugin', __FILE__) . ')';
+            }
+        }
+        return $id;
     }
     /**
      * DMZ de la box (fw/dmz/) : GET = array('enabled' => bool, 'ip' => texte) ou false si la box ne répond pas ;
@@ -819,7 +1117,7 @@ class Free_API
         if ($_method == 'GET') {
             $result = $this->universal_get('universalAPI', null, null, 'fw/dmz/', true, true, true);
             if (!is_array($result) || empty($result['success'])) {
-                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ DMZ : ' . __('Aucune donnée', __FILE__));
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ DMZ : ' . __('Aucune donnée', __FILE__));
                 return false;
             }
             $dmz = (isset($result['result']) && is_array($result['result'])) ? $result['result'] : array();
@@ -829,7 +1127,7 @@ class Free_API
         if ($_ip !== null && $_ip !== '') {
             $params['ip'] = $_ip;
         }
-        log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ DMZ : ' . ($_enabled ? __('activation', __FILE__) . ' ───▶︎ ' . $_ip : __('désactivation', __FILE__)));
+        Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ DMZ : ' . ($_enabled ? __('activation', __FILE__) . ' ───▶︎ ' . $_ip : __('désactivation', __FILE__)));
         return $this->universal_put(null, 'universal_put', null, null, 'fw/dmz/', 'PUT', $params) === true;
     }
     /**
@@ -879,7 +1177,7 @@ class Free_API
         $API_version = $this->API_version;
         if ($API_version == null) {
             $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-            log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+            Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
         }
         if ($id != null) {
             $id = '/' . $id;
@@ -903,7 +1201,7 @@ class Free_API
                 $config_log = 'Traitement de la Mise à jour de l\'id ';
                 break;
             default:
-                log::add(Freebox_OS::$logCreate, 'debug', ' KO  [universal_get] ' . __('Type de requête inconnu', __FILE__) . ' : ' . $update);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', ' KO  [universal_get] ' . __('Type de requête inconnu', __FILE__) . ' : ' . $update);
                 return false;
         }
         $Type_log = array("log_request" => $log_request, "log_result" => $log_result);
@@ -917,7 +1215,7 @@ class Free_API
         }
         if (isset($result['success'])) {
             if ($config_log != null && $id != null && $id != '/all' && $log_request == true) {
-                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎:fg-info: ' . $config_log . ' ::/fg: ' . $id);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎:fg-info: ' . $config_log . ' ::/fg: ' . $id);
             }
             if (!isset($result['result'])) {
                 return null;
@@ -967,7 +1265,7 @@ class Free_API
                     $config = 'api/' . $API_version . '/' . $_options;
                     $fonction = "POST";
                 }
-                log::add(Freebox_OS::$logCreate, 'debug', ':fg-info:───▶︎ ' . (__('Type de requête', __FILE__)) . ' ::/fg: ' . $fonction);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', ':fg-info:───▶︎ ' . (__('Type de requête', __FILE__)) . ' ::/fg: ' . $fonction);
                 $return = $this->fetch('/' . $config, $_options_2, $fonction, $Type_log);
                 return (is_array($return) && isset($return['success'])) ? $return['success'] : $return;
             case 'set_tiles':
@@ -977,7 +1275,7 @@ class Free_API
                 break;
         }
         if ($config === null) {
-            log::add(Freebox_OS::$logCreate, 'debug', ' KO  [universal_put] ' . __('Type de requête inconnu', __FILE__) . ' : ' . $update);
+            Free_API::log(Freebox_OS::$logCreate, 'debug', ' KO  [universal_put] ' . __('Type de requête inconnu', __FILE__) . ' : ' . $update);
             return false;
         }
         // Conversion des valeurs 0 / 1 en booléens attendus par la Freebox
@@ -996,7 +1294,7 @@ class Free_API
             $return = $this->fetch('/' . $config . $nodeId . '/' . $id, $parametre, "PUT", $Type_log);
         } else {
             if ($config_log != null) {
-                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . $config_log . ' ' . (__('avec la valeur', __FILE__)) . ' : ' . $parametre);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . $config_log . ' ' . (__('avec la valeur', __FILE__)) . ' : ' . $parametre);
             }
             $requet = ($cmd_config != null) ? array($cmd_config => $parametre) : null;
             $return = $this->fetch('/' . $config . '/', $requet, $fonction, $Type_log);

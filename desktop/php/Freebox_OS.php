@@ -59,12 +59,18 @@ $eqLogics = eqLogic::byType($plugin->getId());
 				<span>{{Scan - Tiles}}</span>
 			</div>
 			<?php
+			// Boutons de debug et de réinitialisation : affichés seulement si le log du plugin est en Debug ou Info (page réservée aux administrateurs)
 			if (log::getLogLevel('Freebox_OS') <= 200) :
 			?>
 				<div class="cursor eqLogicAction logoWarning titleAction" data-action="search_debugTile">
 					<i class="fas fa-question-circle" title="{{Cette fonction permet juste de lancer l'ensemble des requêtes pour la partie domotique, cela ne crée pas de commande}}"></i>
 					<br />
 					<span>{{Debug Tiles}}</span>
+				</div>
+				<div class="cursor eqLogicAction logoWarning titleAction" data-action="reset_display">
+					<i class="fas fa-undo-alt" title="{{Cette fonction affiche tous les équipements standards et remet les commandes avec l'affichage d'origine du plugin}}"></i>
+					<br />
+					<span>{{Réinitialiser l'affichage}}</span>
 				</div>
 			<?php
 			endif;

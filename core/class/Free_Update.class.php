@@ -23,8 +23,8 @@ class Free_Update
     public static function UpdateAction($logicalId, $logicalId_type, $logicalId_conf, $logicalId_eq, $_options, $_cmd)
     {
         if ($logicalId != 'refresh') {
-            //log::add('Freebox_OS', 'debug', '┌───────── Update commande ');
-            //log::add('Freebox_OS', 'debug', '│ Connexion sur la freebox pour mise à jour de : ' . $logicalId_name);
+            //Free_API::log('Freebox_OS', 'debug', '┌───────── Update commande ');
+            //Free_API::log('Freebox_OS', 'debug', '│ Connexion sur la freebox pour mise à jour de : ' . $logicalId_name);
         }
         $Free_API = new Free_API();
         $Free_API->eqName = is_object($logicalId_eq) ? $logicalId_eq->getName() : '';
@@ -41,7 +41,7 @@ class Free_Update
                 if ($logicalId == 'refresh') {
                     Free_Refresh::airmedia_receivers($logicalId_eq, $Free_API, true);
                     Free_Refresh::RefreshInformation($logicalId_eq->getId());
-                    log::add('Freebox_OS', 'debug', '└─────────');
+                    Free_API::log('Freebox_OS', 'debug', '└─────────');
                 } else {
                     Free_Update::update_airmedia($logicalId, $logicalId_eq, $Free_API, $_options);
                 }
@@ -175,7 +175,7 @@ class Free_Update
             list($key, $optionName) = $actions[$logicalId];
             $choices[$key] = trim((string) ($_options[$optionName] ?? ''));
             cache::set($cacheKey, $choices, 0);
-            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Choix mémorisé', __FILE__)) . ' ::/fg: ' . $key . ' = ' . (($key === 'password' && $choices[$key] !== '') ? '********' : $choices[$key]));
+            Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Choix mémorisé', __FILE__)) . ' ::/fg: ' . $key . ' = ' . (($key === 'password' && $choices[$key] !== '') ? '********' : $choices[$key]));
             // Player choisi : liste "Choix du Media" de ce player (players du cache) ; widget redessiné après Lecture / Arrêt (choix locaux dans le widget)
             if ($logicalId === 'receivers') {
                 Free_Refresh::airmedia_receivers($logicalId_eq, $Free_API, false, false);
@@ -195,15 +195,15 @@ class Free_Update
         $receiver = $choices['receiver'] ?? '';
         $mediaType = $choices['media_type'] ?? '';
         $media = $choices['media'] ?? '';
-        log::add('Freebox_OS', 'debug', '│ ' . (__('Player', __FILE__)) . ' : ' . $receiver . ' -- ' . (__('Média type', __FILE__)) . ' : ' . $mediaType . ' -- ' . (__('Média', __FILE__)) . ' : ' . $media . ' -- Action : ' . $logicalId);
+        Free_API::log('Freebox_OS', 'debug', '│ ' . (__('Player', __FILE__)) . ' : ' . $receiver . ' -- ' . (__('Média type', __FILE__)) . ' : ' . $mediaType . ' -- ' . (__('Média', __FILE__)) . ' : ' . $media . ' -- Action : ' . $logicalId);
         if ($receiver === '' || $mediaType === '') {
-            log::add('Freebox_OS', 'error', '[AirMedia] ' . (__('Impossible d\'envoyer la demande, les paramètres sont incomplets Player', __FILE__)) . ' : ' . $receiver . ' -- Media type : ' . $mediaType);
+            Free_API::log('Freebox_OS', 'error', '[AirMedia] ' . (__('Impossible d\'envoyer la demande, les paramètres sont incomplets Player', __FILE__)) . ' : ' . $receiver . ' -- Media type : ' . $mediaType);
             return;
         }
         $parameter = array('action' => $logicalId, 'media_type' => $mediaType);
         if ($logicalId === 'start') {
             if ($media === '') {
-                log::add('Freebox_OS', 'error', '[AirMedia] ' . (__('Impossible d\'envoyer la demande, Pas de média', __FILE__)));
+                Free_API::log('Freebox_OS', 'error', '[AirMedia] ' . (__('Impossible d\'envoyer la demande, Pas de média', __FILE__)));
                 return;
             }
             // Fichier du disque de la Freebox (chemin en clair, commence par /) : photo = chemin encodé en base64 (API),
@@ -240,7 +240,7 @@ class Free_Update
         $token = bin2hex(random_bytes(16));
         cache::set('Freebox_OS::airmedia_share::' . $token, array('path' => base64_encode($_path)), self::AIRMEDIA_DELAY);
         $url = network::getNetworkAccess('internal') . '/plugins/Freebox_OS/core/php/airmedia.php?token=' . $token;
-        log::add('Freebox_OS', 'debug', '│ ' . (__('Relais Jeedom pour la vidéo', __FILE__)) . ' : ' . $_path . ' ───▶︎ ' . $url);
+        Free_API::log('Freebox_OS', 'debug', '│ ' . (__('Relais Jeedom pour la vidéo', __FILE__)) . ' : ' . $_path . ' ───▶︎ ' . $url);
         return $url;
     }
 
@@ -273,7 +273,7 @@ class Free_Update
         }
         $dir = rtrim($disk, '/') . '/' . self::AIRMEDIA_DIR;
         $name = preg_replace('#[/\\\\\x00-\x1f]#', '_', basename((string) $_name));
-        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Envoi du fichier sur la Freebox', __FILE__)) . ' ::/fg: ' . $dir . '/' . $name . ' (' . round(filesize($_file) / 1048576, 1) . ' Mo)');
+        Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Envoi du fichier sur la Freebox', __FILE__)) . ' ::/fg: ' . $dir . '/' . $name . ' (' . round(filesize($_file) / 1048576, 1) . ' Mo)');
         Free_WS::upload($_file, $dir, $name);
         cache::set('Freebox_OS::airmedia_upload::' . $_eqLogic->getId(), array('path' => $dir . '/' . $name, 'time' => time()), 0);
         return $dir . '/' . $name;
@@ -341,7 +341,7 @@ class Free_Update
         }
         cache::delete($cacheKey);
         $Free_API = $Free_API ?? new Free_API();
-        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Suppression du fichier envoyé', __FILE__)) . ' ::/fg: ' . $upload['path']);
+        Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Suppression du fichier envoyé', __FILE__)) . ' ::/fg: ' . $upload['path']);
         $files = array('files' => array(base64_encode($upload['path'])));
         $Free_API->universal_put($files, 'universal_put', null, null, 'fs/rm/', 'POST', $files);
     }
@@ -393,7 +393,7 @@ class Free_Update
         $option = array(
             'status' => $parametre
         );
-        log::add('Freebox_OS', 'debug', '│ ' . (__('Récupération ID', __FILE__)) . ' : ' . $ID_logicalID);
+        Free_API::log('Freebox_OS', 'debug', '│ ' . (__('Récupération ID', __FILE__)) . ' : ' . $ID_logicalID);
         $Free_API->universal_put('default', 'universal_put', $ID_logicalID, null, 'home/adapters/', 'PUT', $option);
     }
     private static function update_freeplug($logicalId, $logicalId_eq, $Free_API)
@@ -408,10 +408,10 @@ class Free_Update
         if ($_OFF == "Off") {
             $_enabled = FALSE;
             $param = substr($logicalId, 0, -3);
-            // log::add('Freebox_OS', 'debug', '│' . (__('Récupération du nom de la commande', __FILE__)) . ' : '  . $param);
+            // Free_API::log('Freebox_OS', 'debug', '│' . (__('Récupération du nom de la commande', __FILE__)) . ' : '  . $param);
         } else if ($_ON == "On") {
             $param = substr($logicalId, 0, -2);
-            // log::add('Freebox_OS', 'debug', '│' . (__('Récupération du nom de la commande', __FILE__)) . ' : '  . $param);
+            // Free_API::log('Freebox_OS', 'debug', '│' . (__('Récupération du nom de la commande', __FILE__)) . ' : '  . $param);
         }
         switch ($logicalId) {
             case 'ledstrip_use_planningOn':
@@ -424,7 +424,7 @@ class Free_Update
                     $planning = $Free_API->universal_get('universalAPI', null, null, 'ledstrip/planning', true, true, false);
                 }
                 if (!is_array($planning) || !isset($planning['mapping'])) {
-                    log::add('Freebox_OS', 'error', __('Planning du bandeau LED indisponible', __FILE__));
+                    Free_API::log('Freebox_OS', 'error', __('Planning du bandeau LED indisponible', __FILE__));
                     return false;
                 }
                 if ($logicalId == 'planning') {
@@ -479,10 +479,10 @@ class Free_Update
         if ($_OFF == "Off") {
             $_enabled = FALSE;
             $param = substr($logicalId, 0, -3);
-            //log::add('Freebox_OS', 'debug', '│' . (__('Récupération du nom de la commande', __FILE__)) . ' : '  . $param);
+            //Free_API::log('Freebox_OS', 'debug', '│' . (__('Récupération du nom de la commande', __FILE__)) . ' : '  . $param);
         } else if ($_ON == "On") {
             $param = substr($logicalId, 0, -2);
-            //log::add('Freebox_OS', 'debug', '│' . (__('Récupération du nom de la commande', __FILE__)) . ' : '  . $param);
+            //Free_API::log('Freebox_OS', 'debug', '│' . (__('Récupération du nom de la commande', __FILE__)) . ' : '  . $param);
         }
         switch ($logicalId) {
             case "FTP_enabledOn":
@@ -530,7 +530,7 @@ class Free_Update
         // Options DHCP : commande On / Off (sticky_assign, always_broadcast, ignore_out_of_range_hint)
         if (preg_match('/^(sticky_assign|always_broadcast|ignore_out_of_range_hint)(On|Off)$/', $logicalId, $dhcpMatch)) {
             $enabled = ($dhcpMatch[2] === 'On');
-            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Option DHCP', __FILE__)) . ' ::/fg: ' . $dhcpMatch[1] . ' ───▶︎ ' . ($enabled ? 1 : 0));
+            Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Option DHCP', __FILE__)) . ' ::/fg: ' . $dhcpMatch[1] . ' ───▶︎ ' . ($enabled ? 1 : 0));
             $Free_API->universal_put($enabled, 'universalAPI', null, null, $dhcpMatch[1], null, 'dhcp/config/');
             return '_UPDATE';
         }
@@ -539,13 +539,13 @@ class Free_Update
         if ($logicalId === 'redir_on' || $logicalId === 'redir_off') {
             $redirId = (int) ($_options['select'] ?? 0);
             if ($redirId <= 0) {
-                log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . __('Aucune redirection de port choisie', __FILE__) . ':/fg:');
+                Free_API::log('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . __('Aucune redirection de port choisie', __FILE__) . ':/fg:');
                 return null;
             }
             $enabled = ($logicalId === 'redir_on');
-            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . ($enabled ? __('Activer redirection de port', __FILE__) : __('Désactiver redirection de port', __FILE__)) . ' ::/fg: ' . $redirId);
+            Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . ($enabled ? __('Activer redirection de port', __FILE__) : __('Désactiver redirection de port', __FILE__)) . ' ::/fg: ' . $redirId);
             if ($Free_API->PortForwarding($redirId, 'PUT', $enabled ? 1 : 0) !== true) {
-                log::add('Freebox_OS', 'warning', __('La Freebox a refusé la modification de la redirection de port', __FILE__) . ' : ' . $redirId);
+                Free_API::log('Freebox_OS', 'warning', __('La Freebox a refusé la modification de la redirection de port', __FILE__) . ' : ' . $redirId);
             }
             Free_Refresh::refresh_management_redir($logicalId_eq, $Free_API); // info "Redirections de ports actives" relue
             return null;
@@ -555,12 +555,12 @@ class Free_Update
         if ($logicalId === 'incoming_on' || $logicalId === 'incoming_off') {
             $incomingId = trim((string) ($_options['select'] ?? ''));
             if ($incomingId === '') {
-                log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . __('Aucune connexion entrante choisie', __FILE__) . ':/fg:');
+                Free_API::log('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . __('Aucune connexion entrante choisie', __FILE__) . ':/fg:');
                 return null;
             }
             $enabled = ($logicalId === 'incoming_on');
             if ($Free_API->incoming('PUT', $incomingId, $enabled) !== true) {
-                log::add('Freebox_OS', 'warning', __('La Freebox a refusé la modification de la connexion entrante', __FILE__) . ' : ' . $incomingId);
+                Free_API::log('Freebox_OS', 'warning', __('La Freebox a refusé la modification de la connexion entrante', __FILE__) . ' : ' . $incomingId);
             }
             Free_Refresh::refresh_management_incoming($logicalId_eq, $Free_API);
             $logicalId_eq->emptyCacheWidget();
@@ -593,7 +593,7 @@ class Free_Update
             list($key, $optionName) = $actions[$logicalId];
             $choices[$key] = trim((string) ($_options[$optionName] ?? ''));
             cache::set($cacheKey, $choices, 86400);
-            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Choix mémorisé', __FILE__)) . ' ::/fg: ' . $key . ' = ' . $choices[$key]);
+            Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Choix mémorisé', __FILE__)) . ' ::/fg: ' . $key . ' = ' . $choices[$key]);
             return null;
         }
 
@@ -610,13 +610,13 @@ class Free_Update
         // Interface de l'appareil : réseau principal, ou Wifi invité (fenêtre outil réseau)
         $browser = 'lan/browser/' . ((($choices['interface'] ?? '') === 'wifiguest') ? 'wifiguest' : 'pub') . '/';
         $mac = strtoupper(substr($host, -17)); // adresse MAC seule (17 derniers caractères de l'id "ether-xx:xx:…")
-        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Méthode', __FILE__)) . ' ::/fg: ' . $method . ' -- ' . (__('Appareil', __FILE__)) . ' : ' . $host . ' -- IP : ' . $ip . ' -- ' . (__('Nom', __FILE__)) . ' : ' . $name . ' -- ' . (__('Type', __FILE__)) . ' : ' . $hostType . ' -- ' . (__('Commentaire', __FILE__)) . ' : ' . $comment . ' -- ' . (__('Contrôle parental', __FILE__)) . ' : ' . $profileId . ' -- ' . (__('Filtrage MAC', __FILE__)) . ' : ' . $macFilter);
+        Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Méthode', __FILE__)) . ' ::/fg: ' . $method . ' -- ' . (__('Appareil', __FILE__)) . ' : ' . $host . ' -- IP : ' . $ip . ' -- ' . (__('Nom', __FILE__)) . ' : ' . $name . ' -- ' . (__('Type', __FILE__)) . ' : ' . $hostType . ' -- ' . (__('Commentaire', __FILE__)) . ' : ' . $comment . ' -- ' . (__('Contrôle parental', __FILE__)) . ' : ' . $profileId . ' -- ' . (__('Filtrage MAC', __FILE__)) . ' : ' . $macFilter);
         if ($method === '') {
-            log::add('Freebox_OS', 'error', (__('Gestion réseau : Aucune modification choisie', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
+            Free_API::log('Freebox_OS', 'error', (__('Gestion réseau : Aucune modification choisie', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
             return null;
         }
         if ($host === '' || $host === '0') {
-            log::add('Freebox_OS', 'error', (__('Gestion réseau : Adresse mac vide', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
+            Free_API::log('Freebox_OS', 'error', (__('Gestion réseau : Adresse mac vide', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
             return null;
         }
         // Requête vers la box : $_id ajouté à l'URL pour PUT / DELETE, POST sinon
@@ -628,7 +628,7 @@ class Free_Update
         if ($hostType !== '' && $method !== 'DEVICE' && $method !== 'IP_DEVICE') {
             $current = $Free_API->universal_get('universalAPI', null, null, $browser . $host, true, true, false);
             if (is_array($current) && (string) ($current['host_type'] ?? '') !== $hostType && (string) ($current['primary_name'] ?? '') !== '') {
-                log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('du type d\'équipement', __FILE__)) . ' : ' . $hostType);
+                Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('du type d\'équipement', __FILE__)) . ' : ' . $hostType);
                 $put($browser, $host, 'PUT', array('id' => $host, 'primary_name' => $current['primary_name'], 'host_type' => $hostType));
             }
         }
@@ -642,10 +642,10 @@ class Free_Update
                     $hostType = ($hostType !== '') ? $hostType : (string) ($current['host_type'] ?? '');
                 }
                 if ($name === '' || $hostType === '') {
-                    log::add('Freebox_OS', 'error', (__('Gestion réseau : Les données sont incomplètes', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
+                    Free_API::log('Freebox_OS', 'error', (__('Gestion réseau : Les données sont incomplètes', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
                     return null;
                 }
-                log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('du Nom ou du type d\'équipement', __FILE__)) . ' : ' . $name . ' / ' . $hostType);
+                Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('du Nom ou du type d\'équipement', __FILE__)) . ' : ' . $name . ' / ' . $hostType);
                 $put($browser, $host, 'PUT', array('id' => $host, 'primary_name' => $name, 'host_type' => $hostType));
                 if ($method === 'DEVICE') {
                     break;
@@ -658,10 +658,10 @@ class Free_Update
                 if ($method === 'LEASE' && $ip === 'none') {
                     $lease = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/' . $mac, true, true, false);
                     if (!is_array($lease) || !isset($lease['mac'])) {
-                        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('L\'équipement n\'a pas d\'adresse IP affecté', __FILE__)) . ' ::/fg: ' . $mac);
+                        Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('L\'équipement n\'a pas d\'adresse IP affecté', __FILE__)) . ' ::/fg: ' . $mac);
                         break;
                     }
-                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Suppression de l\'IP fixe', __FILE__)) . ' ::/fg: ' . $lease['ip']);
+                    Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Suppression de l\'IP fixe', __FILE__)) . ' ::/fg: ' . $lease['ip']);
                     $put('dhcp/static_lease/' . $mac, null, 'DELETE', null);
                     break;
                 }
@@ -670,7 +670,7 @@ class Free_Update
                     break;
                 }
                 if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-                    log::add('Freebox_OS', 'error', (__('Gestion réseau : IP ou adresse mac vide', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
+                    Free_API::log('Freebox_OS', 'error', (__('Gestion réseau : IP ou adresse mac vide', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
                     break;
                 }
                 // Bail existant : modification (commentaire conservé s'il n'est pas choisi), sinon création
@@ -678,17 +678,17 @@ class Free_Update
                 if (is_array($lease) && isset($lease['mac'])) {
                     if ($lease['ip'] === $ip && ($comment === '' || $comment === (string) ($lease['comment'] ?? ''))) {
                         // Rien à changer : pas d'envoi
-                        log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà la même adresse IP affecté', __FILE__)) . ':/fg: : ' . $ip);
+                        Free_API::log('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà la même adresse IP affecté', __FILE__)) . ':/fg: : ' . $ip);
                         break;
                     } elseif ($lease['ip'] === $ip) {
-                        log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà la même adresse IP affecté', __FILE__)) . ':/fg: : ' . $ip);
+                        Free_API::log('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà la même adresse IP affecté', __FILE__)) . ':/fg: : ' . $ip);
                     } else {
-                        log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà une adresse IP affecté', __FILE__)) . ':/fg: : ' . $lease['ip']);
+                        Free_API::log('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà une adresse IP affecté', __FILE__)) . ':/fg: : ' . $lease['ip']);
                     }
-                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('l\'IP et du commentaires', __FILE__)) . ' : ' . $ip);
+                    Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('l\'IP et du commentaires', __FILE__)) . ' : ' . $ip);
                     $put('dhcp/static_lease/' . $mac, null, 'PUT', array('ip' => $ip, 'comment' => ($comment !== '') ? $comment : (string) ($lease['comment'] ?? '')));
                 } else {
-                    log::add('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement n\'a pas d\'adresse IP affecté', __FILE__)) . ':/fg: ' . $mac);
+                    Free_API::log('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement n\'a pas d\'adresse IP affecté', __FILE__)) . ':/fg: ' . $mac);
                     $put('dhcp/static_lease/', null, 'POST', array('mac' => $mac, 'ip' => $ip, 'comment' => $comment));
                 }
                 break;
@@ -698,12 +698,12 @@ class Free_Update
             case 'MAC_FILTER': // Filtrage MAC : ajout, changement de liste (une seule liste par appareil) ou suppression ("none" : aucune liste)
                 $lists = array('whitelist' => __('Liste blanche', __FILE__), 'blacklist' => __('Liste noire', __FILE__));
                 if ($macFilter !== 'none' && !isset($lists[$macFilter])) {
-                    log::add('Freebox_OS', 'error', (__('Gestion réseau : Liste du filtrage MAC non choisie', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
+                    Free_API::log('Freebox_OS', 'error', (__('Gestion réseau : Liste du filtrage MAC non choisie', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
                     break;
                 }
                 $entries = $Free_API->universal_get('universalAPI', null, null, 'wifi/mac_filter/', true, true, false);
                 if ($entries !== null && !is_array($entries)) {
-                    log::add('Freebox_OS', 'error', (__('Gestion réseau : Impossible de lire le filtrage MAC', __FILE__)));
+                    Free_API::log('Freebox_OS', 'error', (__('Gestion réseau : Impossible de lire le filtrage MAC', __FILE__)));
                     break;
                 }
                 // Entrées de l'appareil (id "MAC-type") : celle de la liste choisie et celles des autres listes
@@ -720,24 +720,24 @@ class Free_Update
                     }
                 }
                 if ($macFilter === 'none' && empty($others)) {
-                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil dans aucune liste du filtrage MAC', __FILE__)) . ' ::/fg: ' . $mac);
+                    Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil dans aucune liste du filtrage MAC', __FILE__)) . ' ::/fg: ' . $mac);
                     break;
                 }
                 // Une seule liste par appareil : retrait des autres listes (suppression, ou avant l'ajout à la nouvelle liste)
                 foreach ($others as $entry) {
-                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Retrait de l\'appareil de la liste', __FILE__)) . ' ::/fg: ' . ($lists[$entry['type'] ?? ''] ?? ($entry['type'] ?? '')));
+                    Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Retrait de l\'appareil de la liste', __FILE__)) . ' ::/fg: ' . ($lists[$entry['type'] ?? ''] ?? ($entry['type'] ?? '')));
                     $put('wifi/mac_filter/', $entry['id'], 'DELETE', null);
                 }
                 if ($macFilter !== 'none') {
                     if ($current === null) {
-                        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Ajout de l\'appareil à la liste', __FILE__)) . ' ::/fg: ' . $lists[$macFilter]);
+                        Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Ajout de l\'appareil à la liste', __FILE__)) . ' ::/fg: ' . $lists[$macFilter]);
                         $put('wifi/mac_filter/', null, 'POST', array('mac' => $mac, 'type' => $macFilter, 'comment' => $comment));
                     } elseif ((string) ($current['comment'] ?? '') !== $comment) {
                         // Déjà dans la liste : mise à jour du commentaire seul
-                        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour du commentaire de la liste', __FILE__)) . ' ::/fg: ' . $lists[$macFilter]);
+                        Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour du commentaire de la liste', __FILE__)) . ' ::/fg: ' . $lists[$macFilter]);
                         $put('wifi/mac_filter/', $current['id'], 'PUT', array('comment' => $comment));
                     } else {
-                        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil déjà dans la liste', __FILE__)) . ' ::/fg: ' . $lists[$macFilter]);
+                        Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil déjà dans la liste', __FILE__)) . ' ::/fg: ' . $lists[$macFilter]);
                         break;
                     }
                 }
@@ -753,19 +753,19 @@ class Free_Update
             case 'PROFILE': // Contrôle parental : ajout, changement de profil (un seul profil par appareil) ou suppression ("none" : aucun profil)
                 $remove = ($profileId === 'none');
                 if ($profileId === '') {
-                    log::add('Freebox_OS', 'error', (__('Gestion réseau : Adresse mac ou profil vide', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
+                    Free_API::log('Freebox_OS', 'error', (__('Gestion réseau : Adresse mac ou profil vide', __FILE__)) . ' ───▶︎ ' . (__('Impossible de continuer', __FILE__)));
                     break;
                 }
                 $profiles = $Free_API->universal_get('universalAPI', null, null, 'network_control', true, true, false);
                 if (!is_array($profiles)) {
-                    log::add('Freebox_OS', 'error', (__('Gestion réseau : Impossible de lire les profils du contrôle parental', __FILE__)));
+                    Free_API::log('Freebox_OS', 'error', (__('Gestion réseau : Impossible de lire les profils du contrôle parental', __FILE__)));
                     break;
                 }
                 // Liste des appareils d'un profil remplacée : la Freebox refuse un envoi partiel, le profil complet est relu puis renvoyé
                 $setMacs = function ($_profileId, $_macs) use ($Free_API, $put) {
                     $full = $Free_API->universal_get('universalAPI', null, null, 'network_control/' . $_profileId, true, true, false);
                     if (!is_array($full) || !isset($full['profile_id'])) {
-                        log::add('Freebox_OS', 'error', (__('Gestion réseau : Impossible de lire les profils du contrôle parental', __FILE__)) . ' : ' . $_profileId);
+                        Free_API::log('Freebox_OS', 'error', (__('Gestion réseau : Impossible de lire les profils du contrôle parental', __FILE__)) . ' : ' . $_profileId);
                         return false;
                     }
                     $full['macs'] = array_values($_macs);
@@ -796,28 +796,28 @@ class Free_Update
                     }
                 }
                 if (!$remove && $target === null) {
-                    log::add('Freebox_OS', 'error', (__('Gestion réseau : Profil du contrôle parental introuvable', __FILE__)) . ' : ' . $profileId);
+                    Free_API::log('Freebox_OS', 'error', (__('Gestion réseau : Profil du contrôle parental introuvable', __FILE__)) . ' : ' . $profileId);
                     break;
                 }
                 if ($remove && empty($others)) {
-                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil associé à aucun profil', __FILE__)) . ' ::/fg: ' . $mac);
+                    Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil associé à aucun profil', __FILE__)) . ' ::/fg: ' . $mac);
                     break;
                 }
                 if (!$remove && $target['present']) {
-                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil déjà associé au profil', __FILE__)) . ' ::/fg: ' . $target['name']);
+                    Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Appareil déjà associé au profil', __FILE__)) . ' ::/fg: ' . $target['name']);
                     break;
                 }
                 $changed = array();
                 // Un appareil n'appartient qu'à un profil : retrait de son profil actuel (suppression, ou avant l'ajout au nouveau profil)
                 foreach ($others as $other) {
-                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Retrait de l\'appareil du profil', __FILE__)) . ' ::/fg: ' . $other['name']);
+                    Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Retrait de l\'appareil du profil', __FILE__)) . ' ::/fg: ' . $other['name']);
                     if ($setMacs($other['id'], $other['macs'])) {
                         $changed[] = $other['id'];
                     }
                 }
                 if (!$remove) {
                     $target['macs'][] = $mac;
-                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Ajout de l\'appareil au profil', __FILE__)) . ' ::/fg: ' . $target['name']);
+                    Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Ajout de l\'appareil au profil', __FILE__)) . ' ::/fg: ' . $target['name']);
                     if ($setMacs($target['id'], $target['macs'])) {
                         $changed[] = $target['id'];
                     }
@@ -865,7 +865,7 @@ class Free_Update
                 if ($runs > 2) {
                     $logicalId_eq->setConfiguration('autorefresh', '*/30 * * * *');
                     $logicalId_eq->save(true);
-                    log::add('Freebox_OS', 'debug', '│ ' . __('WebSocket actif : rafraîchissement espacé pour', __FILE__) . ' ' . $logicalId_eq->getName() . ' : ' . $autorefresh . ' ───▶︎ ' . '*/30 * * * *');
+                    Free_API::log('Freebox_OS', 'debug', '│ ' . __('WebSocket actif : rafraîchissement espacé pour', __FILE__) . ' ' . $logicalId_eq->getName() . ' : ' . $autorefresh . ' ───▶︎ ' . '*/30 * * * *');
                 }
                 break;
         }
@@ -944,7 +944,7 @@ class Free_Update
                 $Free_API->universal_put(null, 'universal_put', null, null, 'player/' . $ID_Player .  $playerURL, 'POST', $option);
                 break;
             case "channel":
-                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('ID du Player', __FILE__)) . ' : ' . $ID_Player . ' -- ' . (__('Choix de la Chaîne', __FILE__)) . ' : ' . $_options['slider']);
+                Free_API::log('Freebox_OS', 'debug', '───▶︎ ' . (__('ID du Player', __FILE__)) . ' : ' . $ID_Player . ' -- ' . (__('Choix de la Chaîne', __FILE__)) . ' : ' . $_options['slider']);
                 $channel = 'tv:?channel=' . $_options['slider'];
                 $option = array(
                     "url" =>  $channel
@@ -953,7 +953,7 @@ class Free_Update
                 $Free_API->universal_put(null, 'universal_put', null, null, 'player/' . $ID_Player .  $playerURL, 'POST', $option);
                 break;
             case "mediactrl":
-                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('ID du Player', __FILE__)) . ' : ' . $ID_Player . ' -- ' . (__('Choix du contrôle', __FILE__)) . ' : ' . $_options['select']);
+                Free_API::log('Freebox_OS', 'debug', '───▶︎ ' . (__('ID du Player', __FILE__)) . ' : ' . $ID_Player . ' -- ' . (__('Choix du contrôle', __FILE__)) . ' : ' . $_options['select']);
                 $option = array(
                     "cmd" =>  $_options['select']
                 );
@@ -962,7 +962,7 @@ class Free_Update
                 break;
             case 'muteOn':
             case 'muteOff':
-                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('ID du Player', __FILE__)) . ' : ' . $ID_Player . ' -- ' . (__('Mute', __FILE__)) . ' : ' . $_enabled);
+                Free_API::log('Freebox_OS', 'debug', '───▶︎ ' . (__('ID du Player', __FILE__)) . ' : ' . $ID_Player . ' -- ' . (__('Mute', __FILE__)) . ' : ' . $_enabled);
                 $option = array(
                     "mute" => $_enabled
                 );
@@ -970,13 +970,13 @@ class Free_Update
                 $Free_API->universal_put(null, 'universal_put', null, null, 'player/' . $ID_Player .  $playerURL, 'PUT', $option);
                 break;
             case "reboot":
-                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('ID du Player', __FILE__)) . ' : ' . $ID_Player . ' -- ' . (__('Redémarrer', __FILE__)));
+                Free_API::log('Freebox_OS', 'debug', '───▶︎ ' . (__('ID du Player', __FILE__)) . ' : ' . $ID_Player . ' -- ' . (__('Redémarrer', __FILE__)));
                 $option = null;
                 $playerURL = '/api/' . $player_API_VERSION . '/system/reboot/';
                 $Free_API->universal_put(null, 'universal_put', null, null, 'player/' . $ID_Player .  $playerURL, 'POST', $option);
                 break;
             case "volume":
-                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('ID du Player', __FILE__)) . ' : ' . $ID_Player . ' -- ' . (__('Volume', __FILE__)) . ' : ' . $_options['slider']);
+                Free_API::log('Freebox_OS', 'debug', '───▶︎ ' . (__('ID du Player', __FILE__)) . ' : ' . $ID_Player . ' -- ' . (__('Volume', __FILE__)) . ' : ' . $_options['slider']);
                 $option = array(
                     "volume" => $_options['slider']
                 );
@@ -997,7 +997,7 @@ class Free_Update
                 break;
             default:
                 // Aucune requête Freebox pour cette commande (l'ancien type "player_ID_ctrl" n'existait pas dans universal_put)
-                log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Commande Player non gérée', __FILE__)) . ' : ' . $logicalId);
+                Free_API::log('Freebox_OS', 'debug', '───▶︎ ' . (__('Commande Player non gérée', __FILE__)) . ' : ' . $logicalId);
                 break;
         }
     }
@@ -1064,7 +1064,7 @@ class Free_Update
                 // Type de mise en veille modifiable même si la planification est désactivée ; "off" de la liste = désactiver la planification
                 $config = $Free_API->universal_get('universalAPI', null, null, 'standby/config', true, true, false);
                 if (!is_array($config) || !isset($config['mapping'])) {
-                    log::add('Freebox_OS', 'error', __('Mode de veille indisponible sur la box', __FILE__));
+                    Free_API::log('Freebox_OS', 'error', __('Mode de veille indisponible sur la box', __FILE__));
                     return false;
                 }
                 if ($logicalId == 'mode_planning') {
@@ -1119,7 +1119,7 @@ class Free_Update
     {
         $jeedomMacs = Free_Update::jeedomMacs($Free_API);
         if (empty($jeedomMacs)) {
-            log::add('Freebox_OS', 'error', (__('Filtrage MAC non activé : adresse MAC du Jeedom introuvable sur la Freebox', __FILE__)));
+            Free_API::log('Freebox_OS', 'error', (__('Filtrage MAC non activé : adresse MAC du Jeedom introuvable sur la Freebox', __FILE__)));
             return false;
         }
         $entries = $Free_API->universal_get('universalAPI', null, null, 'wifi/mac_filter/', true, true, true);
@@ -1127,20 +1127,20 @@ class Free_Update
             $entries = array('success' => true, 'result' => array());
         }
         if (!is_array($entries) || empty($entries['success'])) {
-            log::add('Freebox_OS', 'error', (__('Filtrage MAC non activé : impossible de lire les listes du filtrage MAC', __FILE__)));
+            Free_API::log('Freebox_OS', 'error', (__('Filtrage MAC non activé : impossible de lire les listes du filtrage MAC', __FILE__)));
             return false;
         }
         $inList = false;
         foreach ((array) ($entries['result'] ?? array()) as $entry) {
             if (($entry['type'] ?? '') === $_mode && in_array(Free_Refresh::macKey($entry['mac'] ?? ''), $jeedomMacs, true)) $inList = true;
         }
-        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Adresse MAC du Jeedom', __FILE__)) . ' ::/fg: ' . implode(', ', $jeedomMacs));
+        Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Adresse MAC du Jeedom', __FILE__)) . ' ::/fg: ' . implode(', ', $jeedomMacs));
         if ($_mode === 'whitelist' && !$inList) {
-            log::add('Freebox_OS', 'error', (__('Filtrage MAC non activé : le Jeedom n\'est pas dans la liste blanche', __FILE__)) . ' (' . implode(', ', $jeedomMacs) . ')');
+            Free_API::log('Freebox_OS', 'error', (__('Filtrage MAC non activé : le Jeedom n\'est pas dans la liste blanche', __FILE__)) . ' (' . implode(', ', $jeedomMacs) . ')');
             return false;
         }
         if ($_mode === 'blacklist' && $inList) {
-            log::add('Freebox_OS', 'error', (__('Filtrage MAC non activé : le Jeedom est dans la liste noire', __FILE__)) . ' (' . implode(', ', $jeedomMacs) . ')');
+            Free_API::log('Freebox_OS', 'error', (__('Filtrage MAC non activé : le Jeedom est dans la liste noire', __FILE__)) . ' (' . implode(', ', $jeedomMacs) . ')');
             return false;
         }
         return true;
@@ -1154,13 +1154,13 @@ class Free_Update
                     // Mode du filtrage MAC (disabled / whitelist / blacklist) : un filtre n'est activé que si le Jeedom ne risque pas d'être coupé
                     $mode = (string) ($_options['select'] ?? '');
                     if (!in_array($mode, array('disabled', 'whitelist', 'blacklist'), true)) {
-                        log::add('Freebox_OS', 'error', (__('Filtrage MAC : mode inconnu', __FILE__)) . ' : ' . $mode);
+                        Free_API::log('Freebox_OS', 'error', (__('Filtrage MAC : mode inconnu', __FILE__)) . ' : ' . $mode);
                         break;
                     }
                     if ($mode !== 'disabled' && !Free_Update::macFilterSafe($mode, $Free_API)) {
                         break;
                     }
-                    log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mode de filtrage MAC', __FILE__)) . ' ::/fg: ' . $mode);
+                    Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mode de filtrage MAC', __FILE__)) . ' ::/fg: ' . $mode);
                     $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/config', 'PUT', array('mac_filter_state' => $mode));
                     break;
                 case 'use_planningOn':
@@ -1198,7 +1198,7 @@ class Free_Update
                     $cards = $Free_API->universal_get('universalAPI', null, null, 'wifi/ap', true, true, true);
                     foreach ((array) ($cards['result'] ?? array()) as $card) {
                         if (!isset($card['id'])) continue;
-                        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Redémarrage de la carte Wifi', __FILE__)) . ' ::/fg: ' . ($card['name'] ?? '') . ' (Id : ' . $card['id'] . ')');
+                        Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Redémarrage de la carte Wifi', __FILE__)) . ' ::/fg: ' . ($card['name'] ?? '') . ' (Id : ' . $card['id'] . ')');
                         $Free_API->universal_put(null, 'universal_put', null, null, 'wifi/ap/' . $card['id'] . '/restart', 'POST', null);
                     }
                     break;
@@ -1222,16 +1222,16 @@ class Free_Update
             case 'slider':
                 $_slider = (int) $_options['slider'];
                 if ($_cmd->getConfiguration('invertslide') == 1) {
-                    log::add('Freebox_OS', 'debug', '│ :fg-info:' . (__('Option Etat inverser curseur Active', __FILE__)) . ':/fg:');
+                    Free_API::log('Freebox_OS', 'debug', '│ :fg-info:' . (__('Option Etat inverser curseur Active', __FILE__)) . ':/fg:');
                     $_maxvalueRAW = $_cmd->getConfiguration('maxValue');
                     $_maxvalue = (int) $_cmd->getConfiguration('maxValue');
                     $_minvalue = (int) $_cmd->getConfiguration('minValue');
                     //if (empty($_maxvalueRAW) && empty($_minvalueRAW)) {
                     if ($_maxvalueRAW === null || $_maxvalueRAW === '') {
-                        log::add('Freebox_OS', 'ERROR', (__('La valeur maxi et mini de la commande ne doit pas être vide', __FILE__)) . ' : ' . (__('Max', __FILE__)) . ' = ' . $_maxvalue  . ' / ' . (__('Min', __FILE__)) . ' = ' . $_minvalue);
+                        Free_API::log('Freebox_OS', 'ERROR', (__('La valeur maxi et mini de la commande ne doit pas être vide', __FILE__)) . ' : ' . (__('Max', __FILE__)) . ' = ' . $_maxvalue  . ' / ' . (__('Min', __FILE__)) . ' = ' . $_minvalue);
                         $parametre['value'] = $_slider;
                     } else {
-                        log::add('Freebox_OS', 'Debug', '│ :fg-info:' . (__('Les valeurs', __FILE__)) . ' : ' . (__('Max', __FILE__)) . ' =:/fg: ' . $_maxvalue  . ' / :fg-info:' . (__('Min', __FILE__)) . ' =:/fg: ' . $_minvalue);
+                        Free_API::log('Freebox_OS', 'Debug', '│ :fg-info:' . (__('Les valeurs', __FILE__)) . ' : ' . (__('Max', __FILE__)) . ' =:/fg: ' . $_maxvalue  . ' / :fg-info:' . (__('Min', __FILE__)) . ' =:/fg: ' . $_minvalue);
                         $parametre['value'] = ($_maxvalue - $_minvalue) - $_slider;
                     }
                     /*if ($_options['slider'] === $_cmd->getConfiguration('maxValue')) {
@@ -1249,13 +1249,13 @@ class Free_Update
 
                 $action = $logicalId_eq->getConfiguration('action');
                 $type = $logicalId_eq->getConfiguration('type');
-                log::add('Freebox_OS', 'debug', '───▶︎ :fg-success:' . (__('Type', __FILE__)) . ' ::/fg: ' . $type . ' -- :fg-success:' . (__('Action', __FILE__)) . ' ::/fg: ' . $action . ' -- :fg-success:' . (__('Valeur type', __FILE__)) . ' ::/fg: ' . $parametre['value_type'] . ' -- :fg-success:' . (__('Etat Option Inverser', __FILE__)) . '  ::/fg: ' . $_cmd->getConfiguration('invertslide') . ' -- :fg-success:' . (__('Valeur', __FILE__)) . '  ::/fg: ' . $parametre['value'] . ' -- :fg-success:' . (__('Valeur slider', __FILE__)) . ' ::/fg: ' . $_options['slider']);
+                Free_API::log('Freebox_OS', 'debug', '───▶︎ :fg-success:' . (__('Type', __FILE__)) . ' ::/fg: ' . $type . ' -- :fg-success:' . (__('Action', __FILE__)) . ' ::/fg: ' . $action . ' -- :fg-success:' . (__('Valeur type', __FILE__)) . ' ::/fg: ' . $parametre['value_type'] . ' -- :fg-success:' . (__('Etat Option Inverser', __FILE__)) . '  ::/fg: ' . $_cmd->getConfiguration('invertslide') . ' -- :fg-success:' . (__('Valeur', __FILE__)) . '  ::/fg: ' . $parametre['value'] . ' -- :fg-success:' . (__('Valeur slider', __FILE__)) . ' ::/fg: ' . $_options['slider']);
                 if ($action == 'intensity_picker' || $action == 'color_picker') {
                     // $cmd = cmd::byid($_cmd->getConfiguration('binaryID'));
                     /*if ($cmd !== false) {
                         if ($cmd->execCmd() == 0) {
                             $_execute = 0;
-                            log::add('Freebox_OS', 'debug', '│ Pas d\'action car l\'équipement est éteint');
+                            Free_API::log('Freebox_OS', 'debug', '│ Pas d\'action car l\'équipement est éteint');
                         }
                     }*/
                 }
@@ -1264,10 +1264,10 @@ class Free_Update
                 $parametre['value'] = Free_Refresh::light_hex_to_hs($_options['color'] ?? '');
                 $parametre['value_type'] = 'int';
                 if ($parametre['value'] === null) {
-                    log::add('Freebox_OS', 'error', (__('Couleur invalide', __FILE__)) . ' : ' . ($_options['color'] ?? ''));
+                    Free_API::log('Freebox_OS', 'error', (__('Couleur invalide', __FILE__)) . ' : ' . ($_options['color'] ?? ''));
                     return;
                 }
-                log::add('Freebox_OS', 'debug', '───▶︎ :fg-success:' . (__('Couleur', __FILE__)) . ' ::/fg: ' . $_options['color'] . ' -- :fg-success:' . (__('Valeur envoyée à la Box', __FILE__)) . ' ::/fg: ' . $parametre['value']);
+                Free_API::log('Freebox_OS', 'debug', '───▶︎ :fg-success:' . (__('Couleur', __FILE__)) . ' ::/fg: ' . $_options['color'] . ' -- :fg-success:' . (__('Valeur envoyée à la Box', __FILE__)) . ' ::/fg: ' . $parametre['value']);
                 break;
             case 'message':
                 $parametre['value'] = $_options['message'];
@@ -1287,8 +1287,8 @@ class Free_Update
                         $parametre['value'] = false;
                         $logicalId_conf = substr($logicalId, 6);
                     }
-                    //log::add('Freebox_OS', 'debug', '│ Récupération ID : ' . $logicalId_conf);
-                    log::add('Freebox_OS', 'debug', '│ ' . (__('Paramétrage spécifique BP ON/OFF', __FILE__)) . ' (' . $logicalId . ' avec Id ' . $logicalId_conf . ') : ' . $parametre['value']);
+                    //Free_API::log('Freebox_OS', 'debug', '│ Récupération ID : ' . $logicalId_conf);
+                    Free_API::log('Freebox_OS', 'debug', '│ ' . (__('Paramétrage spécifique BP ON/OFF', __FILE__)) . ' (' . $logicalId . ' avec Id ' . $logicalId_conf . ') : ' . $parametre['value']);
                     $logicalId = $logicalId_conf;
                 } else {
                     if (stripos($logicalId, 'PB_UP') !== false || stripos($logicalId, 'PB_DOWN') !== false) {
@@ -1300,7 +1300,7 @@ class Free_Update
                             $parametre['value'] = false;
                             $logicalId_conf = substr($logicalId, 7);
                         }
-                        log::add('Freebox_OS', 'debug', '│ ' . (__('Paramétrage spécifique BP UP/DOWN ', __FILE__)) . ' (' . $logicalId . ' ' . (__('Récupération ID', __FILE__)) . ' ' . (__('avec ID', __FILE__)) . $logicalId_conf . $logicalId_conf . ') : ' . $parametre['value']);
+                        Free_API::log('Freebox_OS', 'debug', '│ ' . (__('Paramétrage spécifique BP UP/DOWN ', __FILE__)) . ' (' . $logicalId . ' ' . (__('Récupération ID', __FILE__)) . ' ' . (__('avec ID', __FILE__)) . $logicalId_conf . $logicalId_conf . ') : ' . $parametre['value']);
                         $logicalId = $logicalId_conf;
                     } else {
                         $parametre['value'] = true;

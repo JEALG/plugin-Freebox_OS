@@ -99,12 +99,12 @@ class Freebox_OS extends eqLogic
 		$deamon_info = self::deamon_info();
 		if ($deamon_info['launchable'] == 'ok') {
 			if ($deamon_info['state'] != 'ok' && config::byKey('deamonAutoMode', 'Freebox_OS') != 0) {
-				log::add('Freebox_OS', 'debug', ' KO :fg-info:' . ' ' . (__('Etat du Démon', __FILE__)) . ':/fg:');
+				Free_API::log('Freebox_OS', 'debug', ' KO :fg-info:' . ' ' . (__('Etat du Démon', __FILE__)) . ':/fg:');
 				Freebox_OS::deamon_start();
 				$Free_API = new Free_API();
 				$Free_API->getFreeboxOpenSession();
 				$deamon_info = self::deamon_info();
-				log::add('Freebox_OS', 'debug', ' ' . strtoupper($deamon_info['state']) . ' :fg-info:' . ' ' . (__('Redémarrage du démon', __FILE__)) . ':/fg:');
+				Free_API::log('Freebox_OS', 'debug', ' ' . strtoupper($deamon_info['state']) . ' :fg-info:' . ' ' . (__('Redémarrage du démon', __FILE__)) . ':/fg:');
 			}
 			foreach ($eqLogics as $eqLogic) {
 				// AirMedia : fichier envoyé depuis le widget supprimé de la Freebox après 3 h (s'il ne l'a pas été par Arrêt ou un nouvel envoi)
@@ -119,17 +119,17 @@ class Freebox_OS extends eqLogic
 						if ($eqLogic->getIsEnable()) {
 							if (($eqLogic->getConfiguration('eq_group') == 'nodes' || $eqLogic->getConfiguration('eq_group') == 'tiles') && (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK' && config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == 1)) {
 							} else {
-								log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-info:CRON ' . (__('pour l\'actualisation de', __FILE__)) . ' : ' .  $eqLogic->getName() . ':/fg: ◀︎───────────');
+								Free_API::log('Freebox_OS', 'debug', '──────────▶︎ :fg-info:CRON ' . (__('pour l\'actualisation de', __FILE__)) . ' : ' .  $eqLogic->getName() . ':/fg: ◀︎───────────');
 								Free_Refresh::RefreshInformation($eqLogic->getId());
-								log::add('Freebox_OS', 'debug', '───────────────────────────────────────────');
+								Free_API::log('Freebox_OS', 'debug', '───────────────────────────────────────────');
 							}
 						}
 					}
 					if ($deamon_info['state'] != 'ok' && config::byKey('deamonAutoMode', 'Freebox_OS') != 0) {
-						log::add('Freebox_OS', 'debug', '[WARNING] - ' . (__('PAS DE CRON pour l\'actualisation', __FILE__)) . ' ' . $eqLogic->getName() . ' ' . (__('à cause du Démon', __FILE__)) . ' : ' . $deamon_info['state']);
+						Free_API::log('Freebox_OS', 'debug', '[WARNING] - ' . (__('PAS DE CRON pour l\'actualisation', __FILE__)) . ' ' . $eqLogic->getName() . ' ' . (__('à cause du Démon', __FILE__)) . ' : ' . $deamon_info['state']);
 					}
 				} catch (Exception $exc) {
-					log::add('Freebox_OS', 'debug', '[WARNING] - ' . __('L\'expression cron est non valide pour', __FILE__) . ' ' . $eqLogic->getHumanName() . ' : ' . $autorefresh . ' (' . (__('Il est conseillé d\'utiliser l\'assistant cron en cliquant sur "?"', __FILE__)) . ') ' . 'ou il y a problème dans le CRON');
+					Free_API::log('Freebox_OS', 'debug', '[WARNING] - ' . __('L\'expression cron est non valide pour', __FILE__) . ' ' . $eqLogic->getHumanName() . ' : ' . $autorefresh . ' (' . (__('Il est conseillé d\'utiliser l\'assistant cron en cliquant sur "?"', __FILE__)) . ') ' . 'ou il y a problème dans le CRON');
 				}
 				if ($eqLogic->getLogicalId() == 'network' || $eqLogic->getLogicalId() == 'networkwifiguest' || $eqLogic->getLogicalId() == 'disk' || $eqLogic->getLogicalId() == 'homeadapters') {
 					if ($eqLogic->getIsEnable()) {
@@ -145,13 +145,13 @@ class Freebox_OS extends eqLogic
 	public static function cronDaily()
 	{
 		$API_version_OLD = config::byKey('FREEBOX_API', 'Freebox_OS');
-		log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-info:CRON DAILY' . (__('pour l\'actualisation de l\'API', __FILE__)) . ' : ' . ':/fg: ◀︎───────────');
+		Free_API::log('Freebox_OS', 'debug', '──────────▶︎ :fg-info:CRON DAILY' . (__('pour l\'actualisation de l\'API', __FILE__)) . ' : ' . ':/fg: ◀︎───────────');
 		$API_version = Freebox_OS::FreeboxAPI($type_Log = 'Debug');
 		if ($API_version_OLD != $API_version) {
 			message::add('Freebox_OS', __('L\'API de la Freebox a été mis à jour de la version', __FILE__) . ' ' . $API_version_OLD . __(' à la version', __FILE__) . ' ' . $API_version);
 		}
 
-		log::add('Freebox_OS', 'debug', '───────────────────────────────────────────');
+		Free_API::log('Freebox_OS', 'debug', '───────────────────────────────────────────');
 	}
 
 	public static function cron_autorefresh_eqLogic($eqLogic, $deamon_info)
@@ -179,7 +179,7 @@ class Freebox_OS extends eqLogic
 					try {
 						$cron = new Cron\CronExpression($autorefresh_eqLogic, new Cron\FieldFactory);
 						if ($cron->isDue()) {
-							log::add('Freebox_OS', 'debug', ':fg-info:CRON ' . (__('Cron Actualisation pour l\'Ajout nouvelle commande pour l\'équipement', __FILE__)) . ' : ' . $eqLogic->getName() . ':/fg:');
+							Free_API::log('Freebox_OS', 'debug', ':fg-info:CRON ' . (__('Cron Actualisation pour l\'Ajout nouvelle commande pour l\'équipement', __FILE__)) . ' : ' . $eqLogic->getName() . ':/fg:');
 							if ($_crondailyEq != null) {
 								Free_CreateEq::createEq($_crondailyEq, false);
 							}
@@ -188,14 +188,14 @@ class Freebox_OS extends eqLogic
 							}
 						}
 					} catch (Exception $e) {
-						log::add('Freebox_OS', 'error', '[WARNING] - ' . __('L\'expression Cron pour l\'"Ajout nouvelle commande" est non valide pour l\'équipement', __FILE__) . ' ' . $eqLogic->getHumanName() . ' : ' . $autorefresh_eqLogic . ', ' . (__('Il est conseillé d\'utiliser l\'assistant cron en cliquant sur "?"', __FILE__)));
+						Free_API::log('Freebox_OS', 'error', '[WARNING] - ' . __('L\'expression Cron pour l\'"Ajout nouvelle commande" est non valide pour l\'équipement', __FILE__) . ' ' . $eqLogic->getHumanName() . ' : ' . $autorefresh_eqLogic . ', ' . (__('Il est conseillé d\'utiliser l\'assistant cron en cliquant sur "?"', __FILE__)));
 					}
 				}
 				$_crondailyEq = null;
 				$_crondailyTil = null;
 			}
 		} catch (Exception $exc) {
-			log::add('Freebox_OS', 'error', __('Erreur Cron Actualisation pour l\'Ajout nouvelle commande pour l\'équipement', __FILE__) . ' : ' . $eqLogic->getHumanName());
+			Free_API::log('Freebox_OS', 'error', __('Erreur Cron Actualisation pour l\'Ajout nouvelle commande pour l\'équipement', __FILE__) . ' : ' . $eqLogic->getHumanName());
 		}
 	}
 
@@ -217,7 +217,7 @@ class Freebox_OS extends eqLogic
 		// Vérification du cron FreeboxPUT.
 		$cron = cron::byClassAndFunction('Freebox_OS', 'FreeboxPUT');
 		if (!is_object($cron)) {
-			log::add('Freebox_OS', 'debug', ' KO  CRON FreeboxPUT introuvable');
+			Free_API::log('Freebox_OS', 'debug', ' KO  CRON FreeboxPUT introuvable');
 			return $return;
 		}
 		// Le cron doit être activé et en cours d'exécution.
@@ -226,7 +226,7 @@ class Freebox_OS extends eqLogic
 			return $return;
 		}
 		if (!$cron->running()) {
-			log::add('Freebox_OS', 'debug', ' KO  CRON FreeboxPUT - Enable : 1 - Running : 0');
+			Free_API::log('Freebox_OS', 'debug', ' KO  CRON FreeboxPUT - Enable : 1 - Running : 0');
 			return $return;
 		}
 		$return['state'] = 'ok';
@@ -256,23 +256,23 @@ class Freebox_OS extends eqLogic
 			$cron->remove(false);
 		}
 		config::remove('FREEBOX_UPDATE_AFTER', 'Freebox_OS');
-		log::add('Freebox_OS', 'info', '┌── :fg-success: ' . __('Suite de la mise à jour du plugin', __FILE__) . ' :/fg:──');
+		Free_API::log('Freebox_OS', 'info', '┌── :fg-success: ' . __('Suite de la mise à jour du plugin', __FILE__) . ' :/fg:──');
 		try {
 			require_once __DIR__ . '/../../plugin_info/install.php';
 			Freebox_OS_postUpdate();
 		} catch (\Throwable $e) {
-			log::add('Freebox_OS', 'error', '[Update] ' . __('Suite de la mise à jour du plugin', __FILE__) . ' : ' . $e->getMessage());
+			Free_API::log('Freebox_OS', 'error', '[Update] ' . __('Suite de la mise à jour du plugin', __FILE__) . ' : ' . $e->getMessage());
 		}
 		// Redémarrage du démon (gestion automatique activée) : équipements et commandes modifiés relus par les crons du démon
 		if (config::byKey('deamonAutoMode', 'Freebox_OS', 1) != 0 && self::deamonLaunchable()) {
 			try {
-				log::add('Freebox_OS', 'info', '| ───▶︎ ' . __('Redémarrage du démon', __FILE__));
+				Free_API::log('Freebox_OS', 'info', '| ───▶︎ ' . __('Redémarrage du démon', __FILE__));
 				self::deamon_start();
 			} catch (\Throwable $e) {
-				log::add('Freebox_OS', 'error', '[Update] ' . __('Redémarrage du démon impossible', __FILE__) . ' : ' . $e->getMessage());
+				Free_API::log('Freebox_OS', 'error', '[Update] ' . __('Redémarrage du démon impossible', __FILE__) . ' : ' . $e->getMessage());
 			}
 		}
-		log::add('Freebox_OS', 'info', '└────────────────────');
+		Free_API::log('Freebox_OS', 'info', '└────────────────────');
 	}
 	/**
 	 * Récupère le cron démon $_function du plugin, ou le crée (activé) s'il n'existe pas.
@@ -282,7 +282,7 @@ class Freebox_OS extends eqLogic
 		$cron = cron::byClassAndFunction('Freebox_OS', $_function);
 		if (!is_object($cron)) {
 			cache::delete('Freebox_OS::cronStop::' . $_function);
-			log::add('Freebox_OS', 'debug', ' OK  ' . __('Création du cron', __FILE__) . ' ' . $_function);
+			Free_API::log('Freebox_OS', 'debug', ' OK  ' . __('Création du cron', __FILE__) . ' ' . $_function);
 			$cron = new cron();
 			$cron->setClass('Freebox_OS');
 			$cron->setFunction($_function);
@@ -313,7 +313,7 @@ class Freebox_OS extends eqLogic
 				return cache::byKey($stopKey)->getValue(0) == 1;
 			case 'exitIfStopRequested':
 				if (cache::byKey($stopKey)->getValue(0) == 1) {
-					log::add('Freebox_OS', 'debug', ' OK  ' . __('Arrêt du cron', __FILE__) . ' ' . $_function);
+					Free_API::log('Freebox_OS', 'debug', ' OK  ' . __('Arrêt du cron', __FILE__) . ' ' . $_function);
 					exit(0);
 				}
 				return false;
@@ -337,11 +337,11 @@ class Freebox_OS extends eqLogic
 				usleep(500000);
 			}
 			if ($alive()) {
-				log::add('Freebox_OS', 'debug', ' KO  ' . __('Arrêt forcé du cron', __FILE__) . ' ' . $_function);
+				Free_API::log('Freebox_OS', 'debug', ' KO  ' . __('Arrêt forcé du cron', __FILE__) . ' ' . $_function);
 				$cron->halt();
 			} else {
 				// Processus terminé de lui-même : cron marqué arrêté, sans kill ("kill: No such process")
-				log::add('Freebox_OS', 'debug', ' OK  ' . __('Cron arrêté', __FILE__) . ' ' . $_function);
+				Free_API::log('Freebox_OS', 'debug', ' OK  ' . __('Cron arrêté', __FILE__) . ' ' . $_function);
 				$cron->setState('stop');
 				$cron->setPID();
 			}
@@ -374,7 +374,7 @@ class Freebox_OS extends eqLogic
 			self::cronDaemon('Freebox_WebSocket', 'start');
 		} elseif (self::cronDaemon('Freebox_WebSocket', 'remove')) {
 			// Box non compatible (plus en mode routeur et sans VM) : suppression du cron s'il existe
-			log::add('Freebox_OS', 'debug', ' OK  ' . __('Suppression du cron Freebox_WebSocket (box non compatible)', __FILE__));
+			Free_API::log('Freebox_OS', 'debug', ' OK  ' . __('Suppression du cron Freebox_WebSocket (box non compatible)', __FILE__));
 		}
 		// Démarrage conditionnel du cron FreeboxGET (domotique).
 		if (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK' && config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == '1') {
@@ -433,7 +433,7 @@ class Freebox_OS extends eqLogic
 			}
 		}
 
-		log::add('Freebox_OS', 'debug', ':fg-info:' . (__('Action pour l\'action', __FILE__))  . ' : ' . ':/fg:' . $action[0]['Name'] . ' (' . $action[0]['LogicalId'] . ')' . $value_log . 'de l\'équipement : ' . $action[0]['NameEqLogic']);
+		Free_API::log('Freebox_OS', 'debug', ':fg-info:' . (__('Action pour l\'action', __FILE__))  . ' : ' . ':/fg:' . $action[0]['Name'] . ' (' . $action[0]['LogicalId'] . ')' . $value_log . 'de l\'équipement : ' . $action[0]['NameEqLogic']);
 		Free_Update::UpdateAction($action[0]['LogicalId'], $action[0]['SubType'], $action[0]['Config'], $action[0]['EqLogic'], $action[0]['Options'], $action[0]['This']);
 		$action = cache::byKey("Freebox_OS::actionlist")->getValue();
 		array_shift($action);
@@ -498,12 +498,12 @@ class Freebox_OS extends eqLogic
 				self::cronDaemon('FreeboxGET', 'exitIfStopRequested');
 			}
 		} catch (Exception $exc) {
-			log::add('Freebox_OS', 'error', '[CRITICAL] - ' . __('Erreur du cron de mise à jour des tiles / nodes', __FILE__));
+			Free_API::log('Freebox_OS', 'error', '[CRITICAL] - ' . __('Erreur du cron de mise à jour des tiles / nodes', __FILE__));
 		}
 	}
 	public static function resetConfig()
 	{
-		log::add('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('Réinitialisation des paramètres standards', __FILE__))  . ':/fg:');
+		Free_API::log('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('Réinitialisation des paramètres standards', __FILE__))  . ':/fg:');
 		config::save('FREEBOX_SERVER_IP', "mafreebox.freebox.fr", 'Freebox_OS');
 		config::save('FREEBOX_HTTPS', 1, 'Freebox_OS');
 		config::save('FREEBOX_SERVER_APP_NAME', "Plugin Freebox OS", 'Freebox_OS');
@@ -511,12 +511,13 @@ class Freebox_OS extends eqLogic
 		config::save('FREEBOX_SERVER_DEVICE_NAME', config::byKey("name"), 'Freebox_OS');
 		$API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
 		config::save('FREEBOX_API', $API_version, 'Freebox_OS');
-		log::add('Freebox_OS', 'debug', 'Réinitialisation [  OK  ]');
-		log::add('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('Réinitialisation du type de box', __FILE__)) . ':/fg:');
+		Free_API::log('Freebox_OS', 'debug', ' OK  Réinitialisation');
+		Free_API::log('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('Réinitialisation du type de box', __FILE__)) . ':/fg:');
 		config::save('TYPE_FREEBOX', '', 'Freebox_OS');
 		config::save('TYPE_FREEBOX_NAME', "", 'Freebox_OS');
 		config::save('TYPE_FREEBOX_TILES', "", 'Freebox_OS');
-		log::add('Freebox_OS', 'debug', 'Réinitialisation [  OK  ]');
+		config::remove('FREEBOX_RIGHTS', 'Freebox_OS'); // droits relus à l'étape Droits de l'appairage
+		Free_API::log('Freebox_OS', 'debug', ' OK  Réinitialisation');
 	}
 	/**
 	 * Désactive l'équipement $EqLogic (s'il est donné) et, avec $TILES, supprime le cron global de la domotique (FreeboxGET).
@@ -524,12 +525,12 @@ class Freebox_OS extends eqLogic
 	public static function DisableEqLogic($EqLogic, $TILES = false)
 	{
 		if (is_object($EqLogic)) {
-			log::add('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('Désactivation de', __FILE__)) . ' : ' . $EqLogic->getname() . ':/fg:');
+			Free_API::log('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('Désactivation de', __FILE__)) . ' : ' . $EqLogic->getname() . ':/fg:');
 			$EqLogic->setIsEnable(0);
 			$EqLogic->save(true);
 		}
 		if ($TILES == true && self::cronDaemon('FreeboxGET', 'remove')) {
-			log::add('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('Suppression du cron global des tiles', __FILE__))  . ':/fg:');
+			Free_API::log('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . (__('Suppression du cron global des tiles', __FILE__))  . ':/fg:');
 		}
 	}
 	/**
@@ -557,7 +558,7 @@ class Freebox_OS extends eqLogic
 		$content = preg_replace('/,(\s*[}\]])/', '$1', preg_replace('#^\s*//.*$#m', '', $content));
 		$e = json_decode($content, true);
 		if (!is_array($e) || empty($e['name']) || empty($e['logicalId'])) {
-			log::add(self::$logCreate, 'error', __('Fichier de description de l\'équipement illisible', __FILE__) . ' : core/config/json/eq/' . $_file . '.json');
+			Free_API::log(self::$logCreate, 'error', __('Fichier de description de l\'équipement illisible', __FILE__) . ' : core/config/json/eq/' . $_file . '.json');
 			return null;
 		}
 		// Blocs display (affichage), configuration et freebox (tiles, direct : propres au plugin)
@@ -588,7 +589,7 @@ class Freebox_OS extends eqLogic
 	public static function AddEqLogic($Name, $_logicalId, $category = null, $tiles = false, $eq_type = null, $eq_action = null, $logicalID_equip = null, $_autorefresh = null, $_Room = null, $Player = null, $eq_group = 'system', $type_save = false, $Player_CONFIG = null, $widgetTmpl = false)
 	{
 		$EqLogic = self::byLogicalId($_logicalId, 'Freebox_OS');
-		log::add(self::$logCreate, 'debug', ':fg-info:| ' . (__('Création Équipement', __FILE__)) . ' : :/fg:' . $Name . ' ── LogicalID : ' . $_logicalId . ' ── ' . (__('Catégorie', __FILE__)) . ' : ' . $category . ' ── ' . (__('Équipement Type', __FILE__)) . ' : ' . $eq_type . ' ── Logical ID Equip : ' . $logicalID_equip . ' ── Cron : ' . $_autorefresh . ' ── ' . (__('Objet', __FILE__)) . ' : ' . $_Room . ' ── ' . (__('Regroupement', __FILE__)) . ' : ' . $eq_group);
+		Free_API::log(self::$logCreate, 'debug', ':fg-info:| ' . (__('Création Équipement', __FILE__)) . ' : :/fg:' . $Name . ' ── LogicalID : ' . $_logicalId . ' ── ' . (__('Catégorie', __FILE__)) . ' : ' . $category . ' ── ' . (__('Équipement Type', __FILE__)) . ' : ' . $eq_type . ' ── Logical ID Equip : ' . $logicalID_equip . ' ── Cron : ' . $_autorefresh . ' ── ' . (__('Objet', __FILE__)) . ' : ' . $_Room . ' ── ' . (__('Regroupement', __FILE__)) . ' : ' . $eq_group);
 		// 1. Création seulement (choix de l'utilisateur conservés ensuite) :
 		if (!is_object($EqLogic)) {
 			$EqLogic = new Freebox_OS();
@@ -667,7 +668,7 @@ class Freebox_OS extends eqLogic
 				if ($Player_CONFIG['player_MAC_ADDRESS'] != null) {
 					$EqLogic->setConfiguration('player_MAC_ADDRESS', $Player_CONFIG['player_MAC_ADDRESS']);
 				}
-				log::add(self::$logCreate, 'debug', ':fg-info:| ───▶︎ ' . (__('Configuration spécifique pour les players', __FILE__)) .  ' : :/fg:' . $Player_CONFIG['player_ID_MAC'] . ' / ' . $Player_CONFIG['player_API_VERSION']);
+				Free_API::log(self::$logCreate, 'debug', ':fg-info:| ───▶︎ ' . (__('Configuration spécifique pour les players', __FILE__)) .  ' : :/fg:' . $Player_CONFIG['player_ID_MAC'] . ' / ' . $Player_CONFIG['player_API_VERSION']);
 			}
 		}
 		//    - $widgetTmpl à true : "Template de widget" coché si jamais enregistré (display widgetTmpl, même case que la configuration avancée du core)
@@ -683,6 +684,159 @@ class Freebox_OS extends eqLogic
 	{
 		return Free_Template::getTemplate();
 	}
+	// Réinitialisation de l'affichage (bouton de la page du plugin), sans aucune requête vers la box :
+	// équipements standards visibles avec le widget du plugin, affichage des commandes existantes repris des fichiers core/config/json/cmd
+	// (icône, widget, visibilité, retours à la ligne, icône et nom, nom affiché, inversion du binaire, paramètres) ; ordre inchangé.
+	// Commandes absentes des fichiers (appareils du réseau, commandes créées par le code) inchangées. Log du plugin seulement.
+	const DISPLAY_FILES = array(
+		'airmedia' => array('airmedia'),
+		'connexion' => array('connexion', 'connexion_4G', 'connexion_FTTH'),
+		'disk' => array('disk', 'disk_RAID', 'disk_RAID_member', 'disk_partition'),
+		'downloads' => array('downloads'),
+		'freeplug' => array('freeplug'),
+		'LCD' => array('LCD', 'LCD_ledstrip'),
+		'management' => array('management', 'management_host'),
+		'netshare' => array('netshare'),
+		'network' => array('network'),
+		'networkwifiguest' => array('network'),
+		'parental' => array('parental'),
+		'phone' => array('phone'),
+		'player' => array('player'),
+		'system' => array('system', 'system_4G', 'system_sensor'),
+		'VM' => array('VM'),
+		'vpn_client' => array('vpn_client'),
+		'vpn_server' => array('vpn_server', 'vpn_server_item'),
+		'wifi' => array('wifi', 'wifi_ap', 'wifi_bss'),
+	);
+	public static function resetDisplay()
+	{
+		Free_API::log('Freebox_OS', 'info', '┌── ' . __('Réinitialisation de l\'affichage des équipements standards', __FILE__));
+		$files = array();
+		$nbEq = 0;
+		$nbCmd = 0;
+		foreach (eqLogic::byType('Freebox_OS') as $eqLogic) {
+			// Équipements standards : tous sauf ceux de la domotique (tiles, nodes)
+			if (in_array($eqLogic->getConfiguration('eq_group'), array('tiles', 'nodes'), true)) continue;
+			$nbEq++;
+			$changes = array();
+			if ($eqLogic->getIsVisible() != 1) $changes[] = __('rendu visible', __FILE__);
+			if ($eqLogic->getDisplay('widgetTmpl', 1) != 1) $changes[] = __('widget du plugin', __FILE__);
+			if (!empty($changes)) {
+				$eqLogic->setIsVisible(1);
+				$eqLogic->setDisplay('widgetTmpl', 1);
+				$eqLogic->save(true);
+			}
+			// Définitions des commandes de l'équipement (même clé que le widget : type pour les profils, VM, players et Freeplug)
+			$key = in_array($eqLogic->getConfiguration('type'), array('parental', 'VM', 'player', 'freeplug'), true) ? $eqLogic->getConfiguration('type') : $eqLogic->getLogicalId();
+			$definitions = array();
+			foreach (self::DISPLAY_FILES[$key] ?? array() as $file) {
+				$files[$file] = $files[$file] ?? self::displayDefinitions($file);
+				$definitions = array_merge($definitions, $files[$file]);
+			}
+			$modified = array();
+			foreach ($eqLogic->getCmd() as $cmd) {
+				$definition = self::displayMatch($cmd, $definitions);
+				if ($definition === null) continue;
+				self::applyDisplay($cmd, $definition);
+				if ($cmd->getChanged()) {
+					$cmd->save(true);
+					$modified[] = $cmd->getName();
+				}
+			}
+			$nbCmd += count($modified);
+			if (!empty($modified)) {
+				$changes[] = count($modified) . ' ' . __('commande(s) modifiée(s)', __FILE__);
+			}
+			if (!empty($changes)) {
+				Free_API::log('Freebox_OS', 'info', '|  ───▶︎ ' . $eqLogic->getName() . ' : ' . implode(', ', $changes));
+				foreach ($modified as $name) {
+					Free_API::log('Freebox_OS', 'debug', '|      :fg-warning:───▶︎ ' . __('Affichage réinitialisé', __FILE__) . ' ::/fg: ' . $name);
+				}
+			}
+			$eqLogic->emptyCacheWidget(); // rendu recalculé même sans modification (ex. après la copie de nouveaux fichiers du plugin)
+			$eqLogic->refreshWidget();
+		}
+		Free_API::log('Freebox_OS', 'info', '└── ' . __('Fin de la réinitialisation de l\'affichage', __FILE__) . ' : ' . $nbEq . ' ' . __('équipement(s)', __FILE__) . ', ' . $nbCmd . ' ' . __('commande(s) modifiée(s)', __FILE__));
+		return array('eq' => $nbEq, 'cmd' => $nbCmd);
+	}
+	// Fichier de commandes lu pour la réinitialisation : une entrée par commande (variantes fusionnées, elles ne changent pas l'affichage),
+	// logicalId avec valeurs remplacées (%id%...) transformé en motif
+	private static function displayDefinitions($_file)
+	{
+		$content = (string) @file_get_contents(__DIR__ . '/../config/json/cmd/' . $_file . '.json');
+		$config = json_decode(preg_replace('/,(\s*[}\]])/', '$1', preg_replace('#^\s*//.*$#m', '', $content)), true);
+		$result = array();
+		foreach ((is_array($config) ? ($config['commands'] ?? array()) : array()) as $c) {
+			foreach ((array) ($c['freebox']['variant_cmd'] ?? array()) as $variant) {
+				if (is_array($variant)) $c = array_replace_recursive($c, $variant);
+			}
+			$logicalId = (string) ($c['logicalId'] ?? '');
+			if ($logicalId === '') continue;
+			$literal = preg_replace('/%[a-z_]+%/', '', $logicalId);
+			$result[] = array(
+				'pattern' => '/^' . str_replace('%%', '.+', preg_replace('/%[a-z_]+%/', '%%', preg_quote($logicalId, '/'))) . '$/',
+				'exact' => ($literal === $logicalId),
+				'literal' => strlen($literal),
+				'type' => $c['type'] ?? 'info',
+				'subtype' => $c['subtype'] ?? 'binary',
+				'unit' => (string) ($c['unit'] ?? ''),
+				'cmd' => $c,
+			);
+		}
+		return $result;
+	}
+	// Définition d'une commande existante : même type et logicalId ; plusieurs possibles (ex. capteurs %id%) : logicalId exact, puis le plus précis, même sous-type, même unité
+	private static function displayMatch($_cmd, $_definitions)
+	{
+		$best = null;
+		$bestScore = -1;
+		foreach ($_definitions as $definition) {
+			if ($definition['type'] != $_cmd->getType() || !preg_match($definition['pattern'], (string) $_cmd->getLogicalId())) continue;
+			$score = ($definition['exact'] ? 10000 : 0) + $definition['literal'] * 10 + (($definition['subtype'] == $_cmd->getSubType()) ? 2 : 0) + (($definition['unit'] == (string) $_cmd->getUnite()) ? 1 : 0);
+			if ($score > $bestScore) {
+				$best = $definition['cmd'];
+				$bestScore = $score;
+			}
+		}
+		return $best;
+	}
+	// Affichage d'une commande repris de sa définition (mêmes règles qu'AddCommand à la création) ; réglage absent : valeur par défaut
+	private static function applyDisplay($_cmd, $_c)
+	{
+		$d = (isset($_c['display']) && is_array($_c['display'])) ? $_c['display'] : array();
+		$cf = (isset($_c['configuration']) && is_array($_c['configuration'])) ? $_c['configuration'] : array();
+		// Réglage écrit seulement s'il diffère (valeur absente = valeur par défaut du core) : commande enregistrée et comptée seulement si l'affichage change
+		$display = function ($_key, $_value, $_default) use ($_cmd) {
+			if ((string) $_cmd->getDisplay($_key, $_default) !== (string) $_value) {
+				$_cmd->setDisplay($_key, $_value);
+			}
+		};
+		if (!empty($d['icon'])) {
+			$display('icon', '<i class="' . $d['icon'] . '"></i>', '');
+		}
+		$template = !empty($_c['template']) ? $_c['template'] : 'default';
+		foreach (array('dashboard', 'mobile') as $version) {
+			if ($_cmd->getTemplate($version, 'default') !== $template) {
+				$_cmd->setTemplate($version, $template);
+			}
+		}
+		$visible = ($_c['visible'] ?? true) ? 1 : 0;
+		if ((int) $_cmd->getIsVisible() !== $visible) {
+			$_cmd->setIsVisible($visible);
+		}
+		$display('forceReturnLineBefore', empty($d['lineBefore']) ? 0 : 1, 0);
+		$display('forceReturnLineAfter', empty($d['lineAfter']) ? 0 : 1, 0);
+		$display('showIconAndNamedashboard', empty($d['iconName']) ? 0 : 1, 0);
+		$display('showIconAndNamemobile', empty($d['iconName']) ? 0 : 1, 0);
+		$display('showNameOndashboard', empty($d['hideName']) ? 1 : 0, 1);
+		$display('showNameOnmobile', empty($d['hideName']) ? 1 : 0, 1);
+		if ($_cmd->getSubType() == 'binary') {
+			$display('invertBinary', (!empty($d['invertBinary']) || ($_cmd->getType() == 'info' && !empty($cf['invertSlide']))) ? 1 : 0, 0);
+		}
+		if (!empty($d['parameters']) && is_array($d['parameters']) && $_cmd->getDisplay('parameters', array()) != $d['parameters']) {
+			$_cmd->setDisplay('parameters', $d['parameters']);
+		}
+	}
 	public function AddCommand_json($_file, $order = 0, $_variants = array(), $_values = array())
 	{
 		$path = __DIR__ . '/../config/json/cmd/' . $_file . '.json';
@@ -695,7 +849,7 @@ class Freebox_OS extends eqLogic
 		$content = preg_replace('/,(\s*[}\]])/', '$1', preg_replace('#^\s*//.*$#m', '', $content));
 		$config = json_decode($content, true);
 		if (!is_array($config) || !isset($config['commands']) || !is_array($config['commands'])) {
-			log::add(self::$logCreate, 'error', __('Fichier de description des commandes illisible', __FILE__) . ' : core/config/json/cmd/' . $_file . '.json');
+			Free_API::log(self::$logCreate, 'error', __('Fichier de description des commandes illisible', __FILE__) . ' : core/config/json/cmd/' . $_file . '.json');
 			return array();
 		}
 		$cmds = array();
@@ -776,9 +930,9 @@ class Freebox_OS extends eqLogic
 	public function AddCommand($Name, $_logicalId, $Type = 'info', $SubType = 'binary', $Template = null, $unite = null, $generic_type = null, $IsVisible = 1, $link_I = 'default', $link_logicalId = 'default',  $invertBinary_display = '0', $icon = null, $forceLineB = '0', $valuemin = 'default', $valuemax = 'default', $_order = null, $IsHistorized = '0', $forceIcone_widget = false, $repeatevent = 'never', $_logicalId_slider = null, $_iconname = null, $_home_config_eq = null, $_calculValueOffset = null, $_historizeRound = null, $_noiconname = null, $invertSlide = null, $request = null, $_eq_type_home = null, $forceLineA = null, $listValue = null, $updatenetwork = false, $name_connectivity_type = null, $listValue_Update = null, $_display_parameters = null, $invertBinary_config = null, $PARATemplate = null)
 	{
 		if ($listValue_Update == true) {
-			log::add(self::$logCreate, 'debug', ':fg-info:| ' . (__('Création Commande', __FILE__)) . ' : :/fg:' . $Name . ' ── LogicalID : ' . $_logicalId . ' ── ' . (__('Mise à jour de la liste de choix avec les valeurs', __FILE__)) . ' : ' . $listValue . ':/fg:');
+			Free_API::log(self::$logCreate, 'debug', ':fg-info:| ' . (__('Création Commande', __FILE__)) . ' : :/fg:' . $Name . ' ── LogicalID : ' . $_logicalId . ' ── ' . (__('Mise à jour de la liste de choix avec les valeurs', __FILE__)) . ' : ' . $listValue . ':/fg:');
 		} else if ($updatenetwork == false) {
-			log::add(self::$logCreate, 'debug', ':fg-info:| ' . (__('Création Commande', __FILE__)) . ' : :/fg:' . $Name . ' ── ' . (__("Type / SubType", __FILE__)) . ' : '  . $Type . '/' . $SubType . ' ── LogicalID : ' . $_logicalId . ' ──  Template Widget / Ligne : ' . $Template . '/' . $forceLineB . ' ── ' . (__('Type de générique', __FILE__)) . ' : ' . $generic_type . ' ── ' . (__('Inverser Affichage', __FILE__)) . ' : '  .  $invertBinary_display . ' ── ' . (__('Inverser Valeur Binaire', __FILE__)) . ' : '  .  $invertBinary_config . ' ── ' . (__('Icône', __FILE__)) . ' : ' . $icon . ' ── ' . (__('Min/Max', __FILE__)) . ' : ' . $valuemin . '/' . $valuemax . ' ── Calcul/Arrondi : ' . $_calculValueOffset . '/' . $_historizeRound . ' ── ' . (__('Ordre', __FILE__)) . ' : ' . $_order);
+			Free_API::log(self::$logCreate, 'debug', ':fg-info:| ' . (__('Création Commande', __FILE__)) . ' : :/fg:' . $Name . ' ── ' . (__("Type / SubType", __FILE__)) . ' : '  . $Type . '/' . $SubType . ' ── LogicalID : ' . $_logicalId . ' ──  Template Widget / Ligne : ' . $Template . '/' . $forceLineB . ' ── ' . (__('Type de générique', __FILE__)) . ' : ' . $generic_type . ' ── ' . (__('Inverser Affichage', __FILE__)) . ' : '  .  $invertBinary_display . ' ── ' . (__('Inverser Valeur Binaire', __FILE__)) . ' : '  .  $invertBinary_config . ' ── ' . (__('Icône', __FILE__)) . ' : ' . $icon . ' ── ' . (__('Min/Max', __FILE__)) . ' : ' . $valuemin . '/' . $valuemax . ' ── Calcul/Arrondi : ' . $_calculValueOffset . '/' . $_historizeRound . ' ── ' . (__('Ordre', __FILE__)) . ' : ' . $_order);
 		}
 		$isNumeric = ($SubType == 'numeric' || ($Type == 'action' && $SubType == 'slider'));
 		$Cmd = $this->getCmd($Type, $_logicalId);
@@ -887,14 +1041,14 @@ class Freebox_OS extends eqLogic
 			if ($_home_config_eq == 'SetModeAbsent') {
 				$this->setConfiguration('SetModePresent', "NOT");
 				$this->setConfiguration('ModeAbsent', $Name);
-				log::add(self::$logCreate, 'debug', '| :fg-info:───▶︎ ' . (__('Paramétrage du Mode Homebridge', __FILE__)) . ' Set Mode ::/fg: SetModePresent => NOT' . ' -- ' . (__('Paramétrage du Mode Homebridge Set Mode', __FILE__)) . ' : ' . $_home_config_eq);
+				Free_API::log(self::$logCreate, 'debug', '| :fg-info:───▶︎ ' . (__('Paramétrage du Mode Homebridge', __FILE__)) . ' Set Mode ::/fg: SetModePresent => NOT' . ' -- ' . (__('Paramétrage du Mode Homebridge Set Mode', __FILE__)) . ' : ' . $_home_config_eq);
 			} else if ($_home_config_eq == 'SetModeNuit') {
 				$this->setConfiguration('ModeNuit', $Name);
-				log::add(self::$logCreate, 'debug', '| :fg-info:───▶︎ ' . (__('Paramétrage du Mode Homebridge', __FILE__)) . ' Set Mode ::/fg: SetModePresent => NOT' . ' -- ' . (__('Paramétrage du Mode Homebridge Set Mode', __FILE__)) . ' : ' . $_home_config_eq);
+				Free_API::log(self::$logCreate, 'debug', '| :fg-info:───▶︎ ' . (__('Paramétrage du Mode Homebridge', __FILE__)) . ' Set Mode ::/fg: SetModePresent => NOT' . ' -- ' . (__('Paramétrage du Mode Homebridge Set Mode', __FILE__)) . ' : ' . $_home_config_eq);
 			} else if ($_home_config_eq == 'mouv_sensor') {
 				$this->setConfiguration('info', $_home_config_eq);
 				if ($invertBinary_config != null  && $SubType == 'binary') { //Correction pour prise en compte fonction Core
-					log::add(self::$logCreate, 'debug', '| ───▶︎ ' . (__('Application Correctif pour prendre en compte fonction Core pour la commande', __FILE__)) . ' : ' . $Name . ' - ' . (__('Type de capteur', __FILE__)) . ' :' . $_home_config_eq);
+					Free_API::log(self::$logCreate, 'debug', '| ───▶︎ ' . (__('Application Correctif pour prendre en compte fonction Core pour la commande', __FILE__)) . ' : ' . $Name . ' - ' . (__('Type de capteur', __FILE__)) . ' :' . $_home_config_eq);
 					$Cmd->setConfiguration('invertBinary', $invertBinary_config);
 					$Cmd->setDisplay('invertBinary', $invertBinary_display);
 				}
@@ -935,13 +1089,13 @@ class Freebox_OS extends eqLogic
 		// Mise à jour des noms de la commande pour WIFI
 		//    - nom Wifi ($link_I = 'CARD') : nom de la box, avec le logicalId si une autre commande porte déjà ce nom
 		if ($link_I == 'CARD' && $Name != $Cmd->getName()) {
-			log::add(self::$logCreate, 'debug', '| ───▶︎ :fg-info:' . (__('Nom différent sur la Freebox pour la commande Wifi', __FILE__)) . ' ::/fg: ' . $Name . ':fg-info: -- ' . (__('Nom de la commande Jeedom', __FILE__)) . ' ::/fg: ' . $Cmd->getName());
+			Free_API::log(self::$logCreate, 'debug', '| ───▶︎ :fg-info:' . (__('Nom différent sur la Freebox pour la commande Wifi', __FILE__)) . ' ::/fg: ' . $Name . ':fg-info: -- ' . (__('Nom de la commande Jeedom', __FILE__)) . ' ::/fg: ' . $Cmd->getName());
 			if (is_object(cmd::byEqLogicIdCmdName($this->getId(), $Name))) {
 				$VerifName = $Name .  ' - (' . $_logicalId . ')';
-				log::add(self::$logCreate, 'debug', '|  :fg-warning:└───▶︎  ' . __('Une commande porte déjà ce nom', __FILE__) . ' ::/fg: ' . $VerifName);
+				Free_API::log(self::$logCreate, 'debug', '|  :fg-warning:└───▶︎  ' . __('Une commande porte déjà ce nom', __FILE__) . ' ::/fg: ' . $VerifName);
 			} else {
 				$VerifName  = $Name;
-				log::add(self::$logCreate, 'debug', '|  :fg-success:└───▶︎  ' . __('Aucune commande ne porte ce nom, changement du nom  OK', __FILE__) . ' ::/fg: ' . $VerifName);
+				Free_API::log(self::$logCreate, 'debug', '|  :fg-success:└───▶︎  ' . __('Aucune commande ne porte ce nom, changement du nom  OK', __FILE__) . ' ::/fg: ' . $VerifName);
 			}
 			$Cmd->setName($VerifName);
 		}
@@ -951,16 +1105,16 @@ class Freebox_OS extends eqLogic
 		//      puis logicalId si le nom est déjà pris), visibilité selon "Afficher uniquement les connectés", IP, MAC, type, catégorie, bande Wifi, ordre
 		if ($updatenetwork != false) {
 			if ($updatenetwork['updatename'] == true && $Name != $Cmd->getName()) {
-				log::add(self::$logCreate, 'debug', '| ───▶︎ :fg-info:' . (__('Nom différent sur la Freebox', __FILE__)) . ' ::/fg: ' . $Name . ':fg-info: -- ' . (__('Nom de la commande Jeedom', __FILE__)) . ' ::/fg: ' . $Cmd->getName());
+				Free_API::log(self::$logCreate, 'debug', '| ───▶︎ :fg-info:' . (__('Nom différent sur la Freebox', __FILE__)) . ' ::/fg: ' . $Name . ':fg-info: -- ' . (__('Nom de la commande Jeedom', __FILE__)) . ' ::/fg: ' . $Cmd->getName());
 				if (!is_object(cmd::byEqLogicIdCmdName($this->getId(), $Name))) {
 					$VerifName = $Name;
-					log::add(self::$logCreate, 'debug', '|  :fg-success:└───▶︎  ' . __('Aucune commande ne porte ce nom, changement du nom OK', __FILE__) . ' ::/fg: ' . $VerifName);
+					Free_API::log(self::$logCreate, 'debug', '|  :fg-success:└───▶︎  ' . __('Aucune commande ne porte ce nom, changement du nom OK', __FILE__) . ' ::/fg: ' . $VerifName);
 				} else if ($name_connectivity_type != 'Wifi Ethernet ?') {
 					$VerifName = $Name . ' (' . ucwords($name_connectivity_type)  . ')';
-					log::add(self::$logCreate, 'debug', '|  :fg-warning:└───▶︎  ' . __('Une commande porte déjà ce nom donc ajout du type de connection', __FILE__) . ' ::/fg: ' . $VerifName);
+					Free_API::log(self::$logCreate, 'debug', '|  :fg-warning:└───▶︎  ' . __('Une commande porte déjà ce nom donc ajout du type de connection', __FILE__) . ' ::/fg: ' . $VerifName);
 				} else {
 					$VerifName = $Name . ' (' . $updatenetwork['mac_address'] . ')';
-					log::add(self::$logCreate, 'debug', '|  :fg-warning:└───▶︎  ' . __('Une commande porte déjà ce nom donc ajout de l\'adresse MAC', __FILE__) . ' ::/fg: ' . $VerifName);
+					Free_API::log(self::$logCreate, 'debug', '|  :fg-warning:└───▶︎  ' . __('Une commande porte déjà ce nom donc ajout de l\'adresse MAC', __FILE__) . ' ::/fg: ' . $VerifName);
 				}
 				if (!in_array($Cmd->getName(), array($VerifName, $Name . '(Wifi)', $Name . '(Ethernet)'), true) && is_object(cmd::byEqLogicIdCmdName($this->getId(), $VerifName))) {
 					$VerifName = $VerifName . ' - (' . $_logicalId . ')';
@@ -992,8 +1146,12 @@ class Freebox_OS extends eqLogic
 		if ($listValue != null) {
 			$Cmd->setConfiguration('listValue', $listValue);
 		}
-		// 4. Un seul enregistrement de la commande ; Homebridge : id de la commande écrit sur l'équipement après l'enregistrement
-		$Cmd->save();
+		// 4. Un seul enregistrement de la commande, seulement si elle est nouvelle ou modifiée (getChanged du core) : les appareils du réseau
+		//    repassent ici à chaque actualisation, un enregistrement systématique écrivait toutes leurs commandes en base à chaque fois
+		//    Homebridge : id de la commande écrit sur l'équipement après l'enregistrement
+		if ($isNew || $Cmd->getChanged()) {
+			$Cmd->save();
+		}
 		if ($_home_config_eq == 'SetModeAbsent' || $_home_config_eq == 'SetModeNuit') {
 			$this->setConfiguration($_home_config_eq, $Cmd->getId() . "|" . $Name);
 		}
@@ -1146,7 +1304,7 @@ class Freebox_OS extends eqLogic
 				$head = array('icon' => 'fas fa-server', 'title' => ($name !== null && $name['value'] !== '') ? $name['value'] : __('Système', __FILE__), 'sub' => array(array('ref' => $ref($model))), 'badge' => ($firmware !== null) ? array('parts' => array(array('ref' => $firmware)), 'color' => 'info', 'title' => __('Version du firmware', __FILE__)) : null);
 				$sections[] = $section('', array(
 					$info('uptime', __('Allumée depuis', __FILE__), '', array(), array('hideEmpty' => true)),
-					$info('ip', __('IP', __FILE__), '', array(), array('hideEmpty' => true)),
+					$info('ip', __('IP', __FILE__), '', array(), array('hideEmpty' => true, 'secret' => true)),
 					$info('mode', __('Mode', __FILE__), '', array(), array('hideEmpty' => true)),
 					$info('disk_status', __('Disque', __FILE__), '', array(), array('hideEmpty' => true)),
 					$info('state', __('Mise à jour', __FILE__), '', array(), array('hideEmpty' => true)),
@@ -1228,6 +1386,12 @@ class Freebox_OS extends eqLogic
 					$button('voicemail_call', 'fab fa-readme', __('Marquer tous les messages vocaux comme lus', __FILE__)),
 					$button('voicemail_dell', 'fas fa-trash', __('Effacer tous les messages vocaux', __FILE__), 'danger', __('Effacer tous les messages vocaux de la Freebox ?', __FILE__)),
 				));
+				// Contacts de la Freebox : liste dépliable et fenêtre "Contacts de la Freebox" (Dashboard : recherche, ajout, suppression)
+				$contactsTool = array('icon' => 'fas fa-address-book', 'label' => __('Contacts de la Freebox', __FILE__), 'modal' => 'contacts&id=' . $this->getId(), 'width' => 820, 'height' => 640);
+				$contactList = $list(__('Contacts', __FILE__), 'fas fa-address-book icon_blue', array(array('ref' => $ref($cmd('info', 'contacts_list')), 'bold' => false)), array($ref($cmd('info', 'contacts_nb'))));
+				if ($contactList !== null) {
+					$sections[] = $section(__('Contacts', __FILE__), array($contactList), array($contactsTool));
+				}
 				break;
 
 			case 'downloads':
@@ -1304,8 +1468,8 @@ class Freebox_OS extends eqLogic
 					$info('bytes_up', __('Émis', __FILE__), 'fas fa-arrow-up icon_blue'),
 				));
 				$sections[] = $section(__('Adresses', __FILE__), array(
-					$info('ipv4', __('IPv4', __FILE__)),
-					$info('ipv6', __('IPv6', __FILE__)),
+					$info('ipv4', __('IPv4', __FILE__), '', array(), array('secret' => true)),
+					$info('ipv6', __('IPv6', __FILE__), '', array(), array('secret' => true)),
 				));
 				$sections[] = $section(__('Fibre', __FILE__), array(
 					$info('link_type', __('Type', __FILE__)),
@@ -1377,7 +1541,7 @@ class Freebox_OS extends eqLogic
 					$wpsButtons = array();
 					foreach ($this->getCmd('action') as $action) {
 						if ($action->getLogicalId() != 'wifiSessionWPSOff' && $action->getValue() == $wpsState->getId() && $action->getIsVisible() == 1) {
-							$wpsButtons[] = array('id' => $action->getId(), 'icon' => 'fas fa-link', 'label' => preg_match('/\((.*)\)/', $action->getName(), $match) ? $match[1] : $action->getName(), 'style' => 'start', 'confirm' => null);
+							$wpsButtons[] = array('id' => $action->getId(), 'icon' => 'fas fa-link', 'label' => preg_match('/\((.*)\)/', $action->getName(), $match) ? $match[1] : $action->getName(), 'style' => 'start', 'confirm' => null, 'secret' => true); // nom du réseau Wifi masqué (oeil)
 						}
 					}
 					$wpsButtons[] = $button('wifiSessionWPSOff', 'fas fa-unlink', __('Arrêter', __FILE__), 'danger');
@@ -1449,7 +1613,8 @@ class Freebox_OS extends eqLogic
 				$url = $message('media', __('URL', __FILE__), 'fas fa-file-export', 'http://...', $choices['media'] ?? '');
 				// Bouton "Choisir un fichier" (Dashboard) : fichier du disque de la Freebox ou envoyé depuis cet appareil (desktop/modal/airmedia.php), chemin mis dans le champ
 				if ($url !== null) $url += array('local' => 'media', 'placeholderBy' => array('input' => 'media_type', 'map' => array('photo' => __('/Disque dur/Photos/photo.jpg', __FILE__), 'video' => 'http://...')),
-					'tools' => array(array('icon' => 'fas fa-folder-open', 'label' => __('Choisir un fichier', __FILE__), 'modal' => 'airmedia&id=' . $this->getId(), 'modalInputs' => array('media_type' => 'type'), 'width' => 700, 'height' => 560)));
+					// Droit "explorer" (accès aux fichiers de la Freebox) refusé : pas de bouton
+					'tools' => (Free_API::hasRight('explorer') === false) ? array() : array(array('icon' => 'fas fa-folder-open', 'label' => __('Choisir un fichier', __FILE__), 'modal' => 'airmedia&id=' . $this->getId(), 'modalInputs' => array('media_type' => 'type'), 'width' => 700, 'height' => 560)));
 				// Mot de passe : jamais affiché, ligne visible pour un player protégé (ou sans player choisi), envoyé seulement s'il est saisi
 				$password = $message('password', __('Mot de passe', __FILE__), 'fas fa-key', (($choices['password'] ?? '') !== '') ? __('Mot de passe enregistré', __FILE__) : __('Mot de passe du player', __FILE__), '', true);
 				if ($password !== null) $password += array('local' => 'password', 'showBy' => array('input' => 'receiver', 'values' => $protected));
@@ -1866,6 +2031,8 @@ class Freebox_OS extends eqLogic
 			'txt' => array(
 				'readOnly' => __('Réservé aux administrateurs', __FILE__),
 				'stats' => __('Minimum | Moyenne | Maximum sur %s h', __FILE__),
+				'showSecret' => __('Afficher le nom complet', __FILE__),
+				'hideSecret' => __('Masquer le nom', __FILE__),
 			),
 		);
 	}
@@ -2286,7 +2453,7 @@ class Freebox_OS extends eqLogic
 	{
 		if ($this->getConfiguration('eq_group') === 'tiles') {
 			if ($this->getConfiguration('type') === 'alarm_control') {
-				log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-warning: ' . (__('SAUVEGARDE : Mise à jour des paramètrages spécifiques pour Homebridge', __FILE__))  . ' ::/fg: ' . $this->getName() . '/' . $this->getConfiguration('type'));
+				Free_API::log('Freebox_OS', 'debug', '──────────▶︎ :fg-warning: ' . (__('SAUVEGARDE : Mise à jour des paramètrages spécifiques pour Homebridge', __FILE__))  . ' ::/fg: ' . $this->getName() . '/' . $this->getConfiguration('type'));
 				foreach ($this->getCmd('action') as $Cmd) {
 					if (is_object($Cmd)) {
 						switch ($Cmd->getLogicalId()) {
@@ -2301,7 +2468,7 @@ class Freebox_OS extends eqLogic
 						}
 						if (isset($_home_config_eq)) {
 							if ($_home_config_eq != null) {
-								log::add('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Mode', __FILE__)) . ' : ' . $_home_config_eq . '(' . (__('Commande', __FILE__))  . ' : ' . $Cmd->getName() . ')');
+								Free_API::log('Freebox_OS', 'debug', '| ───▶︎ ' . (__('Mode', __FILE__)) . ' : ' . $_home_config_eq . '(' . (__('Commande', __FILE__))  . ' : ' . $Cmd->getName() . ')');
 								$this->setConfiguration($_home_mode, $Cmd->getName());
 								$this->save(true);
 								$this->setConfiguration($_home_config_eq, $Cmd->getId() . "|" . $Cmd->getName());
@@ -2324,7 +2491,7 @@ class Freebox_OS extends eqLogic
 		// et sauf équipement sans commande info (premier enregistrement à la création : commandes pas encore créées, appel API inutile)
 		if (count($this->getCmd('info')) > 0 && !(($this->getConfiguration('eq_group') == 'nodes' || $this->getConfiguration('eq_group') == 'tiles') && (config::byKey('TYPE_FREEBOX_TILES', 'Freebox_OS') == 'OK' && config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == 1))) {
 			Free_Refresh::RefreshInformation($this->getId());
-			log::add('Freebox_OS', 'debug', '───────────────────────────────────────────');
+			Free_API::log('Freebox_OS', 'debug', '───────────────────────────────────────────');
 		}
 
 		$createRefreshCmd = true;
@@ -2369,7 +2536,7 @@ class Freebox_OS extends eqLogic
 					$changed++;
 				}
 			}
-			log::add('Freebox_OS', 'debug', '───▶︎ ' . __('Afficher uniquement les connectés', __FILE__) . ' : ' . ($updateVisible ? __('actif', __FILE__) : __('non actif', __FILE__)) . ' - ' . __('commandes modifiées', __FILE__) . ' : ' . $changed);
+			Free_API::log('Freebox_OS', 'debug', '───▶︎ ' . __('Afficher uniquement les connectés', __FILE__) . ' : ' . ($updateVisible ? __('actif', __FILE__) : __('non actif', __FILE__)) . ' - ' . __('commandes modifiées', __FILE__) . ' : ' . $changed);
 		}
 		$this->_oldUpdateVisible = null;
 		// Widget redessiné : cache du widget vidé (commandes enregistrées en direct avec save(true)) puis affichage rafraîchi,
@@ -2382,10 +2549,10 @@ class Freebox_OS extends eqLogic
 	{
 		if (!$this->getIsEnable()) return;
 		if (config::byKey('FREEBOX_TILES_CRON', 'Freebox_OS') == 1 && $this->getConfiguration('eq_group') == 'tiles') {
-			log::add('Freebox_OS', 'debug', '| ───▶︎ CRON : ' . (__('Pas de vérification car Cron global titles actif', __FILE__)));
+			Free_API::log('Freebox_OS', 'debug', '| ───▶︎ CRON : ' . (__('Pas de vérification car Cron global titles actif', __FILE__)));
 		} else {
 			if ($this->getConfiguration('autorefresh') == '') {
-				log::add('Freebox_OS', 'error', '[CRITICAL] CRON : ' . (__('Temps de rafraichissement est vide pour l\'équipement', __FILE__)) . ' : ' . $this->getName() . ' ' . $this->getConfiguration('autorefresh'));
+				Free_API::log('Freebox_OS', 'error', '[CRITICAL] CRON : ' . (__('Temps de rafraichissement est vide pour l\'équipement', __FILE__)) . ' : ' . $this->getName() . ' ' . $this->getConfiguration('autorefresh'));
 				throw new Exception(__('Le champ "Temps de rafraichissement (cron)" ne peut être vide', __FILE__) . ' : ' . $this->getName());
 			}
 		}
@@ -2428,7 +2595,11 @@ class Freebox_OS extends eqLogic
 		$logDefault = is_array($logConfig) && !empty($logConfig['default']);
 		$ligne5 = (__('Niveau log', __FILE__)) . ' [' . log::convertLogLevel(log::getLogLevel('Freebox_OS')) . ($logDefault ? ' - ' . __('défaut', __FILE__) : '') . ']';
 
-		$FreeboxInfo = '<br>```<br>' . $ligne1 . '<br>' . $ligne2 . '<br>' . $ligne3 . '<br>' . $ligne4 . '<br>' . $ligne5 . '<br>```	';
+		// Droits de l'application (FREEBOX_RIGHTS, lus à l'appairage et à chaque session)
+		$rights = Free_API::rightsText();
+		$ligne6 = (__('Droits', __FILE__)) . ' [' . (($rights !== '') ? $rights : __('non vérifiés', __FILE__)) . ']';
+
+		$FreeboxInfo = '<br>```<br>' . $ligne1 . '<br>' . $ligne2 . '<br>' . $ligne3 . '<br>' . $ligne4 . '<br>' . $ligne5 . '<br>' . $ligne6 . '<br>```	';
 		return $FreeboxInfo;
 	}
 
@@ -2499,26 +2670,27 @@ class Freebox_OS extends eqLogic
 	}
 	public static function FreeboxAPI($type_Log = 'info', $checkBox = true)
 	{
-		log::add('Freebox_OS', $type_Log, '┌── :fg-success: ' . (__('Check Version API de la Freebox', __FILE__)) . ' :/fg:──');
-		log::add('Freebox_OS', $type_Log, '|:fg-warning: ' . (__('Il est possible d\'avoir le message suivant dans les messages : API NON COMPATIBLE : Version d\'API inconnue', __FILE__)) . ' :/fg:');
+		Free_API::log('Freebox_OS', $type_Log, '┌── :fg-success: ' . (__('Check Version API de la Freebox', __FILE__)) . ' :/fg:──');
+		Free_API::log('Freebox_OS', $type_Log, '|:fg-warning: ' . (__('Il est possible d\'avoir le message suivant dans les messages : API NON COMPATIBLE : Version d\'API inconnue', __FILE__)) . ' :/fg:');
 		$Free_API = new Free_API();
-		$result = $Free_API->universal_get('universalAPI', null, null, 'api_version', true, true, true);
-		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Nom du type de Box', __FILE__)) . ' ::/fg: ' . $result['box_model_name']);
-		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ API URL ::/fg: ' . $result['api_base_url']);
-		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ Port https ::/fg: ' . $result['https_port']);
-		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Nom de la Box', __FILE__)) . ' ::/fg: ' . $result['device_name']);
-		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Https disponible', __FILE__)) . ' ::/fg: ' . $result['https_available']);
-		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Modele de la Box', __FILE__)) . ' ::/fg: ' . $result['box_model']);
-		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Type de box', __FILE__)) . ' ::/fg: ' . $result['device_type']);
-		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ API domaine ::/fg: ' . $result['api_domain']);
-		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ API version ::/fg: ' . $result['api_version']);
+		// Réponse brute non écrite dans le log : identifiant unique de la box (uid), domaine et port de l'accès à distance
+		$result = $Free_API->universal_get('universalAPI', null, null, 'api_version', true, false, true);
+		Free_API::log('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Nom du type de Box', __FILE__)) . ' ::/fg: ' . ($result['box_model_name'] ?? ''));
+		Free_API::log('Freebox_OS', $type_Log, '| :fg-info:───▶︎ API URL ::/fg: ' . ($result['api_base_url'] ?? ''));
+		Free_API::log('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Modele de la Box', __FILE__)) . ' ::/fg: ' . ($result['box_model'] ?? ''));
+		Free_API::log('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Type de box', __FILE__)) . ' ::/fg: ' . ($result['device_type'] ?? ''));
+		// Données sensibles : seulement OK / NOK (en couleur)
+		Free_API::log('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Https disponible', __FILE__)) . ' ::/fg: ' . Free_API::okNok(!empty($result['https_available'])));
+		Free_API::log('Freebox_OS', $type_Log, '| :fg-info:───▶︎ Port https ::/fg: ' . Free_API::okNok(!empty($result['https_port'])));
+		Free_API::log('Freebox_OS', $type_Log, '| :fg-info:───▶︎ API domaine ::/fg: ' . Free_API::okNok(!empty($result['api_domain'])));
+		Free_API::log('Freebox_OS', $type_Log, '| :fg-info:───▶︎ API version ::/fg: ' . ($result['api_version'] ?? ''));
 		self::saveRemoteAccess($result);
 		$API_version = 'v'  . $result['api_version'];
 		$API_version = strstr($API_version, '.', true);
-		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Version actuelle dans la base', __FILE__)) . ' ::/fg: ' . config::byKey('FREEBOX_API', 'Freebox_OS'));
+		Free_API::log('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Version actuelle dans la base', __FILE__)) . ' ::/fg: ' . config::byKey('FREEBOX_API', 'Freebox_OS'));
 		config::save('FREEBOX_API', $API_version, 'Freebox_OS');
-		log::add('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Mise à jour de Version dans la base', __FILE__)) . ' ::/fg: ' . config::byKey('FREEBOX_API', 'Freebox_OS'));
-		log::add('Freebox_OS', $type_Log, '└────────────────────');
+		Free_API::log('Freebox_OS', $type_Log, '| :fg-info:───▶︎ ' . (__('Mise à jour de Version dans la base', __FILE__)) . ' ::/fg: ' . config::byKey('FREEBOX_API', 'Freebox_OS'));
+		Free_API::log('Freebox_OS', $type_Log, '└────────────────────');
 		// $checkBox = false : l'appelant (scan complet) vérifie lui-même la compatibilité de la box
 		if ($checkBox) {
 			Free_CreateEq::createEq('box', true, 'Debug');
@@ -2569,7 +2741,7 @@ class Freebox_OS extends eqLogic
 				}
 				$eqLogic->setConfiguration('dedicatedWidget', null);
 				$eqLogic->save(true);
-				log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Template de widget', __FILE__) . ' ::/fg: ' . $eqLogic->getName() . ' ───▶︎ ' . $eqLogic->getDisplay('widgetTmpl'));
+				Free_API::log('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Template de widget', __FILE__) . ' ::/fg: ' . $eqLogic->getName() . ' ───▶︎ ' . $eqLogic->getDisplay('widgetTmpl'));
 			}
 			$oldVersion = $eqLogic->getConfiguration('VersionLogicalID', 0);
 			if ($oldVersion == $eq_version) continue;
@@ -2578,7 +2750,7 @@ class Freebox_OS extends eqLogic
 				if (isset($_search['version_' . $key]) && !$_search['version_' . $key] && in_array($eqLogic->getConfiguration('eq_group'), $info['groups'], true)) continue 2;
 			}
 
-			log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Mise à jour de l\'équipement', __FILE__) . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
+			Free_API::log('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Mise à jour de l\'équipement', __FILE__) . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
 			switch ($type_eq) {
 				case 'airmedia':
 					$eqLogic->setLogicalId($logicalinfo['airmediaID']);
@@ -2707,7 +2879,7 @@ class Freebox_OS extends eqLogic
 				$widgetId = in_array($eqLogic->getConfiguration('type'), array('parental', 'VM', 'player', 'freeplug'), true) ? $eqLogic->getConfiguration('type') : $eqLogic->getLogicalId();
 				if (!empty($_search['widget_' . $scan]) && $eqLogic->getDisplay('widgetTmpl', '') === '' && in_array($widgetId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'airmedia', 'player', 'freeplug', 'vpn_server', 'vpn_client'), true)) {
 					$eqLogic->setDisplay('widgetTmpl', 1);
-					log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Template de widget activé', __FILE__) . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
+					Free_API::log('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Template de widget activé', __FILE__) . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
 				}
 			}
 			$eqLogic->save(true);
@@ -2716,9 +2888,9 @@ class Freebox_OS extends eqLogic
 					$messages[$scan] = true;
 					message::add('Freebox_OS', $scans[$scan]['message']);
 				}
-				log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Version conservée en attente du scan', __FILE__) . ' V' . $oldVersion . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
+				Free_API::log('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Version conservée en attente du scan', __FILE__) . ' V' . $oldVersion . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
 			} else {
-				log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Passage en version', __FILE__) . ' V' . $eq_version . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
+				Free_API::log('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Passage en version', __FILE__) . ' V' . $eq_version . ' ::/fg: ' . $eqLogic->getLogicalId() . ' - ' . $eqLogic->getName());
 			}
 			//if (!$_update) $eqLogic->setName($eqName);
 
@@ -2737,7 +2909,7 @@ class Freebox_OSCmd extends cmd
 	}
 	public function execute($_options = array())
 	{
-		//log::add('Freebox_OS', 'debug', '********************  Action pour l\'action : ' . $this->getName());
+		//Free_API::log('Freebox_OS', 'debug', '********************  Action pour l\'action : ' . $this->getName());
 		$array = cache::byKey("Freebox_OS::actionlist")->getValue();
 		if (!is_array($array)) {
 			$array = [];
