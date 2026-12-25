@@ -405,7 +405,15 @@ class Free_CreateEq
             'method_list' => $method_list,
             'parental_profile_list' => self::createEq_parental($logicalinfo, true),
         );
+        //    - redirections de ports de la box (commandes "Activer / Désactiver redirection de port")
+        $redirs = Free_Refresh::redir_list(self::$Free_API ?? new Free_API());
+        $values['redir_list'] = ($redirs !== null) ? $redirs['list'] : '|' . __('-- Choisir --', __FILE__);
+        //    - connexions entrantes de la box (commandes "Activer / Désactiver connexion entrante")
+        $incomings = Free_Refresh::incoming_list(self::$Free_API ?? new Free_API());
+        $values['incoming_list'] = ($incomings !== null) ? $incomings['list'] : '|' . __('-- Choisir --', __FILE__);
         $EqLogic->AddCommand_json('management', 0, array(), $values);
+        Free_Refresh::refresh_management_redir($EqLogic, self::$Free_API ?? new Free_API()); // info "Redirections de ports actives" et liste à jour si la commande existait déjà
+        Free_Refresh::refresh_management_incoming($EqLogic, self::$Free_API ?? new Free_API()); // info "Connexions entrantes actives" et états
         log::add(Freebox_OS::LOG_EQ, 'debug', '| ───▶︎ ' . (__('La commande "Sélection appareil connecté" sera créée par l\'équipement', __FILE__)) . ' : ' . $logicalinfo['networkName'] . ' et/ou ' . $logicalinfo['networkwifiguestName']);
         log::add(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
     }
@@ -749,7 +757,7 @@ class Free_CreateEq
         if (!$_refresh) {
             log::add($_log, 'debug', '┌── :fg-success:' . (__('Début de création des commandes pour', __FILE__)) . ' ::/fg: '  . $logicalinfo['parentalName'] . ' ──');
         } else {
-            log::add($_log, 'debug', '| :fg-info:───▶︎ ' . (__('Recherche des profils du contrôle parental', __FILE__)) . ':/fg:');
+            log::add($_log, 'debug', '| :fg-info:───▶︎ ' . (__('Lecture des profils du contrôle parental (liste de Gestion réseau)', __FILE__)) . ':/fg:');
         }
         $result = self::$Free_API->universal_get('universalAPI', null, null, 'network_control', !$_refresh, !$_refresh, true, true);
         if (isset($result['result'])) {

@@ -647,7 +647,8 @@ class Free_API
                         'ip_proto' => $value['ip_proto'] ?? null,
                         'lan_ip' => $value['lan_ip'] ?? null,
                         'lan_port' => $value['lan_port'] ?? null,
-                        'comment' => $value['comment'] ?? null
+                        'comment' => $value['comment'] ?? null,
+                        'label' => Free_Refresh::redirLabel($value) // nom de la redirection dans les commandes "Activer / Désactiver redirection de port"
                     ));
                 }
             }
@@ -670,6 +671,45 @@ class Free_API
             return $this->universal_put(null, 'universal_put', null, null, 'fw/redir/', 'POST', $fields) === true;
         }
         return false;
+    }
+    /**
+     * Connexions entrantes de la box (fw/incoming/) : GET = liste des services (id, enabled, active, type, in_port, readonly...) ou false si la box ne répond pas ;
+     * PUT = service $_id activé ou désactivé ($_enabled), retourne true si la box accepte.
+     */
+    public function incoming($_method = 'GET', $_id = null, $_enabled = null)
+    {
+        if ($_method == 'GET') {
+            $result = $this->universal_get('universalAPI', null, null, 'fw/incoming/', true, true, true);
+            if (!is_array($result) || empty($result['success'])) {
+                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . __('Connexions entrantes', __FILE__) . ' : ' . __('Aucune donnée', __FILE__));
+                return false;
+            }
+            return (isset($result['result']) && is_array($result['result'])) ? $result['result'] : array();
+        }
+        log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . __('Connexions entrantes', __FILE__) . ' : ' . $_id . ' ───▶︎ ' . ($_enabled ? 1 : 0));
+        return $this->universal_put(null, 'universal_put', $_id, null, 'fw/incoming/', 'PUT', array('enabled' => (bool) $_enabled)) === true;
+    }
+    /**
+     * DMZ de la box (fw/dmz/) : GET = array('enabled' => bool, 'ip' => texte) ou false si la box ne répond pas ;
+     * PUT = activation ($_enabled true + $_ip) ou désactivation ($_enabled false, IP gardée), retourne true si la box accepte.
+     */
+    public function DMZ($_method = 'GET', $_enabled = null, $_ip = null)
+    {
+        if ($_method == 'GET') {
+            $result = $this->universal_get('universalAPI', null, null, 'fw/dmz/', true, true, true);
+            if (!is_array($result) || empty($result['success'])) {
+                log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ DMZ : ' . __('Aucune donnée', __FILE__));
+                return false;
+            }
+            $dmz = (isset($result['result']) && is_array($result['result'])) ? $result['result'] : array();
+            return array('enabled' => !empty($dmz['enabled']), 'ip' => (string) ($dmz['ip'] ?? ''));
+        }
+        $params = array('enabled' => (bool) $_enabled);
+        if ($_ip !== null && $_ip !== '') {
+            $params['ip'] = $_ip;
+        }
+        log::add(Freebox_OS::$logCreate, 'debug', '───▶︎ DMZ : ' . ($_enabled ? __('activation', __FILE__) . ' ───▶︎ ' . $_ip : __('désactivation', __FILE__)));
+        return $this->universal_put(null, 'universal_put', null, null, 'fw/dmz/', 'PUT', $params) === true;
     }
     /**
      * Relais d'un fichier du disque de la Freebox ($_path : chemin en base64, API dl) vers le client de la requête en cours (player AirMedia).

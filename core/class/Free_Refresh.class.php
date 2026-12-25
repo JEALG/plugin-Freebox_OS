@@ -145,6 +145,186 @@ class Free_Refresh
             }*/
         }
     }
+    /**
+     * Nom d'une redirection de port (fw/redir), affiché dans les listes des commandes "Activer / Désactiver redirection de port"
+     * et dans la fenêtre "Outils réseau" : "Commentaire (TCP 8080 → 192.168.1.10:80)", sans commentaire "TCP 8080 → 192.168.1.10:80".
+     * Les caractères | et ; (séparateurs des listes de choix) sont remplacés par un espace.
+     */
+    public static function redirLabel($_redir)
+    {
+        $start = (string) ($_redir['wan_port_start'] ?? '');
+        $end = (string) ($_redir['wan_port_end'] ?? '');
+        $ports = ($end !== '' && $end !== $start) ? $start . '-' . $end : $start;
+        $target = strtoupper((string) ($_redir['ip_proto'] ?? '')) . ' ' . $ports . ' → ' . ($_redir['lan_ip'] ?? '') . ':' . ($_redir['lan_port'] ?? '');
+        $comment = trim((string) ($_redir['comment'] ?? ''));
+        return str_replace(array('|', ';'), ' ', ($comment !== '') ? $comment . ' (' . $target . ')' : $target);
+    }
+    /**
+     * Redirections de ports de la box (GET fw/redir/) : liste de choix "id|nom" (option vide en tête, triée par nom)
+     * et noms des redirections activées. Retourne null si la box ne répond pas (listes et info inchangées).
+     */
+    public static function redir_list($Free_API)
+    {
+        $result = $Free_API->universal_get('universalAPI', null, null, 'fw/redir/', true, true, true);
+        if (!is_array($result) || empty($result['success'])) {
+            log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . __('Redirections de ports non disponibles', __FILE__) . ':/fg:');
+            return null;
+        }
+        $labels = array();
+        $active = array();
+        foreach ((isset($result['result']) && is_array($result['result'])) ? $result['result'] : array() as $redir) {
+            if (!isset($redir['id'])) continue;
+            $labels[$redir['id']] = self::redirLabel($redir);
+            if (!empty($redir['enabled'])) $active[] = $labels[$redir['id']];
+        }
+        natcasesort($labels);
+        natcasesort($active);
+        $list = '|' . __('-- Choisir --', __FILE__);
+        foreach ($labels as $id => $label) {
+            $list .= ';' . $id . '|' . $label;
+        }
+        return array('list' => $list, 'labels' => $labels, 'active' => implode(', ', $active));
+    }
+    /**
+     * États des interrupteurs du widget Gestion réseau (incoming : connexions entrantes) : id => 0/1, relus sur la box.
+     * Clé de cache Jeedom dédiée, lue et écrite directement (ni configuration d'une commande action, que Jeedom réenregistre
+     * après l'exécution, ni cache de l'équipement) : l'état affiché après un clic est toujours celui relu sur la box.
+     */
+    public static function switchStates($_eqLogic, $_type)
+    {
+        if (!is_object($_eqLogic)) return array();
+        $states = json_decode((string) cache::byKey('Freebox_OS::' . $_type . '_states::' . $_eqLogic->getId())->getValue(''), true);
+        return is_array($states) ? $states : array();
+    }
+    /**
+     * Mémorise les états des interrupteurs ; retourne true s'ils ont changé (ancien et nouvel état dans le log)
+     */
+    public static function setSwitchStates($_eqLogic, $_type, $_states)
+    {
+        $old = json_encode(self::switchStates($_eqLogic, $_type));
+        $new = json_encode((object) $_states);
+        if ($old === $new || ($old === '[]' && $new === '{}')) return false;
+        cache::set('Freebox_OS::' . $_type . '_states::' . $_eqLogic->getId(), $new);
+        log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . __('États des interrupteurs du widget', __FILE__) . ' (' . $_type . ') ::/fg: ' . $old . ' → ' . $new);
+        return true;
+    }
+    /**
+     * Gestion réseau : listes des commandes "Activer / Désactiver redirection de port" et info "Redirections de ports actives"
+     * mises à jour avec les redirections de la box (aussi appelée par la fenêtre "Outils réseau" après une modification).
+     */
+    public static function refresh_management_redir($_eqLogic, $Free_API = null)
+    {
+        if (!is_object($_eqLogic)) return;
+        $redirs = self::redir_list($Free_API ?? new Free_API());
+        if ($redirs === null) return;
+        $changed = false;
+        foreach (array('redir_on', 'redir_off') as $logicalId) {
+            $cmd = $_eqLogic->getCmd('action', $logicalId);
+            if (!is_object($cmd) || $cmd->getConfiguration('listValue', '') === $redirs['list']) continue;
+            $cmd->setConfiguration('listValue', $redirs['list']);
+            $cmd->save(true);
+            $changed = true;
+        }
+        // Pas d'interrupteurs sur le widget Gestion réseau : redirections activées / désactivées dans la fenêtre "Outils réseau" ou par scénario
+        log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . __('Redirections de ports', __FILE__) . ' ::/fg: ' . count($redirs['labels']) . ' - ' . __('actives', __FILE__) . ' : ' . ($redirs['active'] !== '' ? $redirs['active'] : '-') . ($changed ? ' - ' . __('liste mise à jour', __FILE__) : ''));
+        $_eqLogic->checkAndUpdateCmd('redir_active', $redirs['active']);
+    }
+    /**
+     * Nom d'une connexion entrante (fw/incoming) : nom connu du service (sinon son id), suivi du protocole et du port : "FTP (TCP 21)".
+     */
+    public static function incomingLabel($_incoming)
+    {
+        $name = self::incomingName($_incoming);
+        $port = (string) ($_incoming['in_port'] ?? '');
+        $detail = trim(self::incomingProto($_incoming) . ' ' . $port);
+        return str_replace(array('|', ';'), ' ', ($detail !== '') ? $name . ' (' . $detail . ')' : $name);
+    }
+    /**
+     * Nom d'un service des connexions entrantes : nom connu du plugin, sinon l'id donné par la box
+     */
+    public static function incomingName($_incoming)
+    {
+        $id = (string) ($_incoming['id'] ?? '');
+        // Ids relevés sur une Freebox (fw/incoming, API v16)
+        $known = array(
+            'bittorrent-dht' => 'BitTorrent DHT',
+            'bittorrent-main' => 'BitTorrent',
+            'ftp' => 'FTP',
+            'ftp_pasv' => __('FTP passif', __FILE__),
+            'http' => __('Accès à distance à Freebox OS (HTTP)', __FILE__),
+            'https' => __('Accès à distance à Freebox OS (HTTPS)', __FILE__),
+            'ipsec_ike' => 'VPN IPsec (IKE)',
+            'ipsec_nat' => 'VPN IPsec (NAT-T)',
+            'openvpn_bridge' => __('VPN OpenVPN (bridge)', __FILE__),
+            'openvpn_routed' => __('VPN OpenVPN (routé)', __FILE__),
+            'pptp' => 'VPN PPTP',
+            'wireguard' => 'VPN WireGuard',
+        );
+        return $known[$id] ?? $id;
+    }
+    /**
+     * Protocole d'une connexion entrante : champ "type" de la box (tcp, udp, tcp_udp) affiché "TCP", "UDP", "TCP/UDP"
+     */
+    public static function incomingProto($_incoming)
+    {
+        return strtoupper(str_replace('_', '/', (string) ($_incoming['type'] ?? ($_incoming['port_type'] ?? ''))));
+    }
+    /**
+     * Connexions entrantes de la box : liste de choix "id|nom" (option vide en tête, triée par nom), noms des services activés
+     * et états id => 0/1. Retourne null si la box ne répond pas (listes et info inchangées).
+     */
+    public static function incoming_list($Free_API)
+    {
+        $result = $Free_API->incoming('GET');
+        if ($result === false) {
+            return null;
+        }
+        $labels = array();
+        $active = array();
+        $states = array();
+        foreach ($result as $incoming) {
+            if (!isset($incoming['id']) || !empty($incoming['readonly'])) continue; // service non modifiable : ignoré
+            $labels[$incoming['id']] = self::incomingLabel($incoming);
+            $states[$incoming['id']] = empty($incoming['enabled']) ? 0 : 1;
+            if ($states[$incoming['id']] == 1) $active[] = $labels[$incoming['id']];
+        }
+        natcasesort($labels);
+        natcasesort($active);
+        ksort($states);
+        $list = '|' . __('-- Choisir --', __FILE__);
+        foreach ($labels as $id => $label) {
+            $list .= ';' . $id . '|' . $label;
+        }
+        return array('list' => $list, 'labels' => $labels, 'active' => implode(', ', $active), 'states' => $states);
+    }
+    /**
+     * Gestion réseau : listes "Activer / Désactiver connexion entrante", info "Connexions entrantes actives"
+     * et états des interrupteurs du widget (Free_Refresh::switchStates).
+     */
+    public static function refresh_management_incoming($_eqLogic, $Free_API = null)
+    {
+        if (!is_object($_eqLogic) || !is_object($_eqLogic->getCmd('action', 'incoming_on'))) return;
+        $incomings = self::incoming_list($Free_API ?? new Free_API());
+        if ($incomings === null) return;
+        $changed = false;
+        foreach (array('incoming_on', 'incoming_off') as $logicalId) {
+            $cmd = $_eqLogic->getCmd('action', $logicalId);
+            if (!is_object($cmd) || $cmd->getConfiguration('listValue', '') === $incomings['list']) continue;
+            $cmd->setConfiguration('listValue', $incomings['list']);
+            $cmd->save(true);
+            $changed = true;
+        }
+        // États des services (interrupteurs du widget) : clé de cache Jeedom dédiée, comme les redirections
+        if (self::setSwitchStates($_eqLogic, 'incoming', $incomings['states'])) {
+            $changed = true;
+        }
+        log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . __('Connexions entrantes', __FILE__) . ' ::/fg: ' . count($incomings['labels']) . ' - ' . __('actives', __FILE__) . ' : ' . ($incomings['active'] !== '' ? $incomings['active'] : '-') . ($changed ? ' - ' . __('liste mise à jour', __FILE__) : ''));
+        $_eqLogic->checkAndUpdateCmd('incoming_active', $incomings['active']);
+        if ($changed) {
+            $_eqLogic->emptyCacheWidget();
+            $_eqLogic->refreshWidget();
+        }
+    }
     private static function refresh_management($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null,  $para_Value_calcul = null, $para_Config_eq = null, $list = null)
     {
         // Mise à jour de la liste "Sélection Type de périphérique" (types de la box, triés par ordre alphabétique)
@@ -162,6 +342,10 @@ class Free_Refresh
         }
         // Mise à jour de la liste "Sélection du contrôle parental" (sans création d'équipement)
         Free_CreateEq::createEq_parental(Freebox_OS::getlogicalinfo(), true); // actualisation de la liste des profils : aucune commande créée
+        // Redirections de ports : listes "Activer / Désactiver redirection de port" et info "Redirections de ports actives"
+        Free_Refresh::refresh_management_redir($EqLogics, $Free_API);
+        // Connexions entrantes : listes "Activer / Désactiver connexion entrante" et info "Connexions entrantes actives"
+        Free_Refresh::refresh_management_incoming($EqLogics, $Free_API);
         $search = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/', true, true, true);
         $DHCP_list = null;
         $staticLeases = array(); // Adresses MAC avec une IP fixe

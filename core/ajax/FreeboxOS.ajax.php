@@ -5,7 +5,7 @@ try {
 	include_file('core', 'authentification', 'php');
 	// Actions de lecture (fenêtre outil réseau ouverte depuis le widget) : tout utilisateur connecté ayant les droits sur l'équipement.
 	// Toutes les autres actions (scans, modifications, réglages) : administrateur uniquement.
-	$readActions = array('HostInfo', 'PortForwarding', 'GetPlanning', 'ParentalRules');
+	$readActions = array('HostInfo', 'PortForwarding', 'GetPlanning', 'ParentalRules', 'DMZ', 'Incoming');
 	$isAdmin = isConnect('admin');
 	if (!isConnect() || (!$isAdmin && !in_array(init('action'), $readActions, true))) {
 		throw new Exception(__('401 - Accès non autorisé', __FILE__));
@@ -24,6 +24,11 @@ try {
 			}
 		}
 		return $cmd;
+	};
+	// Après une modification depuis la fenêtre "Gestion des ports" : listes "Activer / Désactiver redirection de port" et info "Redirections de ports actives" de Gestion réseau mises à jour
+	$refreshRedir = function () {
+		$management = eqLogic::byLogicalId(Freebox_OS::getlogicalinfo()['managementID'], 'Freebox_OS');
+		if (is_object($management)) Free_Refresh::refresh_management_redir($management);
 	};
 	// Lit et vérifie les champs d'une redirection de port envoyés par la fenêtre "Gestion des ports".
 	$buildRedir = function ($lan_ip) {
@@ -81,6 +86,7 @@ try {
 			if ((new Free_API())->PortForwarding(init('id'), "PUT", init('enabled'), $Mac, $fields) !== true) {
 				throw new Exception(__('La Freebox a refusé la modification (voir le log du plugin)', __FILE__));
 			}
+			$refreshRedir();
 			ajax::success(true);
 			break;
 		case 'PortForwarding':
@@ -101,6 +107,66 @@ try {
 			$redir = array('enabled' => true) + $buildRedir($lan_ip);
 			if (!(new Free_API())->PortForwarding(null, "POST", null, null, $redir)) {
 				throw new Exception(__('La Freebox a refusé la redirection (voir le log du plugin)', __FILE__));
+			}
+			$refreshRedir();
+			ajax::success(true);
+			break;
+		case 'Incoming':
+		case 'UpdateIncoming':
+			// Fenêtre "Connexions entrantes" (desktop/modal/incoming.php) ouverte depuis le widget Gestion réseau ; id = équipement Gestion réseau
+			$management = eqLogic::byId(init('id'));
+			if (!is_object($management) || $management->getEqType_name() != 'Freebox_OS' || $management->getLogicalId() != 'management' || (!$isAdmin && !$management->hasRight('r'))) {
+				throw new Exception(__('401 - Accès non autorisé', __FILE__));
+			}
+			$Free_API = new Free_API();
+			if (init('action') == 'UpdateIncoming') {
+				if ($Free_API->incoming('PUT', trim(init('service')), init('enabled') == 1) !== true) {
+					throw new Exception(__('La Freebox a refusé la modification de la connexion entrante', __FILE__) . ' (' . __('voir le log du plugin', __FILE__) . ')');
+				}
+				Free_Refresh::refresh_management_incoming($management, $Free_API); // commandes et widget mis à jour
+				ajax::success(true);
+			}
+			$list = $Free_API->incoming('GET');
+			if ($list === false) {
+				throw new Exception(__('Connexions entrantes non disponibles (voir le log du plugin)', __FILE__));
+			}
+			$services = array();
+			foreach ($list as $incoming) {
+				if (!isset($incoming['id'])) continue;
+				$services[] = array(
+					'id' => (string) $incoming['id'],
+					'name' => Free_Refresh::incomingName($incoming),
+					'proto' => Free_Refresh::incomingProto($incoming),
+					'port' => (string) ($incoming['in_port'] ?? ''),
+					'enabled' => !empty($incoming['enabled']),
+					'readonly' => !empty($incoming['readonly']),
+					'running' => !empty($incoming['active']), // service en cours d'utilisation sur la box (lecture seule)
+				);
+			}
+			usort($services, function ($_a, $_b) {
+				return strnatcasecmp($_a['name'], $_b['name']);
+			});
+			ajax::success($services);
+			break;
+		case 'DMZ':
+			// DMZ de la box (fenêtre outil réseau) : lecture pour tout utilisateur ayant les droits sur l'appareil
+			$getCmd(init('id'));
+			$dmz = (new Free_API())->DMZ('GET');
+			if ($dmz === false) {
+				throw new Exception(__('DMZ non disponible (voir le log du plugin)', __FILE__));
+			}
+			ajax::success($dmz);
+			break;
+		case 'UpdateDMZ':
+			// Activation (IP obligatoire) ou désactivation de la DMZ : administrateur uniquement
+			$getCmd(init('id'));
+			$enabled = (init('enabled') == 1);
+			$ip = trim(init('ip'));
+			if ($enabled && !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+				throw new Exception(__('Adresse IPv4 invalide', __FILE__) . ' : ' . $ip);
+			}
+			if ((new Free_API())->DMZ('PUT', $enabled, $enabled ? $ip : null) !== true) {
+				throw new Exception(__('La Freebox a refusé la modification de la DMZ (voir le log du plugin)', __FILE__));
 			}
 			ajax::success(true);
 			break;

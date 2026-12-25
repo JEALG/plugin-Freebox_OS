@@ -50,6 +50,9 @@
 		<div class="fbx-section fbx-sep fbxM-dhcp">
 			<div class="fbx-muted">#txt_dhcp#</div>
 		</div>
+		<div class="fbx-section fbx-sep fbxM-incoming">
+			<div class="fbx-muted">#txt_incoming#</div>
+		</div>
 	</div>
 	<script>
 		(function() {
@@ -392,6 +395,87 @@
 				});
 				dhcpBox.appendChild(button);
 			});
+
+			// Connexions entrantes : un interrupteur par élément (commande Activer ou Désactiver avec son id) ;
+			// bascule dès que la commande est exécutée ; état relu sur la box par Gestion réseau, qui redessine le widget quand il change
+			var switchList = function(box, conf, emptyText, helpText) {
+				if (!conf) {
+					box.style.display = 'none';
+					return;
+				}
+				if (!(conf.list || []).length) {
+					var empty = document.createElement('div');
+					empty.className = 'fbx-muted';
+					empty.style.fontStyle = 'italic';
+					empty.textContent = emptyText;
+					box.appendChild(empty);
+				}
+				(conf.list || []).forEach(function(item) {
+					var button = document.createElement('button');
+					button.type = 'button';
+					button.className = 'btn btn-default btn-sm fbx-switch';
+					button.setAttribute('data-role', 'none');
+					button.setAttribute('role', 'switch');
+					var text = document.createElement('span');
+					text.textContent = item.label;
+					var icon = document.createElement('i');
+					button.appendChild(text);
+					button.appendChild(icon);
+					var current = 0;
+					var paint = function(value) {
+						current = (value == 1) ? 1 : 0;
+						button.setAttribute('aria-checked', (current == 1) ? 'true' : 'false');
+						icon.className = (current == 1) ? 'fas fa-toggle-on icon_green' : 'fas fa-toggle-off';
+						button.classList.remove('fbx-wait');
+					};
+					paint(item.value);
+					button.addEventListener('click', function() {
+						var target = (current == 1) ? 0 : 1;
+						button.classList.add('fbx-wait');
+						jeedom.cmd.execute({id: (current == 1) ? conf.off : conf.on, value: {select: item.id}, success: function() {
+							paint(target);
+						}, error: function(error) {
+							button.classList.remove('fbx-wait');
+							if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
+						}});
+					});
+					box.appendChild(button);
+				});
+				if (helpText) {
+					var help = document.createElement('div');
+					help.className = 'fbx-muted';
+					help.style.fontSize = '0.85em';
+					help.textContent = helpText;
+					box.appendChild(help);
+				}
+			};
+			// Connexions entrantes : fenêtre avec la liste des services (desktop/modal/incoming.php)
+			var incomingBox = q('.fbxM-incoming');
+			if (!d.incoming) {
+				incomingBox.style.display = 'none';
+			} else {
+				var incomingButton = document.createElement('button');
+				incomingButton.type = 'button';
+				incomingButton.className = 'btn btn-default btn-sm fbx-switch';
+				incomingButton.setAttribute('data-role', 'none');
+				var incomingText = document.createElement('span');
+				incomingText.textContent = d.txt.incomingOpen + ((d.incoming.list || []).length ? ' (' + d.incoming.list.filter(function(item) { return item.value == 1; }).length + '/' + d.incoming.list.length + ')' : '');
+				var incomingIcon = document.createElement('i');
+				incomingIcon.className = 'fas fa-external-link-alt';
+				incomingButton.appendChild(incomingText);
+				incomingButton.appendChild(incomingIcon);
+				incomingButton.addEventListener('click', function() {
+					// Seconde fenêtre du core (jee_modal2) : la taille de cette fenêtre n'est pas reprise par la fenêtre "Outils réseau" (jee_modal)
+					jeeDialog.dialog({
+						id: 'jee_modal2',
+						title: d.txt.incomingTitle,
+						width: Math.min(760, window.innerWidth - 40),
+						height: Math.min(560, window.innerHeight - 40),
+						contentUrl: 'index.php?v=d&plugin=Freebox_OS&modal=' + d.incoming.modal
+					});
+				});
+				incomingBox.appendChild(incomingButton);
+			}
 		})();
 	</script>
 </div>

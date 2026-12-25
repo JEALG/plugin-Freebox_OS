@@ -535,6 +535,39 @@ class Free_Update
             return '_UPDATE';
         }
 
+        // Redirection de port existante activée / désactivée (commandes "Activer / Désactiver redirection de port", valeur = id de la redirection)
+        if ($logicalId === 'redir_on' || $logicalId === 'redir_off') {
+            $redirId = (int) ($_options['select'] ?? 0);
+            if ($redirId <= 0) {
+                log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . __('Aucune redirection de port choisie', __FILE__) . ':/fg:');
+                return null;
+            }
+            $enabled = ($logicalId === 'redir_on');
+            log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . ($enabled ? __('Activer redirection de port', __FILE__) : __('Désactiver redirection de port', __FILE__)) . ' ::/fg: ' . $redirId);
+            if ($Free_API->PortForwarding($redirId, 'PUT', $enabled ? 1 : 0) !== true) {
+                log::add('Freebox_OS', 'warning', __('La Freebox a refusé la modification de la redirection de port', __FILE__) . ' : ' . $redirId);
+            }
+            Free_Refresh::refresh_management_redir($logicalId_eq, $Free_API); // info "Redirections de ports actives" relue
+            return null;
+        }
+
+        // Connexion entrante activée / désactivée (commandes "Activer / Désactiver connexion entrante", valeur = id du service)
+        if ($logicalId === 'incoming_on' || $logicalId === 'incoming_off') {
+            $incomingId = trim((string) ($_options['select'] ?? ''));
+            if ($incomingId === '') {
+                log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . __('Aucune connexion entrante choisie', __FILE__) . ':/fg:');
+                return null;
+            }
+            $enabled = ($logicalId === 'incoming_on');
+            if ($Free_API->incoming('PUT', $incomingId, $enabled) !== true) {
+                log::add('Freebox_OS', 'warning', __('La Freebox a refusé la modification de la connexion entrante', __FILE__) . ' : ' . $incomingId);
+            }
+            Free_Refresh::refresh_management_incoming($logicalId_eq, $Free_API);
+            $logicalId_eq->emptyCacheWidget();
+            $logicalId_eq->refreshWidget();
+            return null;
+        }
+
         // Choix mémorisés dans le cache (un par équipement) : commande action => clé du choix et option reçue (select / message)
         $actions = array(
             'host'         => array('host', 'select'),

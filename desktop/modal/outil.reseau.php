@@ -36,12 +36,13 @@ $readOnly = !isConnect('admin');
                                 <td>{{ID}}</td>
                                 <td style="width: 70px;">{{Activer}}</td>
                                 <td>{{IP source}}</td>
-                                <td style="width: 40px;">{{Port de début}}</td>
-                                <td style="width: 40px;">{{Port de Fin}}</td>
+                                <td>{{Port de début}}</td>
+                                <td>{{Port de Fin}}</td>
                                 <td>{{Type}}</td>
                                 <td>{{IP Destination}}</td>
-                                <td style="width: 40px;">{{Port de destination}}</td>
+                                <td>{{Port de destination}}</td>
                                 <td>{{Commentaires}}</td>
+                                <td>{{Nom dans les scénarios}}</td>
                                 <td></td>
                             </tr>
                         </thead>
@@ -51,22 +52,27 @@ $readOnly = !isConnect('admin');
                             <tr class="newRedir">
                                 <td></td>
                                 <td></td>
-                                <td><input class="newRedirAttr form-control input-sm" data-l1key="src_ip" placeholder="{{Toutes}}" /></td>
-                                <td><input class="newRedirAttr form-control input-sm" data-l1key="wan_port_start" type="number" min="1" max="65535" style="min-width:110px;" placeholder="{{Port (1-65535)}}" /></td>
-                                <td><input class="newRedirAttr form-control input-sm" data-l1key="wan_port_end" type="number" min="1" max="65535" style="min-width:110px;" placeholder="{{Vide = port de début}}" /></td>
+                                <td><input class="newRedirAttr form-control input-sm" data-l1key="src_ip" style="min-width:120px;" placeholder="{{Toutes}}" /></td>
+                                <td><input class="newRedirAttr form-control input-sm" data-l1key="wan_port_start" type="number" min="1" max="65535" style="width:90px;" placeholder="{{Port (1-65535)}}" /></td>
+                                <td><input class="newRedirAttr form-control input-sm" data-l1key="wan_port_end" type="number" min="1" max="65535" style="width:90px;" placeholder="{{Vide = port de début}}" title="{{Vide = port de début}}" /></td>
                                 <td>
-                                    <select class="newRedirAttr form-control input-sm" data-l1key="ip_proto">
+                                    <select class="newRedirAttr form-control input-sm" data-l1key="ip_proto" style="min-width:80px;">
                                         <option value="tcp">TCP</option>
                                         <option value="udp">UDP</option>
                                     </select>
                                 </td>
-                                <td><input class="newRedirAttr form-control input-sm" data-l1key="lan_ip" placeholder="{{IP de l'appareil}}" /></td>
-                                <td><input class="newRedirAttr form-control input-sm" data-l1key="lan_port" type="number" min="1" max="65535" style="min-width:110px;" placeholder="{{Vide = port de début}}" /></td>
+                                <td><input class="newRedirAttr form-control input-sm" data-l1key="lan_ip" style="min-width:130px;" placeholder="{{IP de l'appareil}}" /></td>
+                                <td><input class="newRedirAttr form-control input-sm" data-l1key="lan_port" type="number" min="1" max="65535" style="width:90px;" placeholder="{{Vide = port de début}}" title="{{Vide = port de début}}" /></td>
                                 <td><input class="newRedirAttr form-control input-sm" data-l1key="comment" placeholder="{{Commentaire}}" /></td>
-                                <td><a class="btn btn-sm btn-primary" data-action="AddPortForwarding"><i class="fas fa-plus-circle"></i> {{Ajouter}}</a></td>
+                                <td></td>
+                                <td><a class="btn btn-sm btn-primary" data-action="AddPortForwarding" title="{{Ajouter}}"><i class="fas fa-plus-circle"></i></a></td>
                             </tr>
                         </tfoot>
                     </table>
+                </div>
+                <!-- Scénarios : commandes de Gestion réseau qui activent / désactivent une redirection existante -->
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i> {{Dans un scénario, utiliser les commandes "Activer redirection de port" ou "Désactiver redirection de port" de l'équipement Gestion réseau, et choisir la redirection par son nom (colonne "Nom dans les scénarios"). L'info "Redirections de ports actives" donne les noms des redirections activées.}}
                 </div>
             </div>
         </div>
@@ -348,7 +354,9 @@ $readOnly = !isConnect('admin');
             ['{{Contrôle parental}}', parentalSelect(_info)],
             ['{{Première activité}}', _info.first_activity],
             ['{{Dernière activité}}', _info.last_activity],
-            ['{{Dernière joignabilité}}', _info.last_reachable]
+            ['{{Dernière joignabilité}}', _info.last_reachable],
+            // DMZ de la box vers cet appareil : interrupteur + état
+            ['{{DMZ}}', dmzControl()]
         ];
         // Tous les champs restent affichés (même disposition pour tous les équipements) : "-" si vide
         rows.forEach(function(row) {
@@ -402,6 +410,7 @@ $readOnly = !isConnect('admin');
             tbody.append(makeRow([rows[i], rows[i + 1]]));
         }
         lockReadOnly(tbody);
+        fillDMZ();
         // Carte de l'appareil : icône (sinon icône par défaut) et nom dans le carré ; bordure colorée si connecté, icône estompée sinon
         var card = $('<div class="hostInfo_card">')
             .addClass(_info.active ? 'hostInfo_on' : 'hostInfo_off')
@@ -472,6 +481,7 @@ $readOnly = !isConnect('admin');
             });
             return;
         }
+        var send = function() {
         $.ajax({
             type: 'POST',
             url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
@@ -497,6 +507,19 @@ $readOnly = !isConnect('admin');
                 loadRedirTable();
             }
         });
+        };
+        // IP de destination différente de celle de l'appareil : la redirection ne sera pas affichée dans cette fenêtre (redirections de l'appareil seulement)
+        var deviceIp = (Array.isArray(hostInfoData.ipv4) && hostInfoData.ipv4.length > 0) ? String(hostInfoData.ipv4[0]) : '';
+        var targetIp = String(params.lan_ip || '').trim();
+        if (targetIp !== '' && deviceIp !== '' && targetIp !== deviceIp) {
+            jeeDialog.confirm('{{L\'IP de destination}} "' + targetIp + '" {{n\'est pas celle de cet appareil}} (' + deviceIp + '). {{La redirection ne sera pas affichée dans cette fenêtre. Voulez-vous continuer ?}}', function(result) {
+                if (result) {
+                    send();
+                }
+            });
+            return;
+        }
+        send();
     });
     $('.lanEqLogic[data-action=PortForwarding]').on('click', function() {
         loadRedirTable();
@@ -523,21 +546,19 @@ $readOnly = !isConnect('admin');
         tr.append($('<td style="width:30px;">')
             .append($('<input style="width:30px;" class="redirPort" data-l1key="id" disabled/>'))
         );
-        tr.append($('<td style="width:100px;">')
-            .append($('<select style="width:100px;" class="redirPort form-control input-sm" data-l1key="enabled">')
-                .append($('<option value="1">').text('{{Activer}}'))
-                .append($('<option value="0">').text('{{Désactiver}}'))
-                .append($('<option value="3">').text('{{Supprimer}}')))
-        );
+        // Activer : interrupteur appliqué tout de suite (champ caché "enabled" envoyé aussi par Appliquer)
+        var enabledInput = $('<input type="hidden" class="redirPort" data-l1key="enabled"/>');
+        var toggle = $('<button type="button" class="btn btn-default btn-sm redirToggle" role="switch">').append($('<i>'));
+        tr.append($('<td style="width:70px;text-align:center;">').append(enabledInput, toggle));
 
         tr.append($('<td>')
-            .append($('<input class="redirPort form-control input-sm" data-l1key="src_ip" placeholder="{{Toutes}}"/>'))
+            .append($('<input style="min-width:120px;" class="redirPort form-control input-sm" data-l1key="src_ip" placeholder="{{Toutes}}"/>'))
         );
-        tr.append($('<td style="width:150px;">')
-            .append($('<input style="width:150px;" class="redirPort form-control input-sm" data-l1key="wan_port_start" placeholder="{{Port de début}}" type="number" min="1" max="65535"/>'))
+        tr.append($('<td>')
+            .append($('<input style="width:90px;" class="redirPort form-control input-sm" data-l1key="wan_port_start" placeholder="{{Port de début}}" type="number" min="1" max="65535"/>'))
         );
-        tr.append($('<td style="width:150px;">')
-            .append($('<input style="width:150px;" class="redirPort form-control input-sm" data-l1key="wan_port_end" placeholder="{{Port de fin}}" type="number" min="1" max="65535"/>'))
+        tr.append($('<td>')
+            .append($('<input style="width:90px;" class="redirPort form-control input-sm" data-l1key="wan_port_end" placeholder="{{Port de fin}}" type="number" min="1" max="65535"/>'))
         );
         tr.append($('<td>')
             .append($('<select style="width:80px;" class="redirPort form-control input-sm" data-l1key="ip_proto">')
@@ -545,20 +566,215 @@ $readOnly = !isConnect('admin');
                 .append($('<option value=udp>').text('UDP')))
         );
         tr.append($('<td>')
-            .append($('<input class="redirPort form-control input-sm" data-l1key="lan_ip" placeholder="{{IP Destination}}"/>'))
+            .append($('<input style="min-width:130px;" class="redirPort form-control input-sm" data-l1key="lan_ip" placeholder="{{IP Destination}}"/>'))
         );
         tr.append($('<td>')
-            .append($('<input class="redirPort form-control input-sm" data-l1key="lan_port" placeholder="{{Port de destination}}" type="number" min="1" max="65535"/>')));
+            .append($('<input style="width:90px;" class="redirPort form-control input-sm" data-l1key="lan_port" placeholder="{{Port de destination}}" type="number" min="1" max="65535"/>')));
         tr.append($('<td>')
             .append($('<input class="redirPort form-control input-sm" data-l1key="comment" placeholder="{{Commentaires}}"/>')));
-        tr.append($('<td style="width:250px;">')
-            .append($('<a class="btn btn-sm btn-success redirPort" data-action="UpdatePortForwarding">')
-                .append($('<i class="fas fa-check">'))
-                .append(' {{Appliquer}}')));
+        // Nom de la redirection dans les listes des commandes "Activer / Désactiver redirection de port" (lecture seule, pas envoyé)
+        tr.append($('<td style="font-style:italic;">').text(_cmd.label || ''));
+        // Boutons avec icône seule (texte en infobulle) pour garder la ligne lisible
+        tr.append($('<td style="white-space:nowrap;">')
+            .append($('<a class="btn btn-sm btn-success redirPort" data-action="UpdatePortForwarding" title="{{Appliquer}}">')
+                .append($('<i class="fas fa-check">')))
+            .append(' ')
+            .append($('<a class="btn btn-sm btn-danger redirPort" data-action="DeletePortForwarding" title="{{Supprimer}}">')
+                .append($('<i class="fas fa-trash">'))));
         $('#table_redir tbody').append(tr);
         tr.setValues(_cmd, '.redirPort');
+        paintRedirToggle(tr, _cmd.enabled == 1);
         lockReadOnly(tr);
     }
+
+    // Interrupteur "Activer" d'une ligne : icône et champ caché "enabled"
+    function paintRedirToggle(_tr, _on) {
+        _tr.find('.redirPort[data-l1key=enabled]').val(_on ? '1' : '0');
+        _tr.find('.redirToggle').attr('aria-checked', _on ? 'true' : 'false')
+            .find('i').attr('class', _on ? 'fas fa-toggle-on icon_green' : 'fas fa-toggle-off');
+    }
+
+    // Envoi d'une ligne à la box (champs de la ligne ; _enabled : 1, 0 ou 3 = suppression), _done appelé si la box accepte
+    function sendRedir(_tr, _enabled, _message, _done) {
+        var params = {
+            action: 'UpdatePortForwarding',
+            id2: SelectEquipement
+        };
+        _tr.find('.redirPort[data-l1key]').each(function() {
+            params[$(this).attr('data-l1key')] = $(this).val();
+        });
+        params.enabled = _enabled;
+        $.ajax({
+            type: 'POST',
+            url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
+            data: params,
+            dataType: 'json',
+            global: false,
+            error: function(request, status, error) {
+                _tr.find('.redirToggle').css('opacity', '');
+                handleAjaxError(request, status, error, $('.EnregistrementDisplay'));
+            },
+            success: function(data) {
+                _tr.find('.redirToggle').css('opacity', '');
+                if (data.state != 'ok' || data.result !== true) {
+                    jeedomUtils.showAlert({
+                        message: (data.state != 'ok') ? data.result : '{{La Freebox a refusé la modification (voir le log du plugin)}}',
+                        level: 'danger'
+                    });
+                    return;
+                }
+                jeedomUtils.showAlert({
+                    message: _message,
+                    level: 'success'
+                });
+                if (_done) _done();
+            }
+        });
+    }
+
+    // Interrupteur : activation / désactivation envoyée tout de suite, bascule dès que la box accepte
+    $('#table_redir').on('click', '.redirToggle', function() {
+        if (outilReseauReadOnly) {
+            return;
+        }
+        var tr = $(this).closest('.redir');
+        var on = tr.find('.redirPort[data-l1key=enabled]').val() == '1';
+        $(this).css('opacity', '.5');
+        sendRedir(tr, on ? 0 : 1, on ? '{{Redirection désactivée}}' : '{{Redirection activée}}', function() {
+            paintRedirToggle(tr, !on);
+        });
+    });
+
+    // Suppression d'une redirection (confirmation)
+    $('#table_redir').on('click', '.redirPort[data-action=DeletePortForwarding]', function() {
+        var tr = $(this).closest('.redir');
+        jeeDialog.confirm('{{Voulez-vous supprimer cette redirection de port ?}}', function(result) {
+            if (result) {
+                sendRedir(tr, 3, '{{Redirection supprimée}}', loadRedirTable);
+            }
+        });
+    });
+    // DMZ de la box : état lu sur la box ; adresse proposée = adresse de la DMZ, sinon IPv4 de cet appareil
+    var dmzData = null;
+
+    function deviceIpv4() {
+        return (Array.isArray(hostInfoData.ipv4) && hostInfoData.ipv4.length > 0) ? String(hostInfoData.ipv4[0]) : '';
+    }
+
+    // Ligne "DMZ" du tableau d'informations : interrupteur (DMZ vers cet appareil) et état lu sur la box
+    function dmzControl() {
+        var toggle = $('<button type="button" class="btn btn-default btn-sm" id="dmz_toggle" role="switch">')
+            .attr('title', '{{DMZ vers cet appareil}}').append($('<i class="fas fa-toggle-off">'));
+        var state = $('<span id="dmz_state">').text(dmzData ? '' : '{{Chargement...}}');
+        return $('<span class="hostInfo_ctrl">').append(toggle, state);
+    }
+
+    function fillDMZ() {
+        if (!dmzData) {
+            return;
+        }
+        var ip = dmzData.ip || '';
+        var here = !!dmzData.enabled && ip !== '' && ip == deviceIpv4(); // DMZ active vers cet appareil
+        var state = $('#dmz_state');
+        if (dmzData.enabled) {
+            state.text('{{Active vers}} ' + ip + (here ? ' ({{cet appareil}})' : ''));
+        } else {
+            state.text('{{Inactive}}');
+        }
+        $('#dmz_toggle').attr('aria-checked', here ? 'true' : 'false').css('opacity', '')
+            .find('i').attr('class', here ? 'fas fa-toggle-on icon_green' : 'fas fa-toggle-off');
+    }
+
+    function loadDMZ() {
+        $.ajax({
+            type: 'POST',
+            url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
+            data: {
+                action: 'DMZ',
+                id: SelectEquipement
+            },
+            dataType: 'json',
+            global: false,
+            error: function(request, status, error) {
+                $('#dmz_state').text('{{Informations indisponibles}}');
+            },
+            success: function(data) {
+                if (data.state != 'ok') {
+                    $('#dmz_state').text(data.result);
+                    return;
+                }
+                dmzData = data.result;
+                fillDMZ();
+            }
+        });
+    }
+    loadDMZ();
+
+    // Envoi à la box (activation vers _ip ou désactivation), puis relecture de l'état
+    function sendDMZ(_enabled, _ip) {
+        $('#dmz_toggle').css('opacity', '.5');
+        $.ajax({
+            type: 'POST',
+            url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
+            data: {
+                action: 'UpdateDMZ',
+                id: SelectEquipement,
+                enabled: _enabled ? 1 : 0,
+                ip: _ip
+            },
+            dataType: 'json',
+            global: false,
+            error: function(request, status, error) {
+                $('#dmz_toggle').css('opacity', '');
+                handleAjaxError(request, status, error, $('.EnregistrementDisplay'));
+            },
+            success: function(data) {
+                if (data.state != 'ok') {
+                    $('#dmz_toggle').css('opacity', '');
+                    jeedomUtils.showAlert({
+                        message: data.result,
+                        level: 'danger'
+                    });
+                    return;
+                }
+                jeedomUtils.showAlert({
+                    message: '{{DMZ}} : {{modification enregistrée}}',
+                    level: 'success'
+                });
+                loadDMZ();
+            }
+        });
+    }
+
+    // Interrupteur : DMZ vers cet appareil activée (appareil exposé à Internet) ou désactivée, toujours après confirmation
+    $('#table_hostInfo').on('click', '#dmz_toggle', function() {
+        if (!dmzData || $(this).hasClass('disabled')) {
+            return;
+        }
+        var ip = deviceIpv4();
+        if (dmzData.enabled && dmzData.ip == ip && ip !== '') {
+            jeeDialog.confirm('{{La DMZ vers}} "' + ip + '" {{sera désactivée.}} {{Voulez-vous continuer ?}}', function(result) {
+                if (result) {
+                    sendDMZ(false, ip);
+                }
+            });
+            return;
+        }
+        if (ip === '') {
+            jeedomUtils.showAlert({
+                message: '{{Adresse IPv4 de cet appareil inconnue}}',
+                level: 'danger'
+            });
+            return;
+        }
+        var message = (dmzData.enabled && dmzData.ip) ? '{{La DMZ est déjà active vers}} "' + dmzData.ip + '". {{Elle sera remplacée par}} "' + ip + '". ' : '';
+        jeeDialog.confirm(message + '{{Toutes les connexions entrantes non redirigées seront envoyées vers}} "' + ip + '" : {{cet appareil sera directement exposé à Internet.}} {{Voulez-vous continuer ?}}', function(result) {
+            if (result) {
+                sendDMZ(true, ip);
+            }
+        });
+    });
+
     // Wake on LAN (ligne du tableau d'informations) : mot de passe facultatif + bouton Réveiller
     function wakeOnLanControl() {
         var input = $('<input type="text" class="form-control input-sm hostInfo_field" id="hostInfo_wolPassword">')
@@ -576,41 +792,8 @@ $readOnly = !isConnect('admin');
         }, '{{Commande envoyée avec succès}}');
     });
     $('#table_redir').on('click', '.redirPort[data-action=UpdatePortForwarding]', function() {
-        var params = {
-            action: 'UpdatePortForwarding',
-            id2: SelectEquipement
-        };
-        // Tous les champs de la ligne (id, enabled, src_ip, ports, ip_proto, lan_ip, comment)
-        $(this).closest('.redir').find('.redirPort[data-l1key]').each(function() {
-            params[$(this).attr('data-l1key')] = $(this).val();
-        });
-        $.ajax({
-            type: 'POST',
-            async: false,
-            url: 'plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php',
-            data: params,
-            dataType: 'json',
-            global: false,
-            error: function(request, status, error) {},
-            success: function(data) {
-                //console.log(data)
-                if (data.state != 'ok') {
-                    jeedomUtils.showAlert({
-                        message: data.result,
-                        level: 'danger'
-                    });
-                    return;
-                } else {
-                    if (data.result == true) {
-                        jeedomUtils.showAlert({
-                            message: '{{Commande envoyée avec succès}}',
-                            level: 'success'
-                        });
-                        loadRedirTable();
-                    }
-                }
-
-            }
-        });
+        // Appliquer : tous les champs de la ligne, avec l'état de l'interrupteur
+        var tr = $(this).closest('.redir');
+        sendRedir(tr, tr.find('.redirPort[data-l1key=enabled]').val(), '{{Commande envoyée avec succès}}', loadRedirTable);
     });
 </script>

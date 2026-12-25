@@ -2106,6 +2106,19 @@ class Freebox_OS extends eqLogic
 				$dhcp[] = array('state' => $state, 'on' => $on, 'off' => $off, 'value' => ($cmdValue($option) == 1) ? 1 : 0, 'label' => $label);
 			}
 		}
+		// Redirections de ports : pas sur le widget (fenêtre "Outils réseau" d'un appareil, ou commandes "Activer / Désactiver redirection de port" en scénario)
+		// Connexions entrantes : un interrupteur par service (commandes "Activer / Désactiver connexion entrante" visibles, valeur = id)
+		$incoming = null;
+		$incomingOn = $visibleCmd('action', 'incoming_on');
+		$incomingOff = $visibleCmd('action', 'incoming_off');
+		if (is_object($incomingOn) && is_object($incomingOff)) {
+			$incomingStates = Free_Refresh::switchStates($this, 'incoming'); // états relus sur la box (Free_Refresh::refresh_management_incoming)
+			// modal : fenêtre "Connexions entrantes" du Dashboard (desktop/modal/incoming.php) ; list : interrupteurs du mobile
+			$incoming = array('on' => $incomingOn->getId(), 'off' => $incomingOff->getId(), 'modal' => 'incoming&id=' . $this->getId(), 'list' => array());
+			foreach ($selectList('incoming_on') as $item) {
+				$incoming['list'][] = array('id' => $item['v'], 'label' => $item['l'], 'value' => (is_array($incomingStates) && !empty($incomingStates[$item['v']])) ? 1 : 0);
+			}
+		}
 		$leasesCmd = $visibleCmd('info', 'list_DHCP');
 		$leases = is_object($leasesCmd) ? trim((string) $leasesCmd->execCmd()) : '';
 
@@ -2119,6 +2132,7 @@ class Freebox_OS extends eqLogic
 			'profiles' => $selectList('profile_id'),
 			'macFilters' => $selectList('mac_filter'),
 			'dhcp' => $dhcp,
+			'incoming' => $incoming,
 			'txt' => array(
 				'choose' => __('-- Choisir --', __FILE__),
 				'apply' => __('Appliquer', __FILE__),
@@ -2153,6 +2167,9 @@ class Freebox_OS extends eqLogic
 				'moveConfirm' => __('Attention, cet appareil appartient déjà au profil "%s". En l\'ajoutant il sera automatiquement retiré du profil auquel il appartient déjà. Voulez-vous ajouter cet appareil au profil ?', __FILE__),
 				'noParental' => __('Aucun profil parental', __FILE__),
 				'sent' => __('Envoyé à la Freebox', __FILE__),
+				'noIncoming' => __('Aucune connexion entrante', __FILE__),
+				'incomingOpen' => __('Voir et modifier les connexions entrantes', __FILE__),
+				'incomingTitle' => __('Connexions entrantes', __FILE__),
 			),
 		);
 		$range = is_object($visibleCmd('info', 'ip_range_start')) ? $cmdValue('ip_range_start') : '';
@@ -2181,6 +2198,7 @@ class Freebox_OS extends eqLogic
 				'action' => __('Action', __FILE__),
 				'apply' => __('Appliquer', __FILE__),
 				'dhcp' => __('Options DHCP', __FILE__),
+				'incoming' => __('Connexions entrantes', __FILE__),
 			) as $key => $text
 		) {
 			$replace['#txt_' . $key . '#'] = $esc($text);
