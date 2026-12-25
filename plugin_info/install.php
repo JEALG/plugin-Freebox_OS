@@ -1,5 +1,17 @@
 <?php
 require_once dirname(__FILE__) . '/../../../core/php/core.inc.php';
+/**
+ * Log de la mise à jour avec le masquage des données sensibles (Free_API::log : adresses MAC, IP, nom du réseau Wifi...).
+ * Ancienne version de Free_API déjà chargée pendant la mise à jour (sans la fonction log) : log du core.
+ */
+function Freebox_OS_log($_level, $_message)
+{
+	if (class_exists('Freebox_OS') && method_exists('Free_API', 'log')) {
+		Free_API::log('Freebox_OS', $_level, $_message);
+	} else {
+		log::add('Freebox_OS', $_level, $_message);
+	}
+}
 function Freebox_OS_install()
 {
 	//Clef API    
@@ -51,7 +63,7 @@ function Freebox_OS_update()
 		class_exists('Freebox_OS'); // charge Freebox_OS.class.php, qui inclut Free_CreateEq via Freebox_OS.inc.php
 		Free_CreateEq::createEq('box', true, 'debug');
 	} catch (Exception $e) {
-		log::add('Freebox_OS', 'error', '[Update] ' . __('Vérification de la compatibilité de la box impossible', __FILE__) . ' : ' . $e->getMessage());
+		Freebox_OS_log('error', '[Update] ' . __('Vérification de la compatibilité de la box impossible', __FILE__) . ' : ' . $e->getMessage());
 	}
 
 	// Cron Freebox_WebSocket (événements WebSocket)
@@ -73,8 +85,8 @@ function Freebox_OS_update()
 	}
 	$cron->setEnable(1);
 	$cron->save();
-	log::add('Freebox_OS', 'info', ' OK  ' . __('Création du cron', __FILE__) . ' FreeboxUpdate : ' . date('d/m/Y H:i', time() + 120));
-	log::add('Freebox_OS', 'info', ':fg-warning:[Update] ' . __('Certaines fonctions seront mises à jour dans environ 2 minutes (modification des équipements, puis redémarrage du démon)', __FILE__) . ':/fg:');
+	Freebox_OS_log('info', ' OK  ' . __('Création du cron', __FILE__) . ' FreeboxUpdate : ' . date('d/m/Y H:i', time() + 120));
+	Freebox_OS_log('info', ':fg-warning:[Update] ' . __('Certaines fonctions seront mises à jour dans environ 2 minutes (modification des équipements, puis redémarrage du démon)', __FILE__) . ':/fg:');
 }
 /**
  * Suite de la mise à jour : modifications des équipements, exécutées par le cron unique FreeboxUpdate (Freebox_OS::FreeboxUpdate) et pas pendant la mise à jour du plugin.
@@ -86,8 +98,8 @@ function Freebox_OS_postUpdate()
 
 	try {
 		$plugin = plugin::byId('Freebox_OS');
-		log::add('Freebox_OS', 'info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 1/3 ::/fg: ' . __('Mise à jour des nouveautés et corrections des commandes', __FILE__));
-		log::add('Freebox_OS', 'info', '|  └───▶︎ ' . __('Début du nettoyage lors de la migration de box', __FILE__));
+		Freebox_OS_log('info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 1/3 ::/fg: ' . __('Mise à jour des nouveautés et corrections des commandes', __FILE__));
+		Freebox_OS_log('info', '|  └───▶︎ ' . __('Début du nettoyage lors de la migration de box', __FILE__));
 		if (config::byKey('TYPE_FREEBOX', 'Freebox_OS') == 'fbxgw9r') {
 			foreach (
 				array(
@@ -125,8 +137,8 @@ function Freebox_OS_postUpdate()
 		moveWifiPlanningToSystem();
 		// Lampes couleur : commande action "Couleur" passée du type curseur au type couleur du core
 		updateLightColorCmd();
-		log::add('Freebox_OS', 'info', '|  └───▶︎  OK  ' . __('Fin du nettoyage lors de la migration de box', __FILE__));
-		log::add('Freebox_OS', 'info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 2/3 ::/fg: ' . __('Changement de nom de certains équipements', __FILE__));
+		Freebox_OS_log('info', '|  └───▶︎  OK  ' . __('Fin du nettoyage lors de la migration de box', __FILE__));
+		Freebox_OS_log('info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 2/3 ::/fg: ' . __('Changement de nom de certains équipements', __FILE__));
 		$eqLogics = eqLogic::byType($plugin->getId());
 		// Commandes renommées : ancien logicalId => array(nouveau logicalId ou null, nouveau nom ou null)
 		$renames = array(
@@ -150,25 +162,25 @@ function Freebox_OS_postUpdate()
 				$name = str_replace(array('Lumininosité', 'Luninosité'), 'Luminosité', $cmd->getName());
 				if ($name === $cmd->getName()) continue;
 				try {
-					log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Correction faute d\'orthographe', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' ───▶︎ ' . $name);
+					Freebox_OS_log('info', '|  :fg-info:└───▶︎ ' . __('Correction faute d\'orthographe', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' ───▶︎ ' . $name);
 					$cmd->setName($name);
 					$cmd->save(true);
 				} catch (Exception $e) {
-					log::add('Freebox_OS', 'info', '|  :fg-warning:└───▶︎ ' . __('Faute d\'orthographe non corrigée', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' (' . $e->getMessage() . ')');
+					Freebox_OS_log('info', '|  :fg-warning:└───▶︎ ' . __('Faute d\'orthographe non corrigée', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' (' . $e->getMessage() . ')');
 				}
 			}
 		}
-		log::add('Freebox_OS', 'info', '|  └───▶︎  OK  ' . __('Fin du changement de nom de certains équipements', __FILE__));
+		Freebox_OS_log('info', '|  └───▶︎  OK  ' . __('Fin du changement de nom de certains équipements', __FILE__));
 		// Étape 3 : paramétrage de tous les équipements (version, groupe, template de widget), tiles compris
-		log::add('Freebox_OS', 'info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 3/3 ::/fg: ' . __('Mise à jour du paramétrage des équipements', __FILE__));
+		Freebox_OS_log('info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 3/3 ::/fg: ' . __('Mise à jour du paramétrage des équipements', __FILE__));
 		$eq_version = config::byKey('FREEBOX_EQ_VERSION', 'Freebox_OS');
 		Freebox_OS::updateLogicalID($eq_version, $search);
-		log::add('Freebox_OS', 'info', '|  └───▶︎  OK  ' . __('Fin de la mise à jour du paramétrage des équipements', __FILE__));
+		Freebox_OS_log('info', '|  └───▶︎  OK  ' . __('Fin de la mise à jour du paramétrage des équipements', __FILE__));
 
 		//message::add('Freebox_OS', '{{Cette mise à jour nécessite de lancer les divers Scans afin de bénéficier des nouveautés et surtout des correctifs}}');
 	} catch (Exception $e) {
 		$e = print_r($e, 1);
-		log::add('Freebox_OS', 'error', 'Freebox_OS update ERROR : ' . $e);
+		Freebox_OS_log('error', 'Freebox_OS update ERROR : ' . $e);
 	}
 }
 function Freebox_OS_remove()
@@ -223,7 +235,7 @@ function removeLogicId($cmdDel, $eqLogicalId = null)
 					$actionCmd->save(true);
 				}
 			}
-			log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Suppression de la commande', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' (' . $cmdDel . ') - ' . $eqLogic->getName());
+			Freebox_OS_log('info', '|  :fg-info:└───▶︎ ' . __('Suppression de la commande', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' (' . $cmdDel . ') - ' . $eqLogic->getName());
 			$cmd->remove();
 		}
 	}
@@ -250,7 +262,7 @@ function updateLightColorCmd()
 		foreach ($eqLogic->getCmd() as $cmd) {
 			try {
 				if ($cmd->getType() == 'action' && $cmd->getGeneric_type() == 'LIGHT_SET_COLOR' && $cmd->getSubType() != 'color') {
-					log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Commande couleur convertie au type Couleur', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' - ' . $eqLogic->getName());
+					Freebox_OS_log('info', '|  :fg-info:└───▶︎ ' . __('Commande couleur convertie au type Couleur', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' - ' . $eqLogic->getName());
 					$cmd->setSubType('color');
 					$cmd->setConfiguration('minValue', '');
 					$cmd->setConfiguration('maxValue', '');
@@ -259,7 +271,7 @@ function updateLightColorCmd()
 					$eqLogic->checkAndUpdateCmd($cmd, Free_Refresh::light_hs_to_hex($cmd->execCmd()));
 				}
 			} catch (Exception $e) {
-				log::add('Freebox_OS', 'warning', '|  └───▶︎ ' . __('Commande couleur non convertie', __FILE__) . ' : ' . $cmd->getName() . ' (' . $e->getMessage() . ')');
+				Freebox_OS_log('warning', '|  └───▶︎ ' . __('Commande couleur non convertie', __FILE__) . ' : ' . $cmd->getName() . ' (' . $e->getMessage() . ')');
 			}
 		}
 	}
@@ -302,9 +314,9 @@ function moveWifiPlanningToSystem()
 				$cmd->setConfiguration('listValue', $def['configuration']['listValue']);
 			}
 			$cmd->save();
-			log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Commande déplacée vers l\'équipement Système', __FILE__) . ' ::/fg: ' . $oldName . ' ───▶︎ ' . $cmd->getName());
+			Freebox_OS_log('info', '|  :fg-info:└───▶︎ ' . __('Commande déplacée vers l\'équipement Système', __FILE__) . ' ::/fg: ' . $oldName . ' ───▶︎ ' . $cmd->getName());
 		} catch (Throwable $e) {
-			log::add('Freebox_OS', 'warning', '|  └───▶︎ ' . __('Commande non déplacée vers l\'équipement Système', __FILE__) . ' : ' . $oldName . ' (' . $e->getMessage() . ')');
+			Freebox_OS_log('warning', '|  └───▶︎ ' . __('Commande non déplacée vers l\'équipement Système', __FILE__) . ' : ' . $oldName . ' (' . $e->getMessage() . ')');
 		}
 	}
 	$wifi->refreshWidget();
@@ -343,7 +355,7 @@ function removeOldFiles()
 			continue;
 		}
 		unlink($root . $oldFile);
-		log::add('Freebox_OS', 'debug', '| :fg-info:───▶︎ ' . __('Suppression du fichier', __FILE__) . ' ::/fg: ' . $oldFile);
+		Freebox_OS_log('debug', '| :fg-info:───▶︎ ' . __('Suppression du fichier', __FILE__) . ' ::/fg: ' . $oldFile);
 		$dir = dirname($root . $oldFile);
 		if (count(scandir($dir)) == 2) {
 			rmdir($dir);
