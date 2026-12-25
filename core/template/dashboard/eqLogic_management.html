@@ -56,6 +56,9 @@
 		<div class="fbx-section fbx-sep fbxM-traffic">
 			<div class="fbx-muted">#txt_traffic#</div>
 		</div>
+		<div class="fbx-section fbx-sep fbxM-lan">
+			<div class="fbx-muted">#txt_lan#</div>
+		</div>
 	</div>
 	<script>
 		(function() {
@@ -504,6 +507,32 @@
 					});
 				});
 				trafficBox.appendChild(trafficButton);
+			}
+			// Réseau local : fenêtre avec le mode réseau, l'adresse IP de la box (masquée par défaut), le domaine local et les noms (desktop/modal/lan.php)
+			var lanBox = q('.fbxM-lan');
+			if (!d.lan) {
+				lanBox.style.display = 'none';
+			} else {
+				var lanButton = document.createElement('button');
+				lanButton.type = 'button';
+				lanButton.className = 'btn btn-default btn-sm fbx-switch';
+				lanButton.setAttribute('data-role', 'none');
+				var lanText = document.createElement('span');
+				lanText.textContent = d.txt.lanOpen;
+				var lanIcon = document.createElement('i');
+				lanIcon.className = 'fas fa-external-link-alt';
+				lanButton.appendChild(lanText);
+				lanButton.appendChild(lanIcon);
+				lanButton.addEventListener('click', function() {
+					jeeDialog.dialog({
+						id: 'jee_modal2',
+						title: d.txt.lanTitle,
+						width: Math.min(720, window.innerWidth - 40),
+						height: Math.min(760, window.innerHeight - 40),
+						contentUrl: 'index.php?v=d&plugin=Freebox_OS&modal=' + d.lan.modal
+					});
+				});
+				lanBox.appendChild(lanButton);
 			}
 		})();
 	</script>

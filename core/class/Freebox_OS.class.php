@@ -2361,6 +2361,8 @@ class Freebox_OS extends eqLogic
 			'incoming' => $incoming,
 			// Fenêtre "Trafic des appareils" du Dashboard (desktop/modal/traffic.php)
 			'traffic' => array('modal' => 'traffic&id=' . $this->getId()),
+			// Fenêtre "Réseau local" du Dashboard (desktop/modal/lan.php) : mode réseau, adresse IP de la box (masquée), domaine local, noms
+			'lan' => array('modal' => 'lan&id=' . $this->getId()),
 			'txt' => array(
 				'choose' => __('-- Choisir --', __FILE__),
 				'apply' => __('Appliquer', __FILE__),
@@ -2400,6 +2402,8 @@ class Freebox_OS extends eqLogic
 				'incomingTitle' => __('Connexions entrantes', __FILE__),
 				'trafficOpen' => __('Voir le trafic des appareils', __FILE__),
 				'trafficTitle' => __('Trafic des appareils', __FILE__),
+				'lanOpen' => __('Voir la configuration du réseau local', __FILE__),
+				'lanTitle' => __('Réseau local / Mode réseau', __FILE__),
 			),
 		);
 		$range = is_object($visibleCmd('info', 'ip_range_start')) ? $cmdValue('ip_range_start') : '';
@@ -2430,6 +2434,7 @@ class Freebox_OS extends eqLogic
 				'dhcp' => __('Options DHCP', __FILE__),
 				'incoming' => __('Connexions entrantes', __FILE__),
 				'traffic' => __('Trafic des appareils', __FILE__),
+				'lan' => __('Réseau local', __FILE__),
 			) as $key => $text
 		) {
 			$replace['#txt_' . $key . '#'] = $esc($text);

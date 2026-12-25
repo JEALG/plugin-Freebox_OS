@@ -5,7 +5,7 @@ try {
 	include_file('core', 'authentification', 'php');
 	// Actions de lecture (fenêtre outil réseau ouverte depuis le widget) : tout utilisateur connecté ayant les droits sur l'équipement.
 	// Toutes les autres actions (scans, modifications, réglages) : administrateur uniquement.
-	$readActions = array('HostInfo', 'PortForwarding', 'GetPlanning', 'ParentalRules', 'DMZ', 'Incoming', 'Traffic', 'Contacts');
+	$readActions = array('HostInfo', 'PortForwarding', 'GetPlanning', 'ParentalRules', 'DMZ', 'Incoming', 'Traffic', 'Contacts', 'LanConfig');
 	$isAdmin = isConnect('admin');
 	if (!isConnect() || (!$isAdmin && !in_array(init('action'), $readActions, true))) {
 		throw new Exception(__('401 - Accès non autorisé', __FILE__));
@@ -151,6 +151,69 @@ try {
 				throw new Exception(__('Informations indisponibles', __FILE__) . ' (' . __('voir le log du plugin', __FILE__) . ')');
 			}
 			ajax::success($devices);
+			break;
+		case 'LanConfig':
+			// Fenêtre "Réseau local" (desktop/modal/lan.php) ouverte depuis le widget Gestion réseau : configuration du réseau local (lecture seule) ; id = équipement Gestion réseau
+			$management = eqLogic::byId(init('id'));
+			if (!is_object($management) || $management->getEqType_name() != 'Freebox_OS' || $management->getLogicalId() != 'management' || (!$isAdmin && !$management->hasRight('r'))) {
+				throw new Exception(__('401 - Accès non autorisé', __FILE__));
+			}
+			$Free_API = new Free_API();
+			$result = $Free_API->universal_get('universalAPI', null, null, 'lan/config/', true, true, true);
+			if (!is_array($result) || empty($result['success']) || !isset($result['result']) || !is_array($result['result'])) {
+				throw new Exception(__('Informations indisponibles', __FILE__));
+			}
+			$lan = $result['result'];
+			$modes = array('router' => __('Routeur', __FILE__), 'bridge' => __('Bridge', __FILE__));
+			// Serveur DHCP (dhcp/config) : null si la box ne répond pas (partie Mode réseau affichée quand même)
+			$dhcpResult = $Free_API->universal_get('universalAPI', null, null, 'dhcp/config/', true, true, true);
+			$dhcp = (is_array($dhcpResult) && !empty($dhcpResult['success']) && isset($dhcpResult['result']) && is_array($dhcpResult['result'])) ? $dhcpResult['result'] : null;
+			ajax::success(array(
+				'admin' => $isAdmin ? 1 : 0,
+				'dhcp' => ($dhcp === null) ? null : array(
+					'enabled' => !empty($dhcp['enabled']),
+					'sticky_assign' => !empty($dhcp['sticky_assign']),
+					'always_broadcast' => !empty($dhcp['always_broadcast']),
+					'ignore_out_of_range_hint' => !empty($dhcp['ignore_out_of_range_hint']),
+					'ip_range_start' => (string) ($dhcp['ip_range_start'] ?? ''),
+					'ip_range_end' => (string) ($dhcp['ip_range_end'] ?? ''),
+					'dns' => array_values(array_map('strval', (array) ($dhcp['dns'] ?? array()))),
+					'boot_server' => (string) ($dhcp['boot_server'] ?? ''),
+					'boot_file' => (string) ($dhcp['boot_file'] ?? ''),
+					'options' => array_values(array_map(function ($_option) {
+						return array('id' => (string) ($_option['id'] ?? ''), 'val' => (string) ($_option['val'] ?? ''));
+					}, (array) ($dhcp['options'] ?? array()))),
+				),
+				'mode' => $modes[$lan['mode'] ?? ''] ?? (string) ($lan['mode'] ?? ''),
+				'ip' => (string) ($lan['ip'] ?? ''),
+				'local_domain' => (string) ($lan['local_domain'] ?? ''),
+				'name' => (string) ($lan['name'] ?? ''),
+				'name_dns' => (string) ($lan['name_dns'] ?? ''),
+				'name_mdns' => (string) ($lan['name_mdns'] ?? ''),
+				'name_netbios' => (string) ($lan['name_netbios'] ?? ''),
+			));
+			break;
+		case 'UpdateDhcp':
+			// Fenêtre "Réseau local" : option DHCP modifiable (comme les commandes On / Off de Gestion réseau), administrateur uniquement
+			$management = eqLogic::byId(init('id'));
+			if (!is_object($management) || $management->getEqType_name() != 'Freebox_OS' || $management->getLogicalId() != 'management') {
+				throw new Exception(__('401 - Accès non autorisé', __FILE__));
+			}
+			$option = init('option');
+			if (!in_array($option, array('sticky_assign', 'always_broadcast', 'ignore_out_of_range_hint'), true)) {
+				throw new Exception(__('Option DHCP inconnue', __FILE__) . ' : ' . $option);
+			}
+			$enabled = (init('value') == 1);
+			Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . __('Option DHCP', __FILE__) . ' ::/fg: ' . $option . ' ───▶︎ ' . ($enabled ? 1 : 0));
+			$Free_API = new Free_API();
+			$result = $Free_API->universal_put($enabled, 'universalAPI', null, null, $option, null, 'dhcp/config/');
+			if (!is_array($result) || empty($result['success'])) {
+				throw new Exception(__('La Freebox a refusé la modification (voir le log du plugin)', __FILE__));
+			}
+			// Valeur relue dans la réponse de la box, info de Gestion réseau mise à jour (widget)
+			$value = isset($result['result'][$option]) ? !empty($result['result'][$option]) : $enabled;
+			$management->checkAndUpdateCmd($option, $value ? 1 : 0);
+			ajax::success(array('option' => $option, 'value' => $value ? 1 : 0));
 			break;
 		case 'Incoming':
 		case 'UpdateIncoming':
