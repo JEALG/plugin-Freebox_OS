@@ -889,15 +889,26 @@ class Free_Refresh
             $voicemail = ($_type == 'voicemail');
             $log_Erreur = $voicemail ? __('Aucun message vocal', __FILE__) : __('Aucun appel', __FILE__);
             $result = $Free_API->universal_get('universalAPI', null, null, $voicemail ? 'call/voicemail/' : 'call/log/', true, true, true);
+            if ($voicemail && $result === 'internal_error') {
+                // Messagerie : erreur interne momentanée de la box (la liste revient quelques secondes plus tard) : un second essai après 1 s
+                sleep(1);
+                $result = $Free_API->universal_get('universalAPI', null, null, 'call/voicemail/', true, true, true);
+            }
             if ($voicemail) {
                 $retourFbx = array('voicemail_nb' => 0, 'voicemail_list' => "", 'voicemail_list_new' => "");
             } else {
                 $retourFbx = array('missed' => 0, 'listmissed' => "", 'missed_new' => 0, 'listmissed_new' => "", 'accepted' => 0, 'listaccepted' => "", 'accepted_new' => 0, 'listaccepted_new' => "", 'outgoing' => 0, 'listoutgoing' => "", 'listoutgoing_new' => "");
             }
 
-            // Erreur (false, 'service_down', success à false...) ou liste vide (pas de clé success ou pas de result) :
-            // commandes non mises à jour, refresh_VALUE écrit seulement "AUCUN APPEL" / "AUCUN MESSAGE VOCAL" dans le log
-            if (!is_array($result) || empty($result['success']) || !isset($result['result']) || !is_array($result['result'])) {
+            // Liste vide : réponse sans liste (null, ex. journal vidé) : nombres à 0 et listes vides
+            if ($result === null || (is_array($result) && !empty($result['success']) && !isset($result['result']))) {
+                Free_API::log('Freebox_OS', 'debug', ':fg-info: ───▶︎ ' . $log_Erreur . ':/fg:');
+            } elseif ($voicemail && $result === 'internal_error') {
+                // Messagerie : "internal_error" = erreur interne de la box (API), pas une messagerie vide : valeurs gardées, sans ligne d'erreur
+                $retourFbx = false;
+                $log_Erreur = __('Messagerie vocale momentanément indisponible, valeurs conservées', __FILE__);
+            } elseif (!is_array($result) || empty($result['success']) || !is_array($result['result'])) {
+                // Erreur (false, 'service_down', success à false...) : commandes non mises à jour, refresh_VALUE écrit seulement "Aucun appel" / "Aucun message vocal" dans le log
                 $retourFbx = false;
             } else {
                 $timestampToday = mktime(0, 0, 0, date('n'), date('j'), date('Y'));
@@ -919,10 +930,10 @@ class Free_Refresh
                         $retourFbx['voicemail_nb']++;
                         if (($item['read'] ?? null) === false) {
                             $add('voicemail_list_new', $ligne);
-                            Free_API::log('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure du message vocal non lu', __FILE__)) . ':/fg: :fg-warning:' . $name . $id . ')::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')');
+                            Free_API::log('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure du message vocal non lu', __FILE__)) . ':/fg: :fg-warning:' . $name . ' (' . $id . ')::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')');
                         }
                         $add('voicemail_list', $ligne);
-                        Free_API::log('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure du message vocal', __FILE__)) . ':/fg: :fg-warning:' . $name . $id . ')::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')');
+                        Free_API::log('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure du message vocal', __FILE__)) . ':/fg: :fg-warning:' . $name . ' (' . $id . ')::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')');
                         continue;
                     }
                     // Appels : uniquement ceux du jour

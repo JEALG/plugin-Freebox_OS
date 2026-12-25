@@ -1351,9 +1351,10 @@ class Freebox_OS extends eqLogic
 			case 'phone':
 				$head = array('icon' => 'fas fa-phone-alt', 'title' => __('Téléphone', __FILE__), 'sub' => array(array('text' => __('Appels du jour et messagerie vocale', __FILE__))), 'badge' => array(
 					'sum' => array_values(array_filter(array(
-						($r = $ref($cmd('info', 'missed_new'))) ? array('ref' => $r) : null,
-						($r = $ref($cmd('info', 'accepted_new'))) ? array('ref' => $r) : null,
-						($r = $ref($cmd('info', 'voicemail_list_new'))) ? array('ref' => $r, 'lines' => true) : null,
+						// Infos des nouveaux appels et messages : masquées par défaut (case "Afficher"), reprises si le groupe est affiché
+						($r = $ref($cmd('info', 'missed') ? $cmd('info', 'missed_new', true) : null)) ? array('ref' => $r) : null,
+						($r = $ref($cmd('info', 'accepted') ? $cmd('info', 'accepted_new', true) : null)) ? array('ref' => $r) : null,
+						($r = $ref($cmd('info', 'voicemail_nb') ? $cmd('info', 'voicemail_list_new', true) : null)) ? array('ref' => $r, 'lines' => true) : null,
 					))),
 					'color' => 'danger',
 					'hideZero' => true,
@@ -1368,11 +1369,13 @@ class Freebox_OS extends eqLogic
 						'outgoing' => array(__('Émis', __FILE__), 'icon techno-phone2 icon_green'),
 					) as $type => $group
 				) {
-					$lines = array(array('ref' => $ref($cmd('info', 'list' . $type)), 'bold' => false));
+					// Groupe affiché si son nombre d'appels est visible ; listes et nouveaux appels (masqués par défaut) repris avec lui
+					if ($cmd('info', $type) === null) continue;
+					$lines = array(array('ref' => $ref($cmd('info', 'list' . $type, true)), 'bold' => false));
 					$counts = array($ref($cmd('info', $type)));
 					if ($type != 'outgoing') {
-						array_unshift($lines, array('ref' => $ref($cmd('info', 'list' . $type . '_new')), 'bold' => true));
-						$counts[] = $ref($cmd('info', $type . '_new'));
+						array_unshift($lines, array('ref' => $ref($cmd('info', 'list' . $type . '_new', true)), 'bold' => true));
+						$counts[] = $ref($cmd('info', $type . '_new', true));
 					}
 					$calls[] = $list($group[0], $group[1], $lines, $counts);
 				}
@@ -1381,7 +1384,8 @@ class Freebox_OS extends eqLogic
 					$button('phone_dell_call', 'fas fa-trash', __('Vider le journal d\'appels', __FILE__), 'danger', __('Vider le journal d\'appels de la Freebox ?', __FILE__)),
 				));
 				$sections[] = $section(__('Messagerie vocale', __FILE__), array(
-					$list(__('Messages vocaux', __FILE__), 'fas fa-voicemail icon_blue', array(array('ref' => $ref($cmd('info', 'voicemail_list')), 'bold' => $ref($cmd('info', 'voicemail_list_new')))), array($ref($cmd('info', 'voicemail_nb')))),
+					// Listes des messages (masquées par défaut) reprises si le nombre de messages est visible
+					$cmd('info', 'voicemail_nb') ? $list(__('Messages vocaux', __FILE__), 'fas fa-voicemail icon_blue', array(array('ref' => $ref($cmd('info', 'voicemail_list', true)), 'bold' => $ref($cmd('info', 'voicemail_list_new', true)))), array($ref($cmd('info', 'voicemail_nb')))) : null,
 				), array(
 					$button('voicemail_call', 'fab fa-readme', __('Marquer tous les messages vocaux comme lus', __FILE__)),
 					$button('voicemail_dell', 'fas fa-trash', __('Effacer tous les messages vocaux', __FILE__), 'danger', __('Effacer tous les messages vocaux de la Freebox ?', __FILE__)),

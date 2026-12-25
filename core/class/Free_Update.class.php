@@ -82,7 +82,7 @@ class Free_Update
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'phone':
-                Free_Update::update_phone($logicalId, $Free_API);
+                Free_Update::update_phone($logicalId, $Free_API, $logicalId_eq);
                 Free_Refresh::RefreshInformation($logicalId_eq->getId());
                 break;
             case 'player':
@@ -1001,7 +1001,7 @@ class Free_Update
                 break;
         }
     }
-    private static function update_phone($logicalId, $Free_API)
+    private static function update_phone($logicalId, $Free_API, $_eqLogic = null)
     {
         switch ($logicalId) {
             case "phone_dell_call":
@@ -1019,6 +1019,12 @@ class Free_Update
                             $Free_API->universal_put(null, 'universal_put', $result['result'][$k]['id'], null, 'call/voicemail/', 'DELETE', null);
                         }
                     }
+                }
+                // Messagerie vidée : la box répond ensuite "internal_error" (valeurs gardées par le refresh), compteurs remis à zéro ici
+                if (is_object($_eqLogic)) {
+                    $_eqLogic->checkAndUpdateCmd('voicemail_nb', 0);
+                    $_eqLogic->checkAndUpdateCmd('voicemail_list', '');
+                    $_eqLogic->checkAndUpdateCmd('voicemail_list_new', '');
                 }
                 break;
             case 'voicemail_call':

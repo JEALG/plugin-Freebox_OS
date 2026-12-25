@@ -493,6 +493,15 @@ class Free_API
             }
             return $_match[1] . str_repeat('*', strlen($_match[2]));
         }, $_text);
+        // Numéro de la ligne dans l'identifiant d'un message vocal (ex. 20261225_211719_r0399079823.au) : 3 premiers chiffres puis *
+        $_text = preg_replace_callback('/(\d{8}_\d{6}_r)(0[1-9]\d{8})(?=\.au)/', function ($_match) {
+            return $_match[1] . self::maskText($_match[2]);
+        }, $_text);
+        // Numéros de téléphone (journal d'appels, messages vocaux, contacts) : 3 premiers caractères puis *
+        // international (+33662249149) ; national à 10 chiffres commençant par 0, avec ou sans espaces / points (0662249149, 06 62 24 91 49) : avant les IPv4
+        $_text = preg_replace_callback('/(?<![0-9A-Za-z+])(\+\d{8,15}|0[1-9](?:[ .]?\d{2}){4})(?![0-9])/', function ($_match) {
+            return self::maskText($_match[1]);
+        }, $_text);
         return preg_replace_callback('/\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/', function ($_match) {
             if (!filter_var($_match[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || in_array($_match[1], array('0', '127', '255'), true)) {
                 return $_match[0]; // masques de sous-réseau, adresses standards
@@ -688,14 +697,18 @@ class Free_API
             if (isset($result['success']) && $result['success'] === false) {
                 $errCode = isset($result['error_code']) ? $result['error_code'] : null;
                 $msg = self::msg_box($errCode, isset($result['msg']) ? $result['msg'] : '', $api_url);
+                // Téléphonie (journal d'appels, messagerie vocale, contacts) : erreurs en Debug, jamais dans le centre des messages
+                if (self::isPhoneUrl($api_url)) {
+                    $msg['log_level'] = 'Debug';
+                }
                 $log_level_color_start = '';
                 $log_level_color_end = '';
                 if ($msg['log_level'] === 'Debug') {
                     $log_level_color_start = ':fg-warning: ───▶︎ ';
                     $log_level_color_end = ':/fg:';
                 }
-                // Requête entre parenthèses (ex. api/v16/airmedia/receivers) et nom de l'équipement, pour retrouver la requête en erreur
-                Free_API::log(Freebox_OS::$logCreate, $msg['log_level'], $log_level_color_start . self::maskString($msg['msg_box1']) . ' (' . self::maskString(ltrim($api_url, '/')) . ') ───▶︎ ' . $log_level_color_end . (($this->eqName !== '') ? $this->eqName . ' : ' : '') . (__('Code Erreur', __FILE__)) . ' = ' . $errCode);
+                // Requête entre parenthèses (ex. api/v16/airmedia/receivers) et nom de l'équipement, pour retrouver la requête en erreur ; rien pour un cas normal (silent)
+                if (empty($msg['silent'])) Free_API::log(Freebox_OS::$logCreate, $msg['log_level'], $log_level_color_start . self::maskString($msg['msg_box1']) . ' (' . self::maskString(ltrim($api_url, '/')) . ') ───▶︎ ' . $log_level_color_end . (($this->eqName !== '') ? $this->eqName . ' : ' : '') . (__('Code Erreur', __FILE__)) . ' = ' . $errCode);
 
                 if ($msg['return_result'] === false) {
                     return false;
@@ -722,11 +735,16 @@ class Free_API
             }
             return $result;
         } catch (Exception $e) {
-            Free_API::log(Freebox_OS::$logCreate, 'error', '[Freebox Request] : ' . $e->getMessage());
+            Free_API::log(Freebox_OS::$logCreate, self::isPhoneUrl($api_url) ? 'debug' : 'error', '[Freebox Request] : ' . self::maskString($e->getMessage()));
             return false;
         }
     }
 
+    // Requête de la téléphonie : journal d'appels et messagerie vocale (call/...), contacts (contact/...)
+    private static function isPhoneUrl($_api_url)
+    {
+        return (bool) preg_match('#(^|/)(call|contact)/#', (string) $_api_url);
+    }
     private static function msg_box($error_code, $msg = null, $api_url = null)
     {
         $api_url = (string) $api_url;
@@ -814,6 +832,8 @@ class Free_API
                     'url'   => array('/call/voicemail'),
                     'text'  => __('Messagerie vocale indisponible sur la Freebox (aucun message ou messagerie non activée)', __FILE__),
                     'level' => 'Debug',
+                    'return' => 'result', // "internal_error" renvoyé à Free_Refresh::refresh_phone : valeurs conservées
+                    'silent' => true, // pas de ligne d'erreur : Free_Refresh::refresh_phone écrit seulement "Messagerie vocale momentanément indisponible"
                 ),
                 array(
                     'text'  => __('Erreur interne de la Freebox', __FILE__),
@@ -906,6 +926,7 @@ class Free_API
                 $result['msg_box2']      = $rule['text2'] ?? null;
                 $result['log_level']     = $rule['level'] ?? $result['log_level'];
                 $result['return_result'] = $rule['return'] ?? false;
+                $result['silent']        = !empty($rule['silent']);
                 if (isset($rule['log'])) {
                     Free_API::log(Freebox_OS::$logCreate, 'debug', ':fg-warning: ───▶︎ ' . $rule['log'] . ':/fg: : ' . $api_url);
                 }
@@ -1210,7 +1231,7 @@ class Free_API
             // Session renouvelée par fetch : on relance une fois
             $result = $this->fetch('/' . $config, null, "GET", $Type_log);
         }
-        if ($result === false || $result === 'service_down' || $result === 'no_such_vm' || $result === 'invalid_api_version') {
+        if ($result === false || $result === 'service_down' || $result === 'no_such_vm' || $result === 'invalid_api_version' || $result === 'internal_error') {
             return $result;
         }
         if (isset($result['success'])) {
