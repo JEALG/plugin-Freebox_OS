@@ -53,6 +53,9 @@
 		<div class="fbx-section fbx-sep fbxM-incoming">
 			<div class="fbx-muted">#txt_incoming#</div>
 		</div>
+		<div class="fbx-section fbx-sep fbxM-traffic">
+			<div class="fbx-muted">#txt_traffic#</div>
+		</div>
 	</div>
 	<script>
 		(function() {
@@ -475,6 +478,32 @@
 					});
 				});
 				incomingBox.appendChild(incomingButton);
+			}
+			// Trafic des appareils : fenêtre avec la liste des appareils et leurs données reçues / envoyées (desktop/modal/traffic.php)
+			var trafficBox = q('.fbxM-traffic');
+			if (!d.traffic) {
+				trafficBox.style.display = 'none';
+			} else {
+				var trafficButton = document.createElement('button');
+				trafficButton.type = 'button';
+				trafficButton.className = 'btn btn-default btn-sm fbx-switch';
+				trafficButton.setAttribute('data-role', 'none');
+				var trafficText = document.createElement('span');
+				trafficText.textContent = d.txt.trafficOpen;
+				var trafficIcon = document.createElement('i');
+				trafficIcon.className = 'fas fa-external-link-alt';
+				trafficButton.appendChild(trafficText);
+				trafficButton.appendChild(trafficIcon);
+				trafficButton.addEventListener('click', function() {
+					jeeDialog.dialog({
+						id: 'jee_modal2',
+						title: d.txt.trafficTitle,
+						width: Math.min(900, window.innerWidth - 40),
+						height: Math.min(640, window.innerHeight - 40),
+						contentUrl: 'index.php?v=d&plugin=Freebox_OS&modal=' + d.traffic.modal
+					});
+				});
+				trafficBox.appendChild(trafficButton);
 			}
 		})();
 	</script>

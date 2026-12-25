@@ -2133,6 +2133,8 @@ class Freebox_OS extends eqLogic
 			'macFilters' => $selectList('mac_filter'),
 			'dhcp' => $dhcp,
 			'incoming' => $incoming,
+			// Fenêtre "Trafic des appareils" du Dashboard (desktop/modal/traffic.php)
+			'traffic' => array('modal' => 'traffic&id=' . $this->getId()),
 			'txt' => array(
 				'choose' => __('-- Choisir --', __FILE__),
 				'apply' => __('Appliquer', __FILE__),
@@ -2170,6 +2172,8 @@ class Freebox_OS extends eqLogic
 				'noIncoming' => __('Aucune connexion entrante', __FILE__),
 				'incomingOpen' => __('Voir et modifier les connexions entrantes', __FILE__),
 				'incomingTitle' => __('Connexions entrantes', __FILE__),
+				'trafficOpen' => __('Voir le trafic des appareils', __FILE__),
+				'trafficTitle' => __('Trafic des appareils', __FILE__),
 			),
 		);
 		$range = is_object($visibleCmd('info', 'ip_range_start')) ? $cmdValue('ip_range_start') : '';
@@ -2199,6 +2203,7 @@ class Freebox_OS extends eqLogic
 				'apply' => __('Appliquer', __FILE__),
 				'dhcp' => __('Options DHCP', __FILE__),
 				'incoming' => __('Connexions entrantes', __FILE__),
+				'traffic' => __('Trafic des appareils', __FILE__),
 			) as $key => $text
 		) {
 			$replace['#txt_' . $key . '#'] = $esc($text);

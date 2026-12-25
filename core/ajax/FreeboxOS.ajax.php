@@ -5,7 +5,7 @@ try {
 	include_file('core', 'authentification', 'php');
 	// Actions de lecture (fenêtre outil réseau ouverte depuis le widget) : tout utilisateur connecté ayant les droits sur l'équipement.
 	// Toutes les autres actions (scans, modifications, réglages) : administrateur uniquement.
-	$readActions = array('HostInfo', 'PortForwarding', 'GetPlanning', 'ParentalRules', 'DMZ', 'Incoming');
+	$readActions = array('HostInfo', 'PortForwarding', 'GetPlanning', 'ParentalRules', 'DMZ', 'Incoming', 'Traffic');
 	$isAdmin = isConnect('admin');
 	if (!isConnect() || (!$isAdmin && !in_array(init('action'), $readActions, true))) {
 		throw new Exception(__('401 - Accès non autorisé', __FILE__));
@@ -110,6 +110,47 @@ try {
 			}
 			$refreshRedir();
 			ajax::success(true);
+			break;
+		case 'Traffic':
+			// Fenêtre "Trafic des appareils" (desktop/modal/traffic.php) ouverte depuis le widget Gestion réseau ; id = équipement Gestion réseau
+			$management = eqLogic::byId(init('id'));
+			if (!is_object($management) || $management->getEqType_name() != 'Freebox_OS' || $management->getLogicalId() != 'management' || (!$isAdmin && !$management->hasRight('r'))) {
+				throw new Exception(__('401 - Accès non autorisé', __FILE__));
+			}
+			$Free_API = new Free_API();
+			$devices = array();
+			$answered = false;
+			foreach (array('pub', 'wifiguest') as $interface) {
+				$result = $Free_API->universal_get('universalAPI', null, null, 'lan/browser/' . $interface, true, true, true);
+				if (!is_array($result) || empty($result['success'])) continue; // réseau invité absent : ignoré
+				$answered = true;
+				foreach ((isset($result['result']) && is_array($result['result'])) ? $result['result'] : array() as $host) {
+					$accessPoint = $host['access_point'] ?? array();
+					if (!isset($accessPoint['tx_bytes'], $accessPoint['rx_bytes'])) continue; // pas de compteurs (appareil jamais vu sur un point d'accès)
+					$ipv4 = '';
+					foreach ($host['l3connectivities'] ?? array() as $ip) {
+						if (($ip['af'] ?? '') == 'ipv4' && !empty($ip['addr'])) {
+							$ipv4 = $ip['addr'];
+							if (!empty($ip['active'])) break; // adresse active en priorité
+						}
+					}
+					$type = $accessPoint['connectivity_type'] ?? '';
+					$devices[] = array(
+						'name' => $host['primary_name'] ?? ($host['l2ident']['id'] ?? ''),
+						'ip' => $ipv4,
+						'connection' => ($type == 'wifi') ? 'Wifi' : (($type == 'ethernet') ? 'Ethernet' : $type),
+						'guest' => ($interface == 'wifiguest'),
+						'active' => !empty($host['active']),
+						// Compteurs vus du point d'accès : tx_bytes = reçu par l'appareil, rx_bytes = envoyé par l'appareil
+						'received' => (float) $accessPoint['tx_bytes'],
+						'sent' => (float) $accessPoint['rx_bytes'],
+					);
+				}
+			}
+			if (!$answered) {
+				throw new Exception(__('Informations indisponibles', __FILE__) . ' (' . __('voir le log du plugin', __FILE__) . ')');
+			}
+			ajax::success($devices);
 			break;
 		case 'Incoming':
 		case 'UpdateIncoming':
@@ -218,9 +259,27 @@ try {
 				}
 				$connection = 'Wifi' . (empty($details) ? '' : ' (' . implode(' - ', $details) . ')');
 			} elseif (($accessPoint['connectivity_type'] ?? '') == 'ethernet') {
-				$connection = 'Ethernet';
+				// Vitesse du lien en Mb/s (ethernet_information.speed) : "Ethernet (1 Gb/s)"
+				$speed = $accessPoint['ethernet_information']['speed'] ?? null;
+				$connection = 'Ethernet' . (is_numeric($speed) && $speed > 0 ? ' (' . ($speed >= 1000 ? str_replace('.', ',', (string) round($speed / 1000, 1)) . ' Gb/s' : $speed . ' Mb/s') . ')' : '');
 			} elseif ($cmd->getConfiguration('wifiband', '') != '') {
 				$connection = 'Wifi (' . $cmd->getConfiguration('wifiband') . ')';
+			}
+			// Trafic depuis la connexion de l'appareil à son point d'accès (compteurs remis à zéro à chaque reconnexion) ;
+			// compteurs vus du point d'accès : tx_bytes = envoyé à l'appareil (reçu par l'appareil), rx_bytes = envoyé par l'appareil
+			$formatBytes = function ($_bytes) {
+				$units = array('o', 'ko', 'Mo', 'Go', 'To');
+				$value = (float) $_bytes;
+				$unit = 0;
+				while ($value >= 1000 && $unit < count($units) - 1) {
+					$value /= 1000;
+					$unit++;
+				}
+				return str_replace('.', ',', (string) round($value, $unit > 0 ? 1 : 0)) . ' ' . $units[$unit];
+			};
+			$traffic = '';
+			if (isset($accessPoint['tx_bytes'], $accessPoint['rx_bytes']) && is_numeric($accessPoint['tx_bytes']) && is_numeric($accessPoint['rx_bytes'])) {
+				$traffic = __('Reçu', __FILE__) . ' ' . $formatBytes($accessPoint['tx_bytes']) . ' - ' . __('Envoyé', __FILE__) . ' ' . $formatBytes($accessPoint['rx_bytes']);
 			}
 			// Types de périphériques proposés : liste de la commande "Sélection Type de périphérique" (Gestion réseau), format type|nom;type|nom
 			$hostTypes = array();
@@ -351,6 +410,7 @@ try {
 				'ipv4' => $ipv4,
 				'ipv6' => $ipv6,
 				'connection' => $connection,
+				'traffic' => $traffic,
 				// Profil de contrôle parental : réponse de la box, sinon configuration "control_parental" de la commande
 				'host_types' => $hostTypes,
 				'static_lease' => $staticLease['enabled'],

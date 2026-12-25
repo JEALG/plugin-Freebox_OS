@@ -355,6 +355,8 @@ $readOnly = !isConnect('admin');
             ['{{Première activité}}', _info.first_activity],
             ['{{Dernière activité}}', _info.last_activity],
             ['{{Dernière joignabilité}}', _info.last_reachable],
+            // Données reçues / envoyées par l'appareil depuis sa connexion (compteurs de la box)
+            ['{{Trafic depuis la connexion}}', _info.traffic],
             // DMZ de la box vers cet appareil : interrupteur + état
             ['{{DMZ}}', dmzControl()]
         ];
