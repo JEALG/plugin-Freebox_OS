@@ -118,6 +118,8 @@ function Freebox_OS_postUpdate()
 		}
 		// Mode de veille : commandes de planification déplacées du Wifi vers le Système (même id : scénarios et historique conservés)
 		moveWifiPlanningToSystem();
+		// Lampes couleur : commande action "Couleur" passée du type curseur au type couleur du core
+		updateLightColorCmd();
 		log::add('Freebox_OS', 'info', '|  └───▶︎  OK  ' . __('Fin du nettoyage lors de la migration de box', __FILE__));
 		log::add('Freebox_OS', 'info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 2/3 ::/fg: ' . __('Changement de nom de certains équipements', __FILE__));
 		$eqLogics = eqLogic::byType($plugin->getId());
@@ -230,6 +232,34 @@ function removeLogicId($cmdDel, $eqLogicalId = null)
  * Seulement si la box a le mode de veille (commande has_standby du Système) ; une commande déjà présente dans le Système n'est pas déplacée
  * (la recherche des équipements standards supprimera celle du Wifi). Erreur sur une commande : elle reste dans le Wifi, la mise à jour continue.
  */
+/**
+ * Lampes couleur (tiles color_picker) : la commande action "Couleur" (LIGHT_SET_COLOR) était un curseur,
+ * elle devient une commande couleur du core (#RRGGBB) et l'info "Etat Couleur" (LIGHT_COLOR) est convertie en #RRGGBB.
+ */
+function updateLightColorCmd()
+{
+	foreach (eqLogic::byType('Freebox_OS') as $eqLogic) {
+		if ($eqLogic->getConfiguration('action') != 'color_picker') {
+			continue;
+		}
+		foreach ($eqLogic->getCmd() as $cmd) {
+			try {
+				if ($cmd->getType() == 'action' && $cmd->getGeneric_type() == 'LIGHT_SET_COLOR' && $cmd->getSubType() != 'color') {
+					log::add('Freebox_OS', 'info', '|  :fg-info:└───▶︎ ' . __('Commande couleur convertie au type Couleur', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' - ' . $eqLogic->getName());
+					$cmd->setSubType('color');
+					$cmd->setConfiguration('minValue', '');
+					$cmd->setConfiguration('maxValue', '');
+					$cmd->save(true);
+				} elseif ($cmd->getType() == 'info' && $cmd->getGeneric_type() == 'LIGHT_COLOR' && is_numeric($cmd->execCmd())) {
+					$eqLogic->checkAndUpdateCmd($cmd, Free_Refresh::light_hs_to_hex($cmd->execCmd()));
+				}
+			} catch (Exception $e) {
+				log::add('Freebox_OS', 'warning', '|  └───▶︎ ' . __('Commande couleur non convertie', __FILE__) . ' : ' . $cmd->getName() . ' (' . $e->getMessage() . ')');
+			}
+		}
+	}
+}
+
 function moveWifiPlanningToSystem()
 {
 	$wifi = eqLogic::byLogicalId('wifi', 'Freebox_OS');

@@ -1261,6 +1261,13 @@ class Free_Update
                 }
                 break;
             case 'color':
+                $parametre['value'] = Free_Refresh::light_hex_to_hs($_options['color'] ?? '');
+                $parametre['value_type'] = 'int';
+                if ($parametre['value'] === null) {
+                    log::add('Freebox_OS', 'error', (__('Couleur invalide', __FILE__)) . ' : ' . ($_options['color'] ?? ''));
+                    return;
+                }
+                log::add('Freebox_OS', 'debug', '───▶︎ :fg-success:' . (__('Couleur', __FILE__)) . ' ::/fg: ' . $_options['color'] . ' -- :fg-success:' . (__('Valeur envoyée à la Box', __FILE__)) . ' ::/fg: ' . $parametre['value']);
                 break;
             case 'message':
                 $parametre['value'] = $_options['message'];

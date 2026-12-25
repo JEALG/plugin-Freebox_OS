@@ -479,6 +479,14 @@ class Free_CreateTil
                                                 $_slider_color = $Info;
                                                 $_slider_color->setConfiguration("binaryID", $_cmd->getID());
                                                 $_slider_color->save();
+                                                // Anciennes versions : la commande couleur était un curseur, elle devient une commande couleur du core
+                                                if ($_eq_action == "color_picker" && $Command['ui']['access'] === 'rw' && is_object($Action) && $Action->getSubType() != 'color') {
+                                                    log::add('Freebox_OS', 'debug', ':fg-info:| ' . (__('Commande couleur convertie au type Couleur', __FILE__)) . ' : :/fg:' . $Action->getName());
+                                                    $Action->setSubType('color');
+                                                    $Action->setConfiguration('minValue', '');
+                                                    $Action->setConfiguration('maxValue', '');
+                                                    $Action->save();
+                                                }
                                             }
                                             if ($setting['TypeCMD'] == 'PB_SP') {
                                                 $Action_link = cmd::byEqLogicIdCmdName($Tile->getId(), __($setting['Label'], __FILE__));
@@ -491,7 +499,11 @@ class Free_CreateTil
                                             $Action = $Tile->AddCommand($setting['Label'], $_cmd_ep_id, 'action', $setting['SubType'], $setting['Templatecore'], $_unit, $setting['Generic_type'], $setting['IsVisible'], 'default', 'default', 0, $setting['Icon'], $setting['ForceLineB'], $setting['Min'], $setting['Max'], $setting['Order'], false, false, null, null, true, null, null, null, null, $setting['invertSlide'], null, $eq_group);
                                         }
 
-                                        $Tile->checkAndUpdateCmd($_cmd_ep_id, $Command['value']);
+                                        if ($_eq_action == 'color_picker' && ($Command['ui']['display'] ?? '') == 'color') {
+                                            $Tile->checkAndUpdateCmd($_cmd_ep_id, Free_Refresh::light_hs_to_hex($Command['value']));
+                                        } else {
+                                            $Tile->checkAndUpdateCmd($_cmd_ep_id, $Command['value']);
+                                        }
                                         //Gestion des batteries
                                         if ($name == "battery_warning" || $setting['Generic_type_I'] == 'BATTERY') {
                                             if ($_eq_type == "alarm_sensor" && $Command['label'] == 'Détection') {
@@ -956,7 +968,7 @@ class Free_CreateTil
                 $Label = $Label_O;
                 $Generic_type = 'LIGHT_SET_COLOR';
                 $Generic_type_I = 'LIGHT_COLOR';
-                $SubType = 'slider';
+                $SubType = 'color';
                 $SubType_I = 'string';
                 $Order = 64;
                 break;

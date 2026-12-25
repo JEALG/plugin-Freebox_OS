@@ -1544,8 +1544,11 @@ class Free_Refresh
         };
 
         $_value = null;
-        if ($data['ui']['display'] == 'color') {
-            $_value = $data['value'];
+        if ($data['ui']['display'] == 'color' && $EqLogic->getConfiguration('action') == 'color_picker') {
+            $_value = Free_Refresh::light_hs_to_hex($data['value']);
+            if ($log_result == true) {
+                log::add('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Conversion couleur', __FILE__)) . ' ::/fg: ' . (__('valeur Box', __FILE__)) . ' = ' . $data['value'] . ' -- ' . (__('Couleur', __FILE__)) . ' = ' . $_value);
+            }
         } else {
             if ($data['name'] == 'error' && ($EqLogic->getConfiguration('type') == 'alarm_control' || $EqLogic->getConfiguration('type2') == 'alarm')) {
                 if ($data['value'] == null) {
@@ -1560,6 +1563,68 @@ class Free_Refresh
         }
         return $_value;
     }
+    /**
+     * Couleur d'une lampe Freebox (endpoint "hs") vers une couleur Jeedom #RRGGBB.
+     * API : composantes H et S de la couleur HSV, H sur 16 bits et S sur 8 bits, soit (H << 8) | S.
+     * La luminosité (V) est une commande séparée : la couleur est affichée à pleine luminosité.
+     */
+    public static function light_hs_to_hex($_value)
+    {
+        if (is_string($_value) && preg_match('/^#[0-9a-f]{6}$/i', $_value)) {
+            return strtolower($_value);
+        }
+        if (!is_numeric($_value)) {
+            return '#000000';
+        }
+        $_value = (int) $_value;
+        $h = (($_value >> 8) & 0xFFFF) / 65536 * 360;
+        $s = ($_value & 0xFF) / 255;
+        $c = $s;
+        $x = $c * (1 - abs(fmod($h / 60, 2) - 1));
+        $m = 1 - $c;
+        switch ((int) floor($h / 60) % 6) {
+            case 0: $rgb = array($c, $x, 0); break;
+            case 1: $rgb = array($x, $c, 0); break;
+            case 2: $rgb = array(0, $c, $x); break;
+            case 3: $rgb = array(0, $x, $c); break;
+            case 4: $rgb = array($x, 0, $c); break;
+            default: $rgb = array($c, 0, $x); break;
+        }
+        return sprintf('#%02x%02x%02x', round(($rgb[0] + $m) * 255), round(($rgb[1] + $m) * 255), round(($rgb[2] + $m) * 255));
+    }
+
+    /**
+     * Couleur Jeedom #RRGGBB vers la valeur de l'endpoint "hs" d'une lampe Freebox : (H << 8) | S.
+     */
+    public static function light_hex_to_hs($_color)
+    {
+        $_color = ltrim(trim((string) $_color), '#');
+        if (!preg_match('/^[0-9a-f]{6}$/i', $_color)) {
+            return null;
+        }
+        $r = hexdec(substr($_color, 0, 2)) / 255;
+        $g = hexdec(substr($_color, 2, 2)) / 255;
+        $b = hexdec(substr($_color, 4, 2)) / 255;
+        $max = max($r, $g, $b);
+        $delta = $max - min($r, $g, $b);
+        $h = 0;
+        if ($delta > 0) {
+            if ($max == $r) {
+                $h = 60 * fmod(($g - $b) / $delta, 6);
+            } elseif ($max == $g) {
+                $h = 60 * ((($b - $r) / $delta) + 2);
+            } else {
+                $h = 60 * ((($r - $g) / $delta) + 4);
+            }
+        }
+        if ($h < 0) {
+            $h += 360;
+        }
+        $s = ($max > 0) ? $delta / $max : 0;
+        $h16 = ((int) round($h / 360 * 65536)) & 0xFFFF;
+        return ($h16 << 8) | (int) round($s * 255);
+    }
+
     private static function refresh_titles_bool($EqLogic, $data, $log_result, $Cmd, $logicalId_name = null, $_cmd_id = null)
     {
         $_value = $data['value'];
