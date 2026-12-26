@@ -187,11 +187,14 @@ class Free_Remote
         $url = 'http://' . $host . '/pub/remote_control?code=' . $_code . '&key=' . rawurlencode($key[4]);
         Free_API::log('Freebox_OS', 'debug', '┌── :fg-success:[Télécommande HTTP] ' . __('Touche', __FILE__) . ' ' . $key[3] . ' (' . $key[4] . ') :/fg:──');
         Free_API::log('Freebox_OS', 'debug', '| ───▶︎ GET ' . str_replace('code=' . $_code, 'code=********', $url));
-        $context = stream_context_create(array('http' => array('timeout' => 3, 'ignore_errors' => true)));
-        $response = @file_get_contents($url, false, $context);
-        $status = isset($http_response_header[0]) ? $http_response_header[0] : __('pas de réponse', __FILE__);
-        Free_API::log('Freebox_OS', 'debug', '| ◀︎─── ' . $status . (($response !== false && $response !== '') ? ' : ' . substr(str_replace(array("\r", "\n"), ' ', $response), 0, 200) : ''));
-        if (strpos($status, ' 200') === false) {
+        // Requête com_http (core Jeedom), sans relance ni exception : code HTTP 0 si le player ne répond pas
+        $http = new com_http($url);
+        $http->setNoReportError(true);
+        $response = (string) $http->exec(3, 1);
+        $code = (int) $http->getHttpCode();
+        $status = ($code > 0) ? 'HTTP ' . $code : __('pas de réponse', __FILE__);
+        Free_API::log('Freebox_OS', 'debug', '| ◀︎─── ' . $status . (($response !== '') ? ' : ' . substr(str_replace(array("\r", "\n"), ' ', $response), 0, 200) : ''));
+        if ($code !== 200) {
             Free_API::log('Freebox_OS', 'warning', '[Télécommande] ' . $_eqLogic->getName() . ' : ' . __('Touche refusée par le player (code télécommande, adresse ou player non compatible)', __FILE__) . ' : ' . $status);
             Free_API::log('Freebox_OS', 'debug', '└── KO  ' . __('Touche non envoyée', __FILE__));
             return false;

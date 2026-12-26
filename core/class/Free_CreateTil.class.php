@@ -484,7 +484,7 @@ class Free_CreateTil
                                                 $_slider_color->save();
                                                 // Anciennes versions : la commande couleur était un curseur, elle devient une commande couleur du core
                                                 if ($_eq_action == "color_picker" && $Command['ui']['access'] === 'rw' && is_object($Action) && $Action->getSubType() != 'color') {
-                                                    Free_API::log('Freebox_OS', 'debug', ':fg-info:| ' . (__('Commande couleur convertie au type Couleur', __FILE__)) . ' : :/fg:' . $Action->getName());
+                                                    Free_API::log('Freebox_OS', 'debug', '| :fg-info:' . (__('Commande couleur convertie au type Couleur', __FILE__)) . ' : :/fg:' . $Action->getName());
                                                     $Action->setSubType('color');
                                                     $Action->setConfiguration('minValue', '');
                                                     $Action->setConfiguration('maxValue', '');

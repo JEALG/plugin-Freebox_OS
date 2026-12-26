@@ -27,7 +27,7 @@ function Freebox_OS_install()
 	if (config::byKey('FREEBOX_HTTPS', 'Freebox_OS') === '') {
 		config::save('FREEBOX_HTTPS', 1, 'Freebox_OS');
 	}
-	updateConfig();
+	Freebox_OS_updateConfig();
 }
 function Freebox_OS_update()
 {
@@ -42,10 +42,10 @@ function Freebox_OS_update()
 	config::save("api::{$pluginId}::restricted", 1);
 
 	// Variables du plugin, dont la version des équipements (FREEBOX_EQ_VERSION) : avant toute création ou mise à jour d'équipement
-	updateConfig();
+	Freebox_OS_updateConfig();
 
 	// Anciens fichiers supprimés après la copie des nouveaux (pre_update s'exécute avec l'ancienne version du plugin)
-	removeOldFiles();
+	Freebox_OS_removeOldFiles();
 
 	// Widgets recalculés avec les nouveaux fichiers du plugin (sinon le core garde l'ancien rendu en cache jusqu'à la sauvegarde de l'équipement)
 	foreach (eqLogic::byType('Freebox_OS') as $eqLogic) {
@@ -93,8 +93,8 @@ function Freebox_OS_update()
  */
 function Freebox_OS_postUpdate()
 {
-	// Scans à relancer (message à l'utilisateur) : relus dans updateConfig (configuration déjà enregistrée par la mise à jour)
-	$search = updateConfig();
+	// Scans à relancer (message à l'utilisateur) : relus dans Freebox_OS_updateConfig(configuration déjà enregistrée par la mise à jour)
+	$search = Freebox_OS_updateConfig();
 
 	try {
 		$plugin = plugin::byId('Freebox_OS');
@@ -121,22 +121,22 @@ function Freebox_OS_postUpdate()
 					'rx_max_rate_xdsl'
 				) as $oldId
 			) {
-				removeLogicId($oldId);
+				Freebox_OS_removeLogicId($oldId);
 			}
 		}
 		// Gestion réseau : options DHCP "Basculer" remplacées par une commande On et une commande Off (créées par le scan),
 		// choix mémorisés dans le cache (Free_Update::update_management) et plus dans des commandes info
 		foreach (array('sticky_assignToggle', 'always_broadcastToggle', 'ignore_out_of_range_hintToggle', 'host_info', 'host_type_info', 'method_info', 'add_del_ip_info', 'primary_name_info', 'comment_info', 'profile_id_info', 'mac_filter_info') as $oldId) {
-			removeLogicId($oldId, 'management');
+			Freebox_OS_removeLogicId($oldId, 'management');
 		}
 		// AirMedia : choix mémorisés dans le cache (Free_Update::update_airmedia) et plus dans des commandes info
 		foreach (array('receivers_info', 'media_type_info', 'media_info', 'password_info') as $oldId) {
-			removeLogicId($oldId, 'airmedia');
+			Freebox_OS_removeLogicId($oldId, 'airmedia');
 		}
 		// Mode de veille : commandes de planification déplacées du Wifi vers le Système (même id : scénarios et historique conservés)
-		moveWifiPlanningToSystem();
+		Freebox_OS_moveWifiPlanningToSystem();
 		// Lampes couleur : commande action "Couleur" passée du type curseur au type couleur du core
-		updateLightColorCmd();
+		Freebox_OS_updateLightColorCmd();
 		Freebox_OS_log('info', '|  └───▶︎  OK  ' . __('Fin du nettoyage lors de la migration de box', __FILE__));
 		Freebox_OS_log('info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 2/3 ::/fg: ' . __('Changement de nom de certains équipements', __FILE__));
 		$eqLogics = eqLogic::byType($plugin->getId());
@@ -196,7 +196,8 @@ function Freebox_OS_remove()
 	config::remove("api::{$pluginId}::restricted");
 }
 
-function updateLogicalId($eqLogic, $from, $to, $_historizeRound = null, $name = null, $unite = null)
+// Fonctions préfixées par l'id du plugin : pas de conflit avec les mêmes fonctions d'un autre plugin chargées dans le même processus PHP
+function Freebox_OS_updateLogicalId($eqLogic, $from, $to, $_historizeRound = null, $name = null, $unite = null)
 {
 	$Cmd = $eqLogic->getCmd(null, $from);
 	if (is_object($Cmd)) {
@@ -220,7 +221,7 @@ function updateLogicalId($eqLogic, $from, $to, $_historizeRound = null, $name = 
 }
 // Suppression d'une commande sur tous les équipements, ou seulement sur l'équipement $eqLogicalId
 // Commandes action liées à la commande supprimée : lien retiré
-function removeLogicId($cmdDel, $eqLogicalId = null)
+function Freebox_OS_removeLogicId($cmdDel, $eqLogicalId = null)
 {
 	$eqLogics = eqLogic::byType('Freebox_OS');
 	foreach ($eqLogics as $eqLogic) {
@@ -253,7 +254,7 @@ function removeLogicId($cmdDel, $eqLogicalId = null)
  * Lampes couleur (tiles color_picker) : la commande action "Couleur" (LIGHT_SET_COLOR) était un curseur,
  * elle devient une commande couleur du core (#RRGGBB) et l'info "Etat Couleur" (LIGHT_COLOR) est convertie en #RRGGBB.
  */
-function updateLightColorCmd()
+function Freebox_OS_updateLightColorCmd()
 {
 	foreach (eqLogic::byType('Freebox_OS') as $eqLogic) {
 		if ($eqLogic->getConfiguration('action') != 'color_picker') {
@@ -277,7 +278,7 @@ function updateLightColorCmd()
 	}
 }
 
-function moveWifiPlanningToSystem()
+function Freebox_OS_moveWifiPlanningToSystem()
 {
 	$wifi = eqLogic::byLogicalId('wifi', 'Freebox_OS');
 	$system = eqLogic::byLogicalId('system', 'Freebox_OS');
@@ -325,9 +326,11 @@ function moveWifiPlanningToSystem()
 
 // Anciens fichiers du plugin qui ne sont plus utilisés : chemins depuis la racine du plugin, à compléter à chaque suppression de fichier
 // Appelée par Freebox_OS_update(), après la copie des nouveaux fichiers ; dossier vidé par la suppression retiré lui aussi
-function removeOldFiles()
+function Freebox_OS_removeOldFiles()
 {
 	$oldFiles = array(
+		// Fichier de présentation du dépôt GitHub, inutile dans Jeedom
+		'README.md',
 		// AirMedia mobile
 		'core/template/mobile/cmd.info.string.AirMedia_Recever.html',
 		'core/template/mobile/cmd.action.message.AirMedia_Stop.html',
@@ -362,7 +365,7 @@ function removeOldFiles()
 		}
 	}
 }
-function updateConfig()
+function Freebox_OS_updateConfig()
 {
 	//Info version API 	
 	$FREEBOX_API = 'v16';

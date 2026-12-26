@@ -13,7 +13,8 @@ try {
 	ajax::init();
 	$getCmd = function ($id) use ($isAdmin) {
 		$cmd = cmd::byId($id);
-		if (!is_object($cmd)) {
+		// Uniquement les commandes du plugin Freebox_OS
+		if (!is_object($cmd) || $cmd->getEqType_name() != 'Freebox_OS') {
 			throw new Exception(__('Commande introuvable : ', __FILE__) . $id);
 		}
 		// Non-admin : uniquement les équipements qu'il a le droit de voir

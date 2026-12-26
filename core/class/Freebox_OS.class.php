@@ -548,7 +548,7 @@ class Freebox_OS extends eqLogic
 	 */
 	public static function AddEqLogic_json($_file, $_values = array())
 	{
-		$path = __DIR__ . '/../config/json/eq/' . $_file . '.json';
+		$path = dirname(__DIR__) . '/config/json/eq/' . $_file . '.json';
 		$content = translate::exec((string) @file_get_contents($path), $path);
 		// Valeurs remplacées ($_values) : %clé% remplacé par la valeur (équipements créés par Freeplug...)
 		foreach ($_values as $key => $value) {
@@ -589,7 +589,7 @@ class Freebox_OS extends eqLogic
 	public static function AddEqLogic($Name, $_logicalId, $category = null, $tiles = false, $eq_type = null, $eq_action = null, $logicalID_equip = null, $_autorefresh = null, $_Room = null, $Player = null, $eq_group = 'system', $type_save = false, $Player_CONFIG = null, $widgetTmpl = false)
 	{
 		$EqLogic = self::byLogicalId($_logicalId, 'Freebox_OS');
-		Free_API::log(self::$logCreate, 'debug', ':fg-info:| ' . (__('Création Équipement', __FILE__)) . ' : :/fg:' . $Name . ' ── LogicalID : ' . $_logicalId . ' ── ' . (__('Catégorie', __FILE__)) . ' : ' . $category . ' ── ' . (__('Équipement Type', __FILE__)) . ' : ' . $eq_type . ' ── Logical ID Equip : ' . $logicalID_equip . ' ── Cron : ' . $_autorefresh . ' ── ' . (__('Objet', __FILE__)) . ' : ' . $_Room . ' ── ' . (__('Regroupement', __FILE__)) . ' : ' . $eq_group);
+		Free_API::log(self::$logCreate, 'debug', '| :fg-info:' . (__('Création Équipement', __FILE__)) . ' : :/fg:' . $Name . ' ── LogicalID : ' . $_logicalId . ' ── ' . (__('Catégorie', __FILE__)) . ' : ' . $category . ' ── ' . (__('Équipement Type', __FILE__)) . ' : ' . $eq_type . ' ── Logical ID Equip : ' . $logicalID_equip . ' ── Cron : ' . $_autorefresh . ' ── ' . (__('Objet', __FILE__)) . ' : ' . $_Room . ' ── ' . (__('Regroupement', __FILE__)) . ' : ' . $eq_group);
 		// 1. Création seulement (choix de l'utilisateur conservés ensuite) :
 		if (!is_object($EqLogic)) {
 			$EqLogic = new Freebox_OS();
@@ -668,7 +668,7 @@ class Freebox_OS extends eqLogic
 				if ($Player_CONFIG['player_MAC_ADDRESS'] != null) {
 					$EqLogic->setConfiguration('player_MAC_ADDRESS', $Player_CONFIG['player_MAC_ADDRESS']);
 				}
-				Free_API::log(self::$logCreate, 'debug', ':fg-info:| ───▶︎ ' . (__('Configuration spécifique pour les players', __FILE__)) .  ' : :/fg:' . $Player_CONFIG['player_ID_MAC'] . ' / ' . $Player_CONFIG['player_API_VERSION']);
+				Free_API::log(self::$logCreate, 'debug', '| :fg-info:───▶︎ ' . (__('Configuration spécifique pour les players', __FILE__)) .  ' : :/fg:' . $Player_CONFIG['player_ID_MAC'] . ' / ' . $Player_CONFIG['player_API_VERSION']);
 			}
 		}
 		//    - $widgetTmpl à true : "Template de widget" coché si jamais enregistré (display widgetTmpl, même case que la configuration avancée du core)
@@ -763,7 +763,7 @@ class Freebox_OS extends eqLogic
 	// logicalId avec valeurs remplacées (%id%...) transformé en motif
 	private static function displayDefinitions($_file)
 	{
-		$content = (string) @file_get_contents(__DIR__ . '/../config/json/cmd/' . $_file . '.json');
+		$content = (string) @file_get_contents(dirname(__DIR__) . '/config/json/cmd/' . $_file . '.json');
 		$config = json_decode(preg_replace('/,(\s*[}\]])/', '$1', preg_replace('#^\s*//.*$#m', '', $content)), true);
 		$result = array();
 		foreach ((is_array($config) ? ($config['commands'] ?? array()) : array()) as $c) {
@@ -839,7 +839,7 @@ class Freebox_OS extends eqLogic
 	}
 	public function AddCommand_json($_file, $order = 0, $_variants = array(), $_values = array())
 	{
-		$path = __DIR__ . '/../config/json/cmd/' . $_file . '.json';
+		$path = dirname(__DIR__) . '/config/json/cmd/' . $_file . '.json';
 		$content = translate::exec((string) @file_get_contents($path), $path);
 		// Valeurs remplacées ($_values) : %clé% remplacé par la valeur (commandes créées par disque, partition, RAID...)
 		foreach ($_values as $key => $value) {
@@ -930,9 +930,9 @@ class Freebox_OS extends eqLogic
 	public function AddCommand($Name, $_logicalId, $Type = 'info', $SubType = 'binary', $Template = null, $unite = null, $generic_type = null, $IsVisible = 1, $link_I = 'default', $link_logicalId = 'default',  $invertBinary_display = '0', $icon = null, $forceLineB = '0', $valuemin = 'default', $valuemax = 'default', $_order = null, $IsHistorized = '0', $forceIcone_widget = false, $repeatevent = 'never', $_logicalId_slider = null, $_iconname = null, $_home_config_eq = null, $_calculValueOffset = null, $_historizeRound = null, $_noiconname = null, $invertSlide = null, $request = null, $_eq_type_home = null, $forceLineA = null, $listValue = null, $updatenetwork = false, $name_connectivity_type = null, $listValue_Update = null, $_display_parameters = null, $invertBinary_config = null, $PARATemplate = null)
 	{
 		if ($listValue_Update == true) {
-			Free_API::log(self::$logCreate, 'debug', ':fg-info:| ' . (__('Création Commande', __FILE__)) . ' : :/fg:' . $Name . ' ── LogicalID : ' . $_logicalId . ' ── ' . (__('Mise à jour de la liste de choix avec les valeurs', __FILE__)) . ' : ' . $listValue . ':/fg:');
+			Free_API::log(self::$logCreate, 'debug', '| :fg-info:' . (__('Création Commande', __FILE__)) . ' : :/fg:' . $Name . ' ── LogicalID : ' . $_logicalId . ' ── ' . (__('Mise à jour de la liste de choix avec les valeurs', __FILE__)) . ' : ' . $listValue . ':/fg:');
 		} else if ($updatenetwork == false) {
-			Free_API::log(self::$logCreate, 'debug', ':fg-info:| ' . (__('Création Commande', __FILE__)) . ' : :/fg:' . $Name . ' ── ' . (__("Type / SubType", __FILE__)) . ' : '  . $Type . '/' . $SubType . ' ── LogicalID : ' . $_logicalId . ' ──  Template Widget / Ligne : ' . $Template . '/' . $forceLineB . ' ── ' . (__('Type de générique', __FILE__)) . ' : ' . $generic_type . ' ── ' . (__('Inverser Affichage', __FILE__)) . ' : '  .  $invertBinary_display . ' ── ' . (__('Inverser Valeur Binaire', __FILE__)) . ' : '  .  $invertBinary_config . ' ── ' . (__('Icône', __FILE__)) . ' : ' . $icon . ' ── ' . (__('Min/Max', __FILE__)) . ' : ' . $valuemin . '/' . $valuemax . ' ── Calcul/Arrondi : ' . $_calculValueOffset . '/' . $_historizeRound . ' ── ' . (__('Ordre', __FILE__)) . ' : ' . $_order);
+			Free_API::log(self::$logCreate, 'debug', '| :fg-info:' . (__('Création Commande', __FILE__)) . ' : :/fg:' . $Name . ' ── ' . (__("Type / SubType", __FILE__)) . ' : '  . $Type . '/' . $SubType . ' ── LogicalID : ' . $_logicalId . ' ──  Template Widget / Ligne : ' . $Template . '/' . $forceLineB . ' ── ' . (__('Type de générique', __FILE__)) . ' : ' . $generic_type . ' ── ' . (__('Inverser Affichage', __FILE__)) . ' : '  .  $invertBinary_display . ' ── ' . (__('Inverser Valeur Binaire', __FILE__)) . ' : '  .  $invertBinary_config . ' ── ' . (__('Icône', __FILE__)) . ' : ' . $icon . ' ── ' . (__('Min/Max', __FILE__)) . ' : ' . $valuemin . '/' . $valuemax . ' ── Calcul/Arrondi : ' . $_calculValueOffset . '/' . $_historizeRound . ' ── ' . (__('Ordre', __FILE__)) . ' : ' . $_order);
 		}
 		$isNumeric = ($SubType == 'numeric' || ($Type == 'action' && $SubType == 'slider'));
 		$Cmd = $this->getCmd($Type, $_logicalId);
@@ -2710,7 +2710,7 @@ class Freebox_OS extends eqLogic
 	{
 		$eqLogics = eqLogic::byType('Freebox_OS');
 		$logicalinfo = Freebox_OS::getlogicalinfo();
-		// Scans demandés dans updateConfig (install.php) : les équipements de ces groupes gardent leur version jusqu'au scan
+		// Scans demandés dans Freebox_OS_updateConfig (install.php) : les équipements de ces groupes gardent leur version jusqu'au scan
 		// (AddEqLogic écrit alors la nouvelle version) et un seul message par scan est ajouté
 		$scans = array(
 			'standard' => array('groups' => array('system'), 'message' => __('Équipements standards : relancer le scan des équipements standards pour créer les nouvelles commandes et mettre à jour les équipements', __FILE__)),
@@ -2754,7 +2754,7 @@ class Freebox_OS extends eqLogic
 			}
 			$oldVersion = $eqLogic->getConfiguration('VersionLogicalID', 0);
 			if ($oldVersion == $eq_version) continue;
-			// Version inchangée pour les groupes dont $Update_EQ_VERSION_xxx vaut false dans updateConfig (install.php)
+			// Version inchangée pour les groupes dont $Update_EQ_VERSION_xxx vaut false dans Freebox_OS_updateConfig (install.php)
 			foreach ($scans as $key => $info) {
 				if (isset($_search['version_' . $key]) && !$_search['version_' . $key] && in_array($eqLogic->getConfiguration('eq_group'), $info['groups'], true)) continue 2;
 			}
@@ -2883,7 +2883,7 @@ class Freebox_OS extends eqLogic
 			}
 			if ($scan !== null) {
 				$eqLogic->setConfiguration('VersionLogicalID', $oldVersion);
-				// Template de widget coché si demandé pour ce scan ($Search_xxx et $widget_eq_xxx à true dans updateConfig), pour les équipements qui en ont un
+				// Template de widget coché si demandé pour ce scan ($Search_xxx et $widget_eq_xxx à true dans Freebox_OS_updateConfig), pour les équipements qui en ont un
 				// et seulement si la case n'a jamais été enregistrée (un choix de l'utilisateur, coché ou décoché, est conservé)
 				$widgetId = in_array($eqLogic->getConfiguration('type'), array('parental', 'VM', 'player', 'freeplug'), true) ? $eqLogic->getConfiguration('type') : $eqLogic->getLogicalId();
 				if (!empty($_search['widget_' . $scan]) && $eqLogic->getDisplay('widgetTmpl', '') === '' && in_array($widgetId, array('management', 'netshare', 'system', 'phone', 'downloads', 'connexion', 'wifi', 'LCD', 'disk', 'parental', 'VM', 'airmedia', 'player', 'freeplug', 'vpn_server', 'vpn_client'), true)) {
