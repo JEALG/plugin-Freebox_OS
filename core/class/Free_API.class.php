@@ -477,7 +477,8 @@ class Free_API
         // Domaines d'accès à distance : xxx.fbxos.fr (API), xxx.freeboxos.fr (accès à distance, FTP)
         $_text = preg_replace('/\b[a-z0-9-]+\.(fbxos|freeboxos)\.fr(:\d+)?/i', '***.$1.fr', $_text);
         // IPv6 dans un texte (ex. services mdns "2a01:...%17:443 (tcp)") : premier groupe seulement ; MAC et heures (3 groupes) non valides en IPv6
-        $_text = preg_replace_callback('/(?<![0-9A-Fa-f:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![0-9A-Fa-f])/', function ($_match) {
+        // Pas collée à une lettre : "core::badge" ou "core::button" (templates de widget) ne sont pas des adresses
+        $_text = preg_replace_callback('/(?<![0-9A-Za-z_:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![0-9A-Za-z_])/', function ($_match) {
             // Au moins 2 groupes non vides : "::" seul (ex. balise de couleur "::/fg:" du log) n'est pas une adresse à masquer
             if (count(array_filter(explode(':', $_match[0]), 'strlen')) < 2 || !filter_var($_match[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
                 return $_match[0];
