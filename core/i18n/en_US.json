@@ -2280,6 +2280,7 @@
         "Suppression de la commande": "Deleting the command",
         "Suppression du fichier": "Deleting the file",
         "Vérification de la compatibilité de la box impossible": "Unable to verify the box's compatibility",
+        "formule de calcul incorrecte supprimée": "incorrect calculation formula removed",
         "Étape": "Step"
     }
 }

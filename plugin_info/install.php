@@ -99,6 +99,7 @@ function Freebox_OS_postUpdate()
 	try {
 		$plugin = plugin::byId('Freebox_OS');
 		Freebox_OS_log('info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 1/3 ::/fg: ' . __('Mise à jour des nouveautés et corrections des commandes', __FILE__));
+		Freebox_OS_removeConstantCalcul();
 		Freebox_OS_log('info', '|  └───▶︎ ' . __('Début du nettoyage lors de la migration de box', __FILE__));
 		if (config::byKey('TYPE_FREEBOX', 'Freebox_OS') == 'fbxgw9r') {
 			foreach (
@@ -417,4 +418,20 @@ function Freebox_OS_updateConfig()
 	}
 	// Template de widget coché lors de la mise à jour si le scan du groupe est demandé et que son widget l'est aussi
 	return array('standard' => $Search_standard, 'titles' => $Search_titles, 'parental' => $Search_parental, 'widget_standard' => $Search_standard && $widget_eq_standard, 'widget_parental' => $Search_parental && $widget_eq_parental, 'version_standard' => $Update_EQ_VERSION_standard, 'version_titles' => $Update_EQ_VERSION_titles, 'version_parental' => $Update_EQ_VERSION_parental);
+}
+
+// Correction du 27/12/2026 : formule de calcul réduite à un nombre (ex. "360", reste d'anciennes versions de la création des commandes) : la commande valait toujours ce nombre ; formule supprimée
+// Seul un nombre seul est supprimé : une formule de l'utilisateur (avec #value#, une autre commande ou une fonction) est conservée
+function Freebox_OS_removeConstantCalcul()
+{
+	foreach (eqLogic::byType('Freebox_OS') as $eqLogic) {
+		foreach ($eqLogic->getCmd('info') as $cmd) {
+			$calcul = trim((string) $cmd->getConfiguration('calculValueOffset', ''));
+			if ($calcul !== '' && is_numeric($calcul)) {
+				$cmd->setConfiguration('calculValueOffset', '');
+				$cmd->save(true);
+				Freebox_OS_log('info', '|  └───▶︎ ' . $eqLogic->getHumanName() . ' : ' . $cmd->getName() . ' : ' . __('formule de calcul incorrecte supprimée', __FILE__) . ' (' . $calcul . ')');
+			}
+		}
+	}
 }
