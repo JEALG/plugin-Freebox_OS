@@ -708,13 +708,14 @@ class Freebox_OS extends eqLogic
 		'vpn_server' => array('vpn_server', 'vpn_server_item'),
 		'wifi' => array('wifi', 'wifi_ap', 'wifi_bss'),
 	);
-	public static function resetDisplay()
+	// $_eqLogic : un seul équipement (ex. mise à jour du plugin), sinon tous les équipements standards (bouton "Réinitialiser l'affichage")
+	public static function resetDisplay($_eqLogic = null)
 	{
 		Free_API::log('Freebox_OS', 'info', '┌── ' . __('Réinitialisation de l\'affichage des équipements standards', __FILE__));
 		$files = array();
 		$nbEq = 0;
 		$nbCmd = 0;
-		foreach (eqLogic::byType('Freebox_OS') as $eqLogic) {
+		foreach (is_object($_eqLogic) ? array($_eqLogic) : eqLogic::byType('Freebox_OS') as $eqLogic) {
 			// Équipements standards : tous sauf ceux de la domotique (tiles, nodes)
 			if (in_array($eqLogic->getConfiguration('eq_group'), array('tiles', 'nodes'), true)) continue;
 			$nbEq++;

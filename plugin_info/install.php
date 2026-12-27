@@ -150,7 +150,7 @@ function Freebox_OS_postUpdate()
 		if (!empty($renames)) {
 			foreach ($eqLogics as $eqLogic) {
 				foreach ($renames as $from => $rename) {
-					UpdateLogicalId($eqLogic, $from, $rename[0], null, $rename[1]);
+					Freebox_OS_updateLogicalId($eqLogic, $from, $rename[0], null, $rename[1]);
 				}
 			}
 		}
@@ -161,6 +161,8 @@ function Freebox_OS_postUpdate()
 		Freebox_OS_log('info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 3/3 ::/fg: ' . __('Mise à jour du paramétrage des équipements', __FILE__));
 		$eq_version = config::byKey('FREEBOX_EQ_VERSION', 'Freebox_OS');
 		Freebox_OS::updateLogicalID($eq_version, $search);
+		// Gestion réseau sans aucune commande affichée : affichage d'origine du plugin remis (fichiers JSON)
+		Freebox_OS_resetEmptyDisplay();
 		Freebox_OS_log('info', '|  └───▶︎  OK  ' . __('Fin de la mise à jour du paramétrage des équipements', __FILE__));
 
 		//message::add('Freebox_OS', '{{Cette mise à jour nécessite de lancer les divers Scans afin de bénéficier des nouveautés et surtout des correctifs}}');
@@ -459,6 +461,19 @@ function Freebox_OS_fixCmdNames()
 			}
 		}
 	}
+}
+
+// Correction du 27/12/2026 : équipement Gestion réseau sans aucune commande affichée (hors Rafraichir) : affichage d'origine du plugin remis (widget vide sinon)
+// Une seule commande affichée suffit pour garder les choix de l'utilisateur
+function Freebox_OS_resetEmptyDisplay()
+{
+	$eqLogic = eqLogic::byLogicalId('management', 'Freebox_OS');
+	if (!is_object($eqLogic)) return;
+	foreach ($eqLogic->getCmd() as $cmd) {
+		if ($cmd->getLogicalId() != 'refresh' && $cmd->getIsVisible() == 1) return;
+	}
+	Freebox_OS_log('info', '|  └───▶︎ ' . $eqLogic->getName() . ' : ' . __('aucune commande affichée, affichage d\'origine remis', __FILE__));
+	Freebox_OS::resetDisplay($eqLogic);
 }
 
 // Correction du 27/12/2026 : formule de calcul réduite à un nombre (ex. "360", reste d'anciennes versions de la création des commandes) : la commande valait toujours ce nombre ; formule supprimée

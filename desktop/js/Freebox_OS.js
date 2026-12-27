@@ -127,6 +127,17 @@ function freeboxSearch(_action, _startMessage, _errorMessage) {
 				}, 3000);
 				return;
 			}
+			// Réinitialisation de l'affichage : résultat affiché avant le rechargement de la page
+			if (_action == 'ResetDisplay' && data.result && data.result.eq !== undefined) {
+				jeedomUtils.showAlert({
+					message: '{{Affichage réinitialisé}} : ' + data.result.eq + ' {{équipement(s)}}, ' + data.result.cmd + ' {{commande(s) modifiée(s)}}',
+					level: 'success'
+				});
+				setTimeout(function () {
+					window.location.reload();
+				}, 2500);
+				return;
+			}
 			window.location.reload();
 		}
 	});

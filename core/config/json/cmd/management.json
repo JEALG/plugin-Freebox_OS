@@ -268,7 +268,7 @@
             "template": "default",
             // "unit": "",
             // "generic_type": "",
-            "visible": false,
+            "visible": true,
             // "historized": false,
             // "link": "",
             "display": {
@@ -309,7 +309,7 @@
             "template": "default",
             // "unit": "",
             // "generic_type": "",
-            "visible": false,
+            "visible": true,
             // "historized": false,
             // "link": "",
             "display": {
@@ -350,7 +350,7 @@
             "template": "default",
             // "unit": "",
             // "generic_type": "",
-            "visible": false,
+            "visible": true,
             // "historized": false,
             // "link": "",
             "display": {
@@ -391,7 +391,7 @@
             "template": "default",
             // "unit": "",
             // "generic_type": "",
-            "visible": false,
+            "visible": true,
             // "historized": false,
             // "link": "",
             "display": {

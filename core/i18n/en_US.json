@@ -1612,6 +1612,7 @@
     },
     "plugins\/Freebox_OS\/desktop\/js\/Freebox_OS.js": {
         "Actif": "Active",
+        "Affichage réinitialisé": "Display reset",
         "Afficher": "Show",
         "Afficher tous les équipements standards et remettre l affichage d origine de leurs commandes (icônes, widgets, visibilité, ordre) ? Les réglages d affichage faits sur ces commandes seront perdus.": "Show all standard equipment and restore the original display of their commands (icons, widgets, visibility, order)? Display settings made on these commands will be lost.",
         "Arrêté": "Stopped",
@@ -1656,7 +1657,9 @@
         "Tester": "Test",
         "Une caméra Freebox a été détectée (<b>\" + camera.name + \"<\/b>)<br>Voulez-vous l’ajouter au Plugin Caméra ?": "A Freebox camera has been detected (<b>\" + camera.name + \"<\/b>)<br>Do you want to add it to the Camera Plugin?",
         "Unité": "Unit",
-        "a été ajoutée avec succès": "has been successfully added"
+        "a été ajoutée avec succès": "has been successfully added",
+        "commande(s) modifiée(s)": "command(s) modified",
+        "équipement(s)": "equipment(s)"
     },
     "plugins\/Freebox_OS\/desktop\/js\/authentification.js": {
         "Accès au contrôle parental": "Parental control access",
@@ -2279,6 +2282,7 @@
         "Suppression de la commande": "Deleting the command",
         "Suppression du fichier": "Deleting the file",
         "Vérification de la compatibilité de la box impossible": "Unable to verify the box's compatibility",
+        "aucune commande affichée, affichage d\\'origine remis": "no command displayed, original display restored",
         "formule de calcul incorrecte supprimée": "incorrect calculation formula removed",
         "nom déjà utilisé": "name already used",
         "Étape": "Step"

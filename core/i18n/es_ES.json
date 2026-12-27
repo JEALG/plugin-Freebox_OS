@@ -1612,6 +1612,7 @@
     },
     "plugins\/Freebox_OS\/desktop\/js\/Freebox_OS.js": {
         "Actif": "Activo",
+        "Affichage réinitialisé": "Visualización restablecida",
         "Afficher": "Mostrar",
         "Afficher tous les équipements standards et remettre l affichage d origine de leurs commandes (icônes, widgets, visibilité, ordre) ? Les réglages d affichage faits sur ces commandes seront perdus.": "¿Mostrar todos los equipos estándar y restablecer la visualización original de sus comandos (iconos, widgets, visibilidad, orden)? Se perderán los ajustes de visualización hechos en estos comandos.",
         "Arrêté": "Detenido",
@@ -1656,7 +1657,9 @@
         "Tester": "Probar",
         "Une caméra Freebox a été détectée (<b>\" + camera.name + \"<\/b>)<br>Voulez-vous l’ajouter au Plugin Caméra ?": "Se ha detectado una cámara Freebox (<b>\" + camera.name + \"<\/b>)<br>¿Desea añadirla al plugin de cámara?",
         "Unité": "Unidad",
-        "a été ajoutée avec succès": "se ha añadido correctamente"
+        "a été ajoutée avec succès": "se ha añadido correctamente",
+        "commande(s) modifiée(s)": "comando(s) modificado(s)",
+        "équipement(s)": "equipo(s)"
     },
     "plugins\/Freebox_OS\/desktop\/js\/authentification.js": {
         "Accès au contrôle parental": "Acceso al control parental",
@@ -2279,6 +2282,7 @@
         "Suppression de la commande": "Eliminación del comando",
         "Suppression du fichier": "Eliminación del archivo",
         "Vérification de la compatibilité de la box impossible": "No se puede comprobar la compatibilidad del router",
+        "aucune commande affichée, affichage d\\'origine remis": "ningún comando mostrado, visualización original restaurada",
         "formule de calcul incorrecte supprimée": "fórmula de cálculo incorrecta eliminada",
         "nom déjà utilisé": "nombre ya utilizado",
         "Étape": "Paso"
