@@ -20,6 +20,24 @@
 	</div>
 	<script>
 		(function () {
+			// Mises à jour en direct des commandes info : le core (jeedom.cmd.addUpdateFunction) ignore une fonction dont le texte est identique
+			// à une fonction déjà enregistrée pour la commande ; après un redessin du widget, la nouvelle fonction serait refusée et l'ancienne
+			// viserait des éléments retirés de la page. Une seule fonction commune par commande (acceptée une fois), qui appelle les fonctions
+			// des widgets affichés ; celles dont l'élément n'est plus dans la page sont retirées
+			if (!window.fbxWatch) {
+				window.fbxWatchers = {};
+				window.fbxWatchDispatch = function(_options) {
+					var id = String(_options.cmd_id);
+					window.fbxWatchers[id] = (window.fbxWatchers[id] || []).filter(function(w) { return document.body.contains(w.el); });
+					window.fbxWatchers[id].forEach(function(w) { w.fn(_options); });
+				};
+				window.fbxWatch = function(_id, _el, _fn) {
+					if (!_id) return;
+					_id = String(_id);
+					(window.fbxWatchers[_id] = window.fbxWatchers[_id] || []).push({el: _el, fn: _fn});
+					jeedom.cmd.addUpdateFunction(_id, window.fbxWatchDispatch);
+				};
+			}
 			// Ce widget uniquement (uid) : la même commande peut être affichée plusieurs fois
 			// Styles communs des widgets (desktop/css/Freebox_OS.css), chargés une seule fois par page
 			if (!document.getElementById('fbx-widget-css')) {
@@ -98,7 +116,7 @@
 					}
 				});
 			};
-			jeedom.cmd.addUpdateFunction('#id#', update);
+			window.fbxWatch('#id#', tile, update); // fonction commune (fbxWatch) : update ne contient pas l'uid, le core la refuserait après un redessin
 			update({
 				display_value: '#state#',
 				valueDate: '#valueDate#',

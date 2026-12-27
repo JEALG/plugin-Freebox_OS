@@ -331,6 +331,31 @@ class Free_Refresh
             $_eqLogic->refreshWidget();
         }
     }
+    // Gestion réseau : info "État Firewall IPv6" lue sur la box (connection/ipv6/config), aussi appelée après une modification de la fenêtre "Configuration IPv6"
+    // $_config : configuration déjà lue (évite une seconde requête), sinon lue ici ; retourne la configuration (null si indisponible)
+    public static function refresh_management_ipv6($_eqLogic, $Free_API = null, $_config = null)
+    {
+        if (!is_object($_eqLogic)) {
+            return null;
+        }
+        if (!is_array($_config)) {
+            if ($Free_API === null) {
+                $Free_API = new Free_API();
+            }
+            $_config = $Free_API->universal_get('universalAPI', null, null, 'connection/ipv6/config/', true, true, false);
+        }
+        if (!is_array($_config) || !array_key_exists('ipv6_firewall', $_config)) {
+            Free_API::log('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . __('Configuration IPv6 indisponible', __FILE__) . ':/fg:');
+            return null;
+        }
+        $firewallCmd = $_eqLogic->getCmd('info', 'ipv6_firewall');
+        if (is_object($firewallCmd)) {
+            $value = !empty($_config['ipv6_firewall']) ? 1 : 0;
+            Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . $firewallCmd->getName() . ' ::/fg: ' . $value); // comme les autres valeurs (refresh_VALUE)
+            $_eqLogic->checkAndUpdateCmd($firewallCmd, $value);
+        }
+        return $_config;
+    }
     private static function refresh_management($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null,  $para_Value_calcul = null, $para_Config_eq = null, $list = null)
     {
         // Mise à jour de la liste "Sélection Type de périphérique" (types de la box, triés par ordre alphabétique)
@@ -415,7 +440,10 @@ class Free_Refresh
         $list = 'ip_range_end,ip_range_start,gateway,sticky_assign,always_broadcast,ignore_out_of_range_hint';
         $para_resultC = array('nb' => 0, 1 => null, 2 => null, 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultC, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
-        // Widget redessiné : listes, IP fixes et profils des appareils peuvent avoir changé (configurations enregistrées sans rafraîchir l'affichage)
+        // Firewall IPv6 (connection/ipv6/config) : info "État Firewall IPv6" (widget : section Configuration IPv6, en-tête sur mobile), rien de modifié si la box ne répond pas
+        Free_Refresh::refresh_management_ipv6($EqLogics, $Free_API);
+        // Widget redessiné (cache vidé) : listes, IP fixes, profils des appareils et firewall IPv6 peuvent avoir changé (configurations enregistrées sans rafraîchir l'affichage)
+        $EqLogics->emptyCacheWidget();
         $EqLogics->refreshWidget();
     }
     // Adresse MAC sans séparateur ni casse : 64:C0:45:0A:89:A2, 64-c0-45-0a-89-a2 et 64c0450a89a2 donnent la même clé

@@ -2346,6 +2346,10 @@ class Freebox_OS extends eqLogic
 				$incoming['list'][] = array('id' => $item['v'], 'label' => $item['l'], 'value' => (is_array($incomingStates) && !empty($incomingStates[$item['v']])) ? 1 : 0);
 			}
 		}
+		// Firewall IPv6 (commande "État Firewall IPv6" visible et déjà lue) : 1 actif, 0 inactif, sinon null
+		$firewallCmd = $visibleCmd('info', 'ipv6_firewall');
+		$firewallValue = is_object($firewallCmd) ? $firewallCmd->execCmd() : null;
+		$firewallState = ($firewallValue === null || $firewallValue === '') ? null : (($firewallValue == 1) ? 1 : 0);
 		$leasesCmd = $visibleCmd('info', 'list_DHCP');
 		$leases = is_object($leasesCmd) ? trim((string) $leasesCmd->execCmd()) : '';
 
@@ -2364,6 +2368,9 @@ class Freebox_OS extends eqLogic
 			'traffic' => array('modal' => 'traffic&id=' . $this->getId()),
 			// Fenêtre "Réseau local" du Dashboard (desktop/modal/lan.php) : mode réseau, adresse IP de la box (masquée), domaine local, noms
 			'lan' => array('modal' => 'lan&id=' . $this->getId()),
+			// Fenêtre "Configuration IPv6" du Dashboard (desktop/modal/ipv6.php) : firewall, délégation de préfixe, DHCPv6 et DNS IPv6
+			// firewall : état de la commande "État Firewall IPv6" affiché au-dessus du bouton (null : commande masquée, absente ou pas encore lue)
+			'ipv6' => array('modal' => 'ipv6&id=' . $this->getId(), 'firewall' => $firewallState, 'firewallCmd' => is_object($firewallCmd) ? $firewallCmd->getId() : ''),
 			'txt' => array(
 				'choose' => __('-- Choisir --', __FILE__),
 				'apply' => __('Appliquer', __FILE__),
@@ -2405,6 +2412,11 @@ class Freebox_OS extends eqLogic
 				'trafficTitle' => __('Trafic des appareils', __FILE__),
 				'lanOpen' => __('Voir la configuration du réseau local', __FILE__),
 				'lanTitle' => __('Réseau local / Mode réseau', __FILE__),
+				'ipv6Open' => __('Voir et modifier la configuration IPv6', __FILE__),
+				'ipv6Title' => __('Connexion Internet / Configuration IPv6', __FILE__),
+				'firewall' => __('Firewall IPv6', __FILE__),
+				'firewallOn' => __('Actif', __FILE__),
+				'firewallOff' => __('Inactif', __FILE__),
 			),
 		);
 		$range = is_object($visibleCmd('info', 'ip_range_start')) ? $cmdValue('ip_range_start') : '';
@@ -2419,6 +2431,10 @@ class Freebox_OS extends eqLogic
 		}
 		if (is_object($visibleCmd('info', 'gateway')) && $cmdValue('gateway') != '') {
 			$lines[__('Passerelle', __FILE__)] = array($cmdValue('gateway'), $visibleCmd('info', 'gateway'));
+		}
+		// Firewall IPv6 : Actif / Inactif dans l'en-tête du mobile seulement (Dashboard : section "Configuration IPv6", au-dessus du bouton)
+		if (jeedom::versionAlias($_version) == 'mobile' && $firewallState !== null) {
+			$lines[__('Firewall IPv6', __FILE__)] = array(($cmdValue('ipv6_firewall') == 1) ? __('Actif', __FILE__) : __('Inactif', __FILE__), $firewallCmd);
 		}
 		$replace['#mgt_sub#'] = '';
 		foreach ($lines as $label => $line) {
@@ -2436,6 +2452,7 @@ class Freebox_OS extends eqLogic
 				'incoming' => __('Connexions entrantes', __FILE__),
 				'traffic' => __('Trafic des appareils', __FILE__),
 				'lan' => __('Réseau local', __FILE__),
+				'ipv6' => __('Configuration IPv6', __FILE__),
 			) as $key => $text
 		) {
 			$replace['#txt_' . $key . '#'] = $esc($text);

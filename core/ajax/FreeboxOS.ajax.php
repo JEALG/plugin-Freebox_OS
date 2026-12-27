@@ -5,7 +5,7 @@ try {
 	include_file('core', 'authentification', 'php');
 	// Actions de lecture (fenêtre outil réseau ouverte depuis le widget) : tout utilisateur connecté ayant les droits sur l'équipement.
 	// Toutes les autres actions (scans, modifications, réglages) : administrateur uniquement.
-	$readActions = array('HostInfo', 'PortForwarding', 'GetPlanning', 'ParentalRules', 'DMZ', 'Incoming', 'Traffic', 'Contacts', 'LanConfig');
+	$readActions = array('HostInfo', 'PortForwarding', 'GetPlanning', 'ParentalRules', 'DMZ', 'Incoming', 'Traffic', 'Contacts', 'LanConfig', 'Ipv6Config');
 	$isAdmin = isConnect('admin');
 	if (!isConnect() || (!$isAdmin && !in_array(init('action'), $readActions, true))) {
 		throw new Exception(__('401 - Accès non autorisé', __FILE__));
@@ -192,6 +192,140 @@ try {
 				'name_dns' => (string) ($lan['name_dns'] ?? ''),
 				'name_mdns' => (string) ($lan['name_mdns'] ?? ''),
 				'name_netbios' => (string) ($lan['name_netbios'] ?? ''),
+			));
+			break;
+		case 'Ipv6Config':
+		case 'UpdateIpv6':
+			// Fenêtre "Configuration IPv6" (desktop/modal/ipv6.php) ouverte depuis le widget Gestion réseau ; id = équipement Gestion réseau
+			// Lecture : connection/ipv6/config (firewall, délégation de préfixe) et dhcpv6/config (serveur DHCPv6, DNS IPv6) ; modification : administrateur uniquement
+			$management = eqLogic::byId(init('id'));
+			if (!is_object($management) || $management->getEqType_name() != 'Freebox_OS' || $management->getLogicalId() != 'management' || (!$isAdmin && !$management->hasRight('r'))) {
+				throw new Exception(__('401 - Accès non autorisé', __FILE__));
+			}
+			$Free_API = new Free_API();
+			$readIpv6 = function () use ($Free_API) {
+				$ipv6 = $Free_API->universal_get('universalAPI', null, null, 'connection/ipv6/config/', true, true, false);
+				$dhcpv6 = $Free_API->universal_get('universalAPI', null, null, 'dhcpv6/config/', true, true, false);
+				return array(is_array($ipv6) ? $ipv6 : null, is_array($dhcpv6) ? $dhcpv6 : null);
+			};
+			list($ipv6, $dhcpv6) = $readIpv6();
+			if ($ipv6 === null && $dhcpv6 === null) {
+				throw new Exception(__('Informations indisponibles', __FILE__) . ' (' . __('voir le log du plugin', __FILE__) . ')');
+			}
+			if (init('action') == 'UpdateIpv6') {
+				// Adresse IPv6 facultative : vide ou adresse valide
+				$checkIp = function ($_value, $_label) {
+					$_value = trim((string) $_value);
+					if ($_value !== '' && !filter_var($_value, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+						throw new Exception($_label . ' : ' . __('adresse IPv6 invalide', __FILE__));
+					}
+					return $_value;
+				};
+				// Réglage absent de la requête = inchangé (un interrupteur de la fenêtre n'envoie que son réglage)
+				$param = function ($_key, $_current) {
+					$value = init($_key, '');
+					return ($value === '' || $value === null) ? (bool) $_current : ($value == 1);
+				};
+				$changed = false;
+				if ($ipv6 !== null) {
+					// Préfixes relus sur la box (jamais ceux envoyés par la fenêtre) : seul le Next Hop de chaque préfixe change
+					$nextHops = init('next_hop', array());
+					$nextHops = is_array($nextHops) ? array_values($nextHops) : array();
+					$delegations = array();
+					foreach (array_values((array) ($ipv6['delegations'] ?? array())) as $index => $delegation) {
+						$delegations[] = array(
+							'prefix' => (string) ($delegation['prefix'] ?? ''),
+							'next_hop' => array_key_exists($index, $nextHops) ? $checkIp($nextHops[$index], __('Next Hop', __FILE__) . ' ' . ($delegation['prefix'] ?? '')) : (string) ($delegation['next_hop'] ?? ''),
+						);
+					}
+					$data = array();
+					$firewall = $param('firewall', !empty($ipv6['ipv6_firewall']));
+					if ($firewall !== !empty($ipv6['ipv6_firewall'])) {
+						$data['ipv6_firewall'] = $firewall;
+					}
+					// Firewall sur les préfixes secondaires : seulement si la box le propose, désactivé avec le firewall
+					if (array_key_exists('ipv6_prefix_firewall', $ipv6)) {
+						$prefixFirewall = $firewall && $param('prefix_firewall', !empty($ipv6['ipv6_prefix_firewall']));
+						if ($prefixFirewall !== !empty($ipv6['ipv6_prefix_firewall'])) {
+							$data['ipv6_prefix_firewall'] = $prefixFirewall;
+						}
+					}
+					foreach ($delegations as $index => $delegation) {
+						if ($delegation['next_hop'] !== (string) ($ipv6['delegations'][$index]['next_hop'] ?? '')) {
+							$data['delegations'] = $delegations;
+							break;
+						}
+					}
+					if (!empty($data)) {
+						Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . __('Configuration IPv6', __FILE__) . ' ::/fg: ' . implode(', ', array_keys($data)));
+						if ($Free_API->universal_put(null, 'universal_put', null, null, 'connection/ipv6/config/', 'PUT', $data) !== true) {
+							throw new Exception(__('La Freebox a refusé la modification (voir le log du plugin)', __FILE__));
+						}
+						$changed = true;
+					}
+				}
+				if ($dhcpv6 !== null) {
+					$data = array();
+					$enabled = $param('dhcpv6', !empty($dhcpv6['enabled']));
+					if (array_key_exists('enabled', $dhcpv6) && $enabled !== !empty($dhcpv6['enabled'])) {
+						$data['enabled'] = $enabled;
+					}
+					if (array_key_exists('use_custom_dns', $dhcpv6) && init('custom_dns', '') !== '') {
+						$customDns = (init('custom_dns') == 1);
+						$oldDns = array_values(array_map('strval', (array) ($dhcpv6['dns'] ?? array())));
+						$dns = $oldDns;
+						if ($customDns) {
+							$dns[0] = $checkIp(init('dns1'), __('Serveur DNS IPv6 primaire', __FILE__));
+							$dns[1] = $checkIp(init('dns2'), __('Serveur DNS IPv6 secondaire', __FILE__));
+							if ($dns[0] === '') {
+								throw new Exception(__('Serveur DNS IPv6 primaire', __FILE__) . ' : ' . __('obligatoire avec les serveurs DNS IPv6 personnalisés', __FILE__));
+							}
+						}
+						if ($customDns !== !empty($dhcpv6['use_custom_dns'])) {
+							$data['use_custom_dns'] = $customDns;
+						}
+						if ($dns !== $oldDns) {
+							$data['dns'] = $dns;
+						}
+					}
+					if (!empty($data)) {
+						Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . __('Configuration DHCPv6', __FILE__) . ' ::/fg: ' . implode(', ', array_keys($data)));
+						if ($Free_API->universal_put(null, 'universal_put', null, null, 'dhcpv6/config/', 'PUT', $data) !== true) {
+							throw new Exception(__('La Freebox a refusé la modification (voir le log du plugin)', __FILE__));
+						}
+						$changed = true;
+					}
+				}
+				if ($changed) {
+					list($ipv6, $dhcpv6) = $readIpv6(); // valeurs relues sur la box
+				}
+			}
+			// Info "État Firewall IPv6" de Gestion réseau à jour ; widget redessiné (cache vidé, comme refresh_management_incoming) si l'état change
+			// ou après une modification : nouvelle valeur prise dans la réponse de la box, pas relue sur la commande
+			$firewallCmd = $management->getCmd('info', 'ipv6_firewall');
+			$firewallBefore = is_object($firewallCmd) ? (string) $firewallCmd->execCmd() : '';
+			if (Free_Refresh::refresh_management_ipv6($management, $Free_API, $ipv6) !== null && is_object($firewallCmd)) {
+				$firewallAfter = !empty($ipv6['ipv6_firewall']) ? '1' : '0';
+				if (init('action') == 'UpdateIpv6' || $firewallAfter !== $firewallBefore) {
+					$management->emptyCacheWidget();
+					$management->refreshWidget();
+				}
+			}
+			ajax::success(array(
+				'admin' => $isAdmin ? 1 : 0,
+				'ipv6' => ($ipv6 === null) ? null : array(
+					'firewall' => !empty($ipv6['ipv6_firewall']),
+					'prefix_firewall' => array_key_exists('ipv6_prefix_firewall', $ipv6) ? !empty($ipv6['ipv6_prefix_firewall']) : null, // null : option absente de cette box
+					'll' => (string) ($ipv6['ipv6ll'] ?? ''),
+					'delegations' => array_values(array_map(function ($_delegation) {
+						return array('prefix' => (string) ($_delegation['prefix'] ?? ''), 'next_hop' => (string) ($_delegation['next_hop'] ?? ''));
+					}, (array) ($ipv6['delegations'] ?? array()))),
+				),
+				'dhcpv6' => ($dhcpv6 === null) ? null : array(
+					'enabled' => array_key_exists('enabled', $dhcpv6) ? !empty($dhcpv6['enabled']) : null,
+					'custom_dns' => array_key_exists('use_custom_dns', $dhcpv6) ? !empty($dhcpv6['use_custom_dns']) : null,
+					'dns' => array_values(array_map('strval', (array) ($dhcpv6['dns'] ?? array()))),
+				),
 			));
 			break;
 		case 'UpdateDhcp':

@@ -1,4 +1,6 @@
-<div class="eqLogic eqLogic-widget allowResize fbx-widget fbxM-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-mgt="#mgt_data#" style="width:#width#;height:#height#;#style#">
+<div class="eqLogic eqLogic-widget allowResize fbx-widget fbxM-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" style="width:#width#;height:#height#;#style#">
+	<!-- Données du widget dans un élément interne : au redessin (refreshWidget), le core garde le div .eqLogic et ses anciens attributs, seul son contenu est remplacé -->
+	<div class="fbx-data" hidden data-mgt="#mgt_data#"></div>
 	<style>
 		/* Gestion réseau : styles propres (styles communs : desktop/css/Freebox_OS.css) */
 		.fbx-widget.fbxM-widget:not(.fbx-mobile) { min-width: 330px; }
@@ -21,6 +23,10 @@
 		.fbx-widget.fbxM-widget .fbxM-apply:disabled { opacity: .6; }
 		.fbx-widget.fbxM-widget.fbx-mobile .form-control { width: 100% !important; height: 36px !important; }
 		.fbx-widget.fbxM-widget.fbx-mobile .btn { min-height: 36px; }
+		/* Configuration IPv6 : état du firewall au-dessus du bouton (bouclier vert actif, rouge inactif) */
+		.fbx-widget.fbxM-widget .fbxM-firewall { display: flex; align-items: center; gap: 6px; font-size: calc(12 * var(--fbx-u)); }
+		.fbx-widget.fbxM-widget .fbxM-firewall i.fbxM-fwOn { color: rgb(150, 201, 39); }
+		.fbx-widget.fbxM-widget .fbxM-firewall i.fbxM-fwOff { color: rgb(220, 70, 60); }
 	</style>
 	<center class="widget-name">
 		<span class="warning" title="#alert_name#"><i class='#alert_icon#'></i></span>
@@ -62,9 +68,30 @@
 		<div class="fbx-section fbx-sep fbxM-lan">
 			<div class="fbx-muted">#txt_lan#</div>
 		</div>
+		<div class="fbx-section fbx-sep fbxM-ipv6">
+			<div class="fbx-muted">#txt_ipv6#</div>
+		</div>
 	</div>
 	<script>
 		(function() {
+			// Mises à jour en direct des commandes info : le core (jeedom.cmd.addUpdateFunction) ignore une fonction dont le texte est identique
+			// à une fonction déjà enregistrée pour la commande ; après un redessin du widget, la nouvelle fonction serait refusée et l'ancienne
+			// viserait des éléments retirés de la page. Une seule fonction commune par commande (acceptée une fois), qui appelle les fonctions
+			// des widgets affichés ; celles dont l'élément n'est plus dans la page sont retirées
+			if (!window.fbxWatch) {
+				window.fbxWatchers = {};
+				window.fbxWatchDispatch = function(_options) {
+					var id = String(_options.cmd_id);
+					window.fbxWatchers[id] = (window.fbxWatchers[id] || []).filter(function(w) { return document.body.contains(w.el); });
+					window.fbxWatchers[id].forEach(function(w) { w.fn(_options); });
+				};
+				window.fbxWatch = function(_id, _el, _fn) {
+					if (!_id) return;
+					_id = String(_id);
+					(window.fbxWatchers[_id] = window.fbxWatchers[_id] || []).push({el: _el, fn: _fn});
+					jeedom.cmd.addUpdateFunction(_id, window.fbxWatchDispatch);
+				};
+			}
 			// Styles communs des widgets (desktop/css/Freebox_OS.css), chargés une seule fois par page
 			if (!document.getElementById('fbx-widget-css')) {
 				var fbxCss = document.createElement('link');
@@ -88,7 +115,7 @@
 				}
 			}
 			var d = {};
-			try { d = JSON.parse(root.getAttribute('data-mgt') || '{}'); } catch (e) { return; }
+			try { d = JSON.parse(root.querySelector('.fbx-data').getAttribute('data-mgt') || '{}'); } catch (e) { return; }
 			var T = d.txt || {};
 			var q = function(sel) { return root.querySelector(sel); };
 			var host = q('.fbxM-host'), method = q('.fbxM-method'), fieldsBox = q('.fbxM-fields'), hint = q('.fbxM-hint'), info = q('.fbxM-hostInfo');
@@ -398,8 +425,7 @@
 						if (typeof jeedomUtils !== 'undefined' && jeedomUtils.showAlert) jeedomUtils.showAlert({message: error.message, level: 'danger'});
 					}});
 				});
-				jeedom.cmd.addUpdateFunction(option.state, function(_options) {
-					if (!document.body.contains(button)) return;
+				window.fbxWatch(option.state, button, function(_options) {
 					paint((_options.value !== undefined) ? _options.value : _options.display_value);
 				});
 				dhcpBox.appendChild(button);
@@ -536,6 +562,56 @@
 					});
 				});
 				lanBox.appendChild(lanButton);
+			}
+			// Configuration IPv6 : fenêtre avec le firewall, la délégation de préfixe, le DHCPv6 et les DNS IPv6 (desktop/modal/ipv6.php)
+			var ipv6Box = q('.fbxM-ipv6');
+			if (!d.ipv6) {
+				ipv6Box.style.display = 'none';
+			} else {
+				var ipv6Button = document.createElement('button');
+				ipv6Button.type = 'button';
+				ipv6Button.className = 'btn btn-default btn-sm fbx-switch';
+				ipv6Button.setAttribute('data-role', 'none');
+				var ipv6Text = document.createElement('span');
+				ipv6Text.textContent = d.txt.ipv6Open;
+				var ipv6Icon = document.createElement('i');
+				ipv6Icon.className = 'fas fa-external-link-alt';
+				ipv6Button.appendChild(ipv6Text);
+				ipv6Button.appendChild(ipv6Icon);
+				ipv6Button.addEventListener('click', function() {
+					jeeDialog.dialog({
+						id: 'jee_modal2',
+						title: d.txt.ipv6Title,
+						width: Math.min(600, window.innerWidth - 40), // 2 préfixes par ligne (blocs de 260 px mini)
+						height: Math.min(760, window.innerHeight - 40),
+						contentUrl: 'index.php?v=d&plugin=Freebox_OS&modal=' + d.ipv6.modal
+					});
+				});
+				// État du firewall IPv6 (commande "État Firewall IPv6" visible) : ligne masquée tant que la commande n'a pas de valeur ;
+				// mise à jour en direct à chaque changement de la commande (rafraîchissement, fenêtre "Configuration IPv6"), comme les options DHCP
+				if (d.ipv6.firewallCmd) {
+					var firewall = document.createElement('div');
+					firewall.className = 'fbxM-firewall';
+					var firewallIcon = document.createElement('i');
+					var firewallText = document.createElement('span');
+					firewallText.textContent = d.txt.firewall + ' : ';
+					var firewallValue = document.createElement('b');
+					firewallText.appendChild(firewallValue);
+					firewall.appendChild(firewallIcon);
+					firewall.appendChild(firewallText);
+					var paintFirewall = function(value) {
+						var known = (value === 0 || value === 1 || value === '0' || value === '1');
+						firewall.style.display = known ? '' : 'none';
+						firewallIcon.className = 'fas fa-shield-alt ' + ((value == 1) ? 'fbxM-fwOn' : 'fbxM-fwOff');
+						firewallValue.textContent = (value == 1) ? d.txt.firewallOn : d.txt.firewallOff;
+					};
+					paintFirewall(d.ipv6.firewall);
+					window.fbxWatch(d.ipv6.firewallCmd, firewall, function(_options) {
+						paintFirewall(String((_options.value !== undefined) ? _options.value : _options.display_value));
+					});
+					ipv6Box.appendChild(firewall);
+				}
+				ipv6Box.appendChild(ipv6Button);
 			}
 		})();
 	</script>

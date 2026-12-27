@@ -1,4 +1,6 @@
-<div class="eqLogic eqLogic-widget fbx-widget fbx-mobile fbxS-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" data-share="#share_data#" style="#style#">
+<div class="eqLogic eqLogic-widget fbx-widget fbx-mobile fbxS-widget #eqLogic_class# #class#" data-eqType="#eqType#" data-eqLogic_id="#id#" data-eqLogic_uid="#uid#" data-version="#version#" data-translate-category="#translate_category#" data-category="#category#" data-tags="#tags#" style="#style#">
+	<!-- Données du widget dans un élément interne : au redessin (refreshWidget), le core garde le div .eqLogic et ses anciens attributs, seul son contenu est remplacé -->
+	<div class="fbx-data" hidden data-share="#share_data#"></div>
 	<style>
 		/* Partages réseau : styles propres (styles communs : desktop/css/Freebox_OS.css) */
 		.fbx-widget.fbxS-widget .fbx-head > b { flex: 1; min-width: 0; }
@@ -49,6 +51,24 @@
 	</div>
 	<script>
 		(function() {
+			// Mises à jour en direct des commandes info : le core (jeedom.cmd.addUpdateFunction) ignore une fonction dont le texte est identique
+			// à une fonction déjà enregistrée pour la commande ; après un redessin du widget, la nouvelle fonction serait refusée et l'ancienne
+			// viserait des éléments retirés de la page. Une seule fonction commune par commande (acceptée une fois), qui appelle les fonctions
+			// des widgets affichés ; celles dont l'élément n'est plus dans la page sont retirées
+			if (!window.fbxWatch) {
+				window.fbxWatchers = {};
+				window.fbxWatchDispatch = function(_options) {
+					var id = String(_options.cmd_id);
+					window.fbxWatchers[id] = (window.fbxWatchers[id] || []).filter(function(w) { return document.body.contains(w.el); });
+					window.fbxWatchers[id].forEach(function(w) { w.fn(_options); });
+				};
+				window.fbxWatch = function(_id, _el, _fn) {
+					if (!_id) return;
+					_id = String(_id);
+					(window.fbxWatchers[_id] = window.fbxWatchers[_id] || []).push({el: _el, fn: _fn});
+					jeedom.cmd.addUpdateFunction(_id, window.fbxWatchDispatch);
+				};
+			}
 			// Styles communs des widgets (desktop/css/Freebox_OS.css), chargés une seule fois par page
 			if (!document.getElementById('fbx-widget-css')) {
 				var fbxCss = document.createElement('link');
@@ -72,7 +92,7 @@
 				}
 			}
 			var d = {};
-			try { d = JSON.parse(root.getAttribute('data-share') || '{}'); } catch (e) { return; }
+			try { d = JSON.parse(root.querySelector('.fbx-data').getAttribute('data-share') || '{}'); } catch (e) { return; }
 			var list = d.switches || [], T = d.txt || {};
 			var byKey = {};
 			// Administrateurs seulement : les autres utilisateurs ont le widget en lecture seule
@@ -192,8 +212,7 @@
 					}
 					run(item.value ? item.off : item.on, button);
 				});
-				jeedom.cmd.addUpdateFunction(item.state, function(_options) {
-					if (!document.body.contains(button)) return;
+				window.fbxWatch(item.state, button, function(_options) {
 					paint((_options.value !== undefined) ? _options.value : _options.display_value);
 				});
 				box.appendChild(button);
@@ -239,8 +258,7 @@
 					}});
 				});
 				if (finder.state) {
-					jeedom.cmd.addUpdateFunction(finder.state, function(_options) {
-						if (!document.body.contains(finderSelect)) return;
+					window.fbxWatch(finder.state, finderSelect, function(_options) {
 						finderSelect.value = String((_options.value !== undefined) ? _options.value : _options.display_value).toLowerCase();
 						finderSelect.classList.remove('fbx-wait');
 					});
