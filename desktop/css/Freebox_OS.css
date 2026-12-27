@@ -21,9 +21,13 @@
 .fbx-widget { min-width: 210px; }
 /* Corps : en-tête puis parties empilées */
 .fbx-widget .fbx-body { padding: 4px 8px 8px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+.fbx-widget .fbx-body { container-type: inline-size; }
+/* Taille du texte selon la largeur de la tuile : --fbx-u = 1 px pour un contenu de 340 px (texte de base de 10 à 16 px) ; tailles du widget en calc(N * --fbx-u) */
+.fbx-widget .fbx-body { --fbx-u: calc(clamp(10px, 3.5cqw, 16px) / 12); }
+.fbx-widget .fbx-body > * { font-size: calc(12 * var(--fbx-u)); }
 /* En-tête : icône (rouge Free) ou image du profil, titre et sous-titre, badge d'état à droite */
 .fbx-widget .fbx-head { display: flex; align-items: center; gap: 8px; }
-.fbx-widget .fbx-head > i { font-size: 22px; color: rgb(205, 30, 37); }
+.fbx-widget .fbx-head > i { font-size: calc(22 * var(--fbx-u)); color: rgb(205, 30, 37); }
 .fbx-widget .fbx-head > img { width: 32px; height: 32px; object-fit: contain; }
 /* Choix de l'image de l'en-tête (ex. profil du contrôle parental) : grille sous l'en-tête, image en cours entourée en vert */
 .fbx-widget .fbx-head > .cursor:hover { opacity: .8; }
@@ -33,7 +37,7 @@
 .fbx-widget .fbx-pick img.fbx-on { opacity: 1; outline: 2px solid rgb(150, 201, 39); outline-offset: 1px; }
 .fbx-widget .fbx-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /* Texte secondaire (sous-titre, titre de partie) */
-.fbx-widget .fbx-muted { font-size: 11px; opacity: .7; overflow-wrap: anywhere; }
+.fbx-widget .fbx-muted { font-size: calc(11 * var(--fbx-u)); opacity: .7; overflow-wrap: anywhere; }
 /* Partie du widget, séparée de la précédente par un trait fin */
 .fbx-widget .fbx-section { display: flex; flex-direction: column; gap: 4px; }
 .fbx-widget .fbx-sep { border-top: 1px solid rgba(var(--contrast-color, 205, 205, 205), .16); padding-top: 8px; }
@@ -46,14 +50,14 @@
 
 /* ---------- Widget universel : lignes d'info et barres ---------- */
 /* Ligne d'info : libellé (icône + texte) à gauche, valeur(s) à droite */
-.fbx-widget .fbx-info { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+.fbx-widget .fbx-info { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: calc(12 * var(--fbx-u)); }
 .fbx-widget .fbx-info > span:first-child { opacity: .7; overflow-wrap: anywhere; }
 .fbx-widget .fbx-info > span:last-child { text-align: right; overflow-wrap: anywhere; }
-.fbx-widget .fbx-info > .fbx-stats { margin-left: auto; font-size: 10px; opacity: .55; white-space: nowrap; } /* statistiques (min | moyenne | max) collées à gauche de la valeur */
-.fbx-widget .fbx-info > .fbx-stats i.fbx-trend { width: auto; margin: 0 0 0 5px; font-size: 10px; } /* icône de tendance après les statistiques */
+.fbx-widget .fbx-info > .fbx-stats { margin-left: auto; font-size: calc(10 * var(--fbx-u)); opacity: .55; white-space: nowrap; } /* statistiques (min | moyenne | max) collées à gauche de la valeur */
+.fbx-widget .fbx-info > .fbx-stats i.fbx-trend { width: auto; margin: 0 0 0 5px; font-size: calc(10 * var(--fbx-u)); } /* icône de tendance après les statistiques */
 /* Icônes des libellés : même largeur pour aligner les textes */
 .fbx-widget .fbx-info i, .fbx-widget .fbx-line > span i, .fbx-widget .fbx-switch > span i { width: 16px; margin-right: 6px; text-align: center; }
-.fbx-widget .fbx-info i.fbx-arrow { width: 10px; margin: 0 0 0 4px; font-size: 10px; opacity: .6; } /* partie repliée (option fold) : flèche après le libellé */
+.fbx-widget .fbx-info i.fbx-arrow { width: 10px; margin: 0 0 0 4px; font-size: calc(10 * var(--fbx-u)); opacity: .6; } /* partie repliée (option fold) : flèche après le libellé */
 /* Valeur en alerte (option alert de la description) */
 .fbx-widget .fbx-alert { color: rgb(220, 70, 60); }
 /* Barre sous une ligne : débits (échelle logarithmique, vert = descendant, bleu = montant) et occupation des disques (orange puis rouge) */
@@ -66,9 +70,9 @@
 /* ---------- Widget universel : interrupteurs, listes de choix, curseurs ---------- */
 /* Interrupteur On / Off : libellé à gauche, bascule à droite */
 .fbx-widget .fbx-switch { display: flex; justify-content: space-between; align-items: center; width: 100%; }
-.fbx-widget .fbx-switch > i { font-size: 18px; }
+.fbx-widget .fbx-switch > i { font-size: calc(18 * var(--fbx-u)); }
 /* Ligne avec un contrôle (liste de choix, curseur) : libellé sur une ligne, contrôle à droite */
-.fbx-widget .fbx-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.fbx-widget .fbx-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: calc(12 * var(--fbx-u)); }
 .fbx-widget .fbx-line > span:first-child { white-space: nowrap; }
 .fbx-widget .fbx-line select { width: auto; flex: 0 1 auto; height: 28px; padding: 2px 6px; }
 .fbx-widget .fbx-line input[type=text], .fbx-widget .fbx-line input[type=password] { flex: 1 1 auto; min-width: 0; max-width: 65%; height: 28px; padding: 2px 6px; } /* saisie de texte (élément message) */
@@ -123,8 +127,8 @@
 
 /* ---------- Widget universel : touches (télécommande du player) ---------- */
 /* Écran au-dessus des touches : chaîne en cours, ou chiffres en cours de saisie (fbx-typing, en vert) */
-.fbx-widget .fbx-screen { min-height: 26px; padding: 4px 8px; border-radius: 4px; background: rgba(var(--contrast-color, 205, 205, 205), .1); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
-.fbx-widget .fbx-screen.fbx-typing { color: rgb(150, 201, 39); font-size: 16px; font-weight: bold; letter-spacing: 2px; }
+.fbx-widget .fbx-screen { min-height: 26px; padding: 4px 8px; border-radius: 4px; background: rgba(var(--contrast-color, 205, 205, 205), .1); font-size: calc(13 * var(--fbx-u)); text-align: center; overflow-wrap: anywhere; }
+.fbx-widget .fbx-screen.fbx-typing { color: rgb(150, 201, 39); font-size: calc(16 * var(--fbx-u)); font-weight: bold; letter-spacing: 2px; }
 /* Grille de touches : nombre de colonnes donné par le widget (variable --fbx-cols), touches de même taille */
 .fbx-widget .fbx-keys { display: grid; grid-template-columns: repeat(var(--fbx-cols, 3), minmax(0, 1fr)); gap: 4px; }
 .fbx-widget .fbx-keys > .btn { min-width: 0; padding: 5px 0; }
@@ -140,13 +144,13 @@
 
 /* ---------- Widget universel : listes dépliables (appareils, vacances, pauses planifiées...) ---------- */
 /* Ligne de titre : icône, libellé et flèche à gauche, nombre d'éléments à droite ; clic = déplier */
-.fbx-widget .fbx-group { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; }
+.fbx-widget .fbx-group { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: calc(12 * var(--fbx-u)); cursor: pointer; }
 .fbx-widget .fbx-group.fbx-empty { cursor: default; } /* liste vide : rien à déplier */
 .fbx-widget .fbx-group > span:first-child i { width: 16px; margin-right: 6px; text-align: center; }
-.fbx-widget .fbx-group > span:first-child i.fbx-arrow { width: 10px; margin: 0 0 0 4px; font-size: 10px; opacity: .6; }
+.fbx-widget .fbx-group > span:first-child i.fbx-arrow { width: 10px; margin: 0 0 0 4px; font-size: calc(10 * var(--fbx-u)); opacity: .6; }
 .fbx-widget .fbx-group > span:last-child { text-align: right; opacity: .8; }
 /* Éléments de la liste : décalés sous le libellé, hauteur limitée avec défilement */
-.fbx-widget .fbx-list { display: none; flex-direction: column; gap: 2px; padding-left: 22px; font-size: 11px; max-height: 120px; overflow-y: auto; }
+.fbx-widget .fbx-list { display: none; flex-direction: column; gap: 2px; padding-left: 22px; font-size: calc(11 * var(--fbx-u)); max-height: 120px; overflow-y: auto; }
 .fbx-widget .fbx-list.fbx-open { display: flex; }
 .fbx-widget .fbx-list > span { opacity: .7; overflow-wrap: anywhere; }
 .fbx-widget .fbx-list > span.fbx-new { opacity: 1; font-weight: bold; } /* élément nouveau (ex. appel non lu) */
@@ -170,7 +174,7 @@
 /* Liste de choix : flèche dessinée (celle du système est masquée), texte coupé si trop long */
 .fbx-mobile select.form-control { padding-right: 24px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='gray' stroke-width='1.5'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 8px center !important; }
 /* Badges et couleurs d'icônes : absents du thème mobile, redéfinis avec les couleurs du widget */
-.fbx-mobile .label { padding: 2px 8px; border-radius: 10px; font-size: 11px; color: #fff; white-space: nowrap; background: rgb(140, 140, 140); }
+.fbx-mobile .label { padding: 2px 8px; border-radius: 10px; font-size: calc(11 * var(--fbx-u)); color: #fff; white-space: nowrap; background: rgb(140, 140, 140); }
 .fbx-mobile .label-info { background: rgb(80, 140, 220); }
 .fbx-mobile .label-success { background: rgb(150, 201, 39); }
 .fbx-mobile .label-danger { background: rgb(220, 70, 60); }
@@ -182,7 +186,7 @@
 .fbx-mobile .fbx-slider input { max-width: none; }
 .fbx-mobile .fbx-slider input::-webkit-slider-thumb { width: 24px; height: 24px; }
 /* Listes dépliables : texte plus grand, ligne plus haute au doigt */
-.fbx-mobile .fbx-group { font-size: 13px; min-height: 28px; }
+.fbx-mobile .fbx-group { font-size: calc(13 * var(--fbx-u)); min-height: 28px; }
 
 /* ---------- Tuile d'un appareil réseau (widget de commande cmd.info.binary.Network) ---------- */
 /* Équipement réseau : grille de carrés centrée (dernière ligne alignée à gauche), couleurs du thème Jeedom (clair / sombre) */
@@ -216,7 +220,7 @@ body[data-theme*="Dark"] .fbxNet-card img:not([src*="icons/host_freebox"]), body
 .fbx-widget .btn.fbxNet-search, .fbx-widget .btn.fbxNet-search *,
 #div_displayObject .fbx-widget .btn.fbxNet-search, #div_displayObject .fbx-widget .btn.fbxNet-search:hover { color: rgb(22, 26, 31) !important; }
 /* Titre de catégorie (classe fbxNet-group-<catégorie> sur la partie) : icône et nom à gauche, connectés / total à droite */
-.fbx-widget .fbxNet-groupHead { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 8px; border-radius: 6px; background: linear-gradient(to right, var(--fbxNet-fill) var(--fbxNet-pct, 0%), var(--fbxNet-soft) var(--fbxNet-pct, 0%)); font-size: 11px; font-weight: bold; text-transform: uppercase; }
+.fbx-widget .fbxNet-groupHead { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 8px; border-radius: 6px; background: linear-gradient(to right, var(--fbxNet-fill) var(--fbxNet-pct, 0%), var(--fbxNet-soft) var(--fbxNet-pct, 0%)); font-size: calc(11 * var(--fbx-u)); font-weight: bold; text-transform: uppercase; }
 .fbx-widget .fbxNet-groupHead i { width: 16px; margin-right: 6px; text-align: center; }
 .fbx-widget .fbxNet-count { opacity: .7; white-space: nowrap; }
 /* Grille des tuiles : carrés de 64 px (même taille que le widget de commande), centrée */
