@@ -36,6 +36,7 @@
 .fbx-widget .fbx-pick img:hover { opacity: 1; transform: scale(1.05); }
 .fbx-widget .fbx-pick img.fbx-on { opacity: 1; outline: 2px solid rgb(150, 201, 39); outline-offset: 1px; }
 .fbx-widget .fbx-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fbx-widget .fbx-head > .label { flex: 0 0 auto; align-self: flex-start; margin-top: 2px; } /* badge d'état : taille fixe, en haut à droite, sans recouvrir les textes */
 /* Texte secondaire (sous-titre, titre de partie) */
 .fbx-widget .fbx-muted { font-size: calc(11 * var(--fbx-u)); opacity: .7; overflow-wrap: anywhere; }
 /* Partie du widget, séparée de la précédente par un trait fin */
@@ -74,7 +75,7 @@
 /* Ligne avec un contrôle (liste de choix, curseur) : libellé sur une ligne, contrôle à droite */
 .fbx-widget .fbx-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: calc(12 * var(--fbx-u)); }
 .fbx-widget .fbx-line > span:first-child { white-space: nowrap; }
-.fbx-widget .fbx-line select { width: auto; flex: 0 1 auto; height: 28px; padding: 2px 6px; }
+.fbx-widget .fbx-line select { width: auto; flex: 0 1 auto; min-width: 0; max-width: 65%; height: 28px; padding: 2px 6px; text-overflow: ellipsis; } /* liste longue : coupée (...) au lieu de déborder de la tuile */
 .fbx-widget .fbx-line input[type=text], .fbx-widget .fbx-line input[type=password] { flex: 1 1 auto; min-width: 0; max-width: 65%; height: 28px; padding: 2px 6px; } /* saisie de texte (élément message) */
 .fbx-widget .fbx-line > .fbx-tool { flex: 0 0 auto; margin-left: -4px; } /* bouton après un champ de saisie (option tools) */
 /* Fenêtre AirMedia (desktop/modal/airmedia.php) : fichiers du disque de la Freebox, envoi depuis cet appareil */
@@ -91,7 +92,7 @@
 /* Curseur (comme le volume du widget homepTalk) : piste fine, partie remplie en vert jusqu'au bouton (variable --fbx-pct calculée par le widget),
  * bouton rond blanc cerclé de vert ; valeur affichée à droite */
 .fbx-widget .fbx-slider { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: flex-end; }
-.fbx-widget .fbx-slider input { -webkit-appearance: none !important; appearance: none !important; flex: 1; min-width: 0; max-width: 140px; height: 6px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 3px !important; box-shadow: none !important; background: linear-gradient(to right, rgb(150, 201, 39) 0, rgb(150, 201, 39) var(--fbx-pct, 0%), rgba(var(--contrast-color, 205, 205, 205), .16) var(--fbx-pct, 0%), rgba(var(--contrast-color, 205, 205, 205), .16) 100%) !important; cursor: pointer; }
+.fbx-widget .fbx-slider input { -webkit-appearance: none !important; appearance: none !important; flex: 1; min-width: 0; max-width: calc(140 * var(--fbx-u)); height: 6px !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 3px !important; box-shadow: none !important; background: linear-gradient(to right, rgb(150, 201, 39) 0, rgb(150, 201, 39) var(--fbx-pct, 0%), rgba(var(--contrast-color, 205, 205, 205), .16) var(--fbx-pct, 0%), rgba(var(--contrast-color, 205, 205, 205), .16) 100%) !important; cursor: pointer; }
 .fbx-widget .fbx-slider input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgb(150, 201, 39); background: rgb(250, 250, 250); box-shadow: 0 1px 3px rgba(0, 0, 0, .35); cursor: pointer; }
 .fbx-widget .fbx-slider input::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgb(150, 201, 39); background: rgb(250, 250, 250); box-shadow: 0 1px 3px rgba(0, 0, 0, .35); cursor: pointer; }
 .fbx-widget .fbx-slider input::-moz-range-track { background: transparent; border: 0; } /* Firefox : piste dessinée par le fond de l'input */
@@ -162,6 +163,16 @@
 /* Commande envoyée en attente de réponse, ou contrôle désactivé (utilisateur non administrateur) */
 .fbx-widget .fbx-wait, .fbx-widget button:disabled, .fbx-widget select:disabled, .fbx-widget input:disabled { opacity: .5; }
 .fbx-widget .btn.fbx-off { pointer-events: none; } /* bouton grisé selon l'état (ex. VM) : pas de changement de couleur au survol */
+
+/* ---------- Tuile étroite (largeur du contenu, conteneur fbx-body) ---------- */
+@container (max-width: 300px) {
+    /* Libellé et contrôle (liste, saisie) l'un sous l'autre ; statistiques sous la valeur */
+    .fbx-widget .fbx-line { flex-wrap: wrap; row-gap: 3px; }
+    .fbx-widget .fbx-line > span:first-child { white-space: normal; }
+    .fbx-widget .fbx-line select, .fbx-widget .fbx-line input[type=text], .fbx-widget .fbx-line input[type=password] { flex: 1 1 100%; max-width: 100%; }
+    .fbx-widget .fbx-info { flex-wrap: wrap; row-gap: 0; }
+    .fbx-widget .fbx-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
 
 /* ---------- Widget universel mobile : pleine largeur, rien ne dépasse, styles sans ceux du Dashboard ---------- */
 .fbx-widget.fbx-mobile { min-width: 0; width: 100% !important; max-width: 100% !important; height: auto !important; box-sizing: border-box; }
