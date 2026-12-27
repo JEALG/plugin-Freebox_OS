@@ -138,7 +138,14 @@ function freeboxSearch(_action, _startMessage, _errorMessage) {
 				}, 2500);
 				return;
 			}
-			window.location.reload();
+			// Message de succès visible avant le rechargement de la page
+			jeedomUtils.showAlert({
+				message: '{{Opération réalisée avec succès.}}',
+				level: 'success'
+			});
+			setTimeout(function () {
+				window.location.reload();
+			}, 2500);
 		}
 	});
 }
@@ -185,7 +192,9 @@ $('.eqLogicAction[data-action=search_debugTile]').on('click', function () {
 				level: 'success'
 
 			});
-			window.location.reload();
+			setTimeout(function () {
+				window.location.reload();
+			}, 2500);
 		}
 	});
 
@@ -253,7 +262,9 @@ $('.Equipement').on('click', function () {
 				level: 'success'
 
 			});
-			location.reload();
+			setTimeout(function () {
+				location.reload();
+			}, 2500);
 		}
 	});
 });
