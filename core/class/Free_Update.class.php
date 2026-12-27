@@ -203,7 +203,7 @@ class Free_Update
         $parameter = array('action' => $logicalId, 'media_type' => $mediaType);
         if ($logicalId === 'start') {
             if ($media === '') {
-                Free_API::log('Freebox_OS', 'error', '[AirMedia] ' . (__('Impossible d\'envoyer la demande, Pas de média', __FILE__)));
+                Free_API::log('Freebox_OS', 'error', '[AirMedia] ' . (__('Impossible d\'envoyer la demande, pas de média', __FILE__)));
                 return;
             }
             // Fichier du disque de la Freebox (chemin en clair, commence par /) : photo = chemin encodé en base64 (API),
@@ -658,7 +658,7 @@ class Free_Update
                 if ($method === 'LEASE' && $ip === 'none') {
                     $lease = $Free_API->universal_get('universalAPI', null, null, 'dhcp/static_lease/' . $mac, true, true, false);
                     if (!is_array($lease) || !isset($lease['mac'])) {
-                        Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('L\'équipement n\'a pas d\'adresse IP affecté', __FILE__)) . ' ::/fg: ' . $mac);
+                        Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('L\'équipement n\'a pas d\'adresse IP affectée', __FILE__)) . ' ::/fg: ' . $mac);
                         break;
                     }
                     Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Suppression de l\'IP fixe', __FILE__)) . ' ::/fg: ' . $lease['ip']);
@@ -678,17 +678,17 @@ class Free_Update
                 if (is_array($lease) && isset($lease['mac'])) {
                     if ($lease['ip'] === $ip && ($comment === '' || $comment === (string) ($lease['comment'] ?? ''))) {
                         // Rien à changer : pas d'envoi
-                        Free_API::log('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà la même adresse IP affecté', __FILE__)) . ':/fg: : ' . $ip);
+                        Free_API::log('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà la même adresse IP affectée', __FILE__)) . ':/fg: : ' . $ip);
                         break;
                     } elseif ($lease['ip'] === $ip) {
-                        Free_API::log('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà la même adresse IP affecté', __FILE__)) . ':/fg: : ' . $ip);
+                        Free_API::log('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà la même adresse IP affectée', __FILE__)) . ':/fg: : ' . $ip);
                     } else {
-                        Free_API::log('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà une adresse IP affecté', __FILE__)) . ':/fg: : ' . $lease['ip']);
+                        Free_API::log('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement a déjà une adresse IP affectée', __FILE__)) . ':/fg: : ' . $lease['ip']);
                     }
-                    Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('l\'IP et du commentaires', __FILE__)) . ' : ' . $ip);
+                    Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('l\'IP et du commentaire', __FILE__)) . ' : ' . $ip);
                     $put('dhcp/static_lease/' . $mac, null, 'PUT', array('ip' => $ip, 'comment' => ($comment !== '') ? $comment : (string) ($lease['comment'] ?? '')));
                 } else {
-                    Free_API::log('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement n\'a pas d\'adresse IP affecté', __FILE__)) . ':/fg: ' . $mac);
+                    Free_API::log('Freebox_OS', 'debug', ':fg-warning:' . (__('L\'équipement n\'a pas d\'adresse IP affectée', __FILE__)) . ':/fg: ' . $mac);
                     $put('dhcp/static_lease/', null, 'POST', array('mac' => $mac, 'ip' => $ip, 'comment' => $comment));
                 }
                 break;
@@ -1228,13 +1228,13 @@ class Free_Update
             case 'slider':
                 $_slider = (int) $_options['slider'];
                 if ($_cmd->getConfiguration('invertslide') == 1) {
-                    Free_API::log('Freebox_OS', 'debug', '│ :fg-info:' . (__('Option Etat inverser curseur Active', __FILE__)) . ':/fg:');
+                    Free_API::log('Freebox_OS', 'debug', '│ :fg-info:' . (__('Option État inverser curseur Active', __FILE__)) . ':/fg:');
                     $_maxvalueRAW = $_cmd->getConfiguration('maxValue');
                     $_maxvalue = (int) $_cmd->getConfiguration('maxValue');
                     $_minvalue = (int) $_cmd->getConfiguration('minValue');
                     //if (empty($_maxvalueRAW) && empty($_minvalueRAW)) {
                     if ($_maxvalueRAW === null || $_maxvalueRAW === '') {
-                        Free_API::log('Freebox_OS', 'ERROR', (__('La valeur maxi et mini de la commande ne doit pas être vide', __FILE__)) . ' : ' . (__('Max', __FILE__)) . ' = ' . $_maxvalue  . ' / ' . (__('Min', __FILE__)) . ' = ' . $_minvalue);
+                        Free_API::log('Freebox_OS', 'ERROR', (__('Les valeurs maxi et mini de la commande ne doivent pas être vides', __FILE__)) . ' : ' . (__('Max', __FILE__)) . ' = ' . $_maxvalue  . ' / ' . (__('Min', __FILE__)) . ' = ' . $_minvalue);
                         $parametre['value'] = $_slider;
                     } else {
                         Free_API::log('Freebox_OS', 'Debug', '│ :fg-info:' . (__('Les valeurs', __FILE__)) . ' : ' . (__('Max', __FILE__)) . ' =:/fg: ' . $_maxvalue  . ' / :fg-info:' . (__('Min', __FILE__)) . ' =:/fg: ' . $_minvalue);
@@ -1255,7 +1255,7 @@ class Free_Update
 
                 $action = $logicalId_eq->getConfiguration('action');
                 $type = $logicalId_eq->getConfiguration('type');
-                Free_API::log('Freebox_OS', 'debug', '───▶︎ :fg-success:' . (__('Type', __FILE__)) . ' ::/fg: ' . $type . ' -- :fg-success:' . (__('Action', __FILE__)) . ' ::/fg: ' . $action . ' -- :fg-success:' . (__('Valeur type', __FILE__)) . ' ::/fg: ' . $parametre['value_type'] . ' -- :fg-success:' . (__('Etat Option Inverser', __FILE__)) . '  ::/fg: ' . $_cmd->getConfiguration('invertslide') . ' -- :fg-success:' . (__('Valeur', __FILE__)) . '  ::/fg: ' . $parametre['value'] . ' -- :fg-success:' . (__('Valeur slider', __FILE__)) . ' ::/fg: ' . $_options['slider']);
+                Free_API::log('Freebox_OS', 'debug', '───▶︎ :fg-success:' . (__('Type', __FILE__)) . ' ::/fg: ' . $type . ' -- :fg-success:' . (__('Action', __FILE__)) . ' ::/fg: ' . $action . ' -- :fg-success:' . (__('Valeur type', __FILE__)) . ' ::/fg: ' . $parametre['value_type'] . ' -- :fg-success:' . (__('État Option Inverser', __FILE__)) . '  ::/fg: ' . $_cmd->getConfiguration('invertslide') . ' -- :fg-success:' . (__('Valeur', __FILE__)) . '  ::/fg: ' . $parametre['value'] . ' -- :fg-success:' . (__('Valeur slider', __FILE__)) . ' ::/fg: ' . $_options['slider']);
                 if ($action == 'intensity_picker' || $action == 'color_picker') {
                     // $cmd = cmd::byid($_cmd->getConfiguration('binaryID'));
                     /*if ($cmd !== false) {

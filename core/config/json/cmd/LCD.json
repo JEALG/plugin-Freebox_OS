@@ -16,7 +16,7 @@
     "commands": [
         // Luminosité de l'écran (info, masquée)
         {
-            "name": "{{Etat Luminosité écran LCD}}",
+            "name": "{{État Luminosité écran LCD}}",
             "logicalId": "brightness",
             "type": "info",
             "subtype": "numeric",
@@ -221,7 +221,7 @@
         },
         // Orientation du texte (info, masquée) : variante orientation
         {
-            "name": "{{Etat Orientation}}",
+            "name": "{{État Orientation}}",
             "logicalId": "orientation",
             "type": "info",
             "subtype": "string",
@@ -456,7 +456,7 @@
         },
         // LED d'état éteinte (info, masquée) : variante status_led
         {
-            "name": "{{Bandeau LED Eteint}}",
+            "name": "{{Bandeau LED Éteint}}",
             "logicalId": "hide_status_led",
             "type": "info",
             "subtype": "binary",
@@ -503,7 +503,7 @@
         },
         // Action : éteindre la LED d'état : variante status_led
         {
-            "name": "{{Eteindre LED On}}",
+            "name": "{{Éteindre LED On}}",
             "logicalId": "hide_status_ledOn",
             "type": "action",
             "subtype": "other",
@@ -597,7 +597,7 @@
         },
         // Économiseur d'écran (info, masquée) : variante screensaver
         {
-            "name": "{{Etat Economiseur écran}}",
+            "name": "{{État Économiseur écran}}",
             "logicalId": "screensaver",
             "type": "info",
             "subtype": "string",
@@ -644,7 +644,7 @@
         },
         // Action : économiseur d'écran (liste) : variante screensaver
         {
-            "name": "{{Economiseur écran}}",
+            "name": "{{Économiseur écran}}",
             "logicalId": "screensaver_action",
             "type": "action",
             "subtype": "select",

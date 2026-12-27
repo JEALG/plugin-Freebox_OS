@@ -177,12 +177,12 @@ function autorisationFreebox() {
                 });
                 if (data.result.error_code == "new_apps_denied")
                     $('.textFreebox').text('{{L\'association de nouvelles applications est désactivée. Merci de modifier les réglages de votre Freebox et relancer ensuite l\'authentification}}');
-                logs('error', "{{L\'association de nouvelles applications est désactivée ou la version du Freebox Server n'est pas correct}}");
+                logs('error', "{{L\'association de nouvelles applications est désactivée ou la version du Freebox Server n'est pas correcte}}");
                 return;
             } else {
                 sendToBdd(data.result);
                 $('.textFreebox').text('{{Merci d\'appuyer sur le bouton V de votre Freebox, afin de confirmer l\'autorisation d\'accès à votre Freebox.}}');
-                logs('info', '(' + data.result.error_code + ') ' + "{{Attente appuie sur le bouton V}}");
+                logs('info', '(' + data.result.error_code + ') ' + "{{Attente de l'appui sur le bouton V}}");
                 $('.img-freeboxOS').attr('src', 'plugins/Freebox_OS/core/img/authentification.jpg');
                 progress(40);
                 setTimeout(AskTrackAuthorization, 3000);
@@ -341,8 +341,8 @@ function AskTrackAuthorization() {
                     $('.bt_FreeboxOS_Previous').show();
                     switch (data.result.result.status) {
                         case "unknown":
-                            $('.textFreebox').text('{{L\'application a un token invalide ou a été révoqué, il faut relancer l\'authentification. Merci}}');
-                            logs('error', "ERREUR : " + '(' + data.result.result.status + ') ' + "{{L\'application a un token invalide ou a été révoqué, il faut relancer l\'authentification}}");
+                            $('.textFreebox').text('{{L\'application a un token invalide ou révoqué, il faut relancer l\'authentification. Merci}}');
+                            logs('error', "ERREUR : " + '(' + data.result.result.status + ') ' + "{{L\'application a un token invalide ou révoqué, il faut relancer l\'authentification}}");
                             //Good();
                             progress(-1);
                             break;
@@ -357,8 +357,8 @@ function AskTrackAuthorization() {
                             progress(-1);
                             break;
                         case "granted":
-                            $('.textFreebox').text('{{Félicitation votre Freebox est maintenant reliée à Jeedom.}}');
-                            logs('info', '(' + data.result.result.status + ') ' + "{{Félicitation votre Freebox est maintenant reliée à Jeedom}}");
+                            $('.textFreebox').text('{{Félicitations, votre Freebox est maintenant reliée à Jeedom.}}');
+                            logs('info', '(' + data.result.result.status + ') ' + "{{Félicitations, votre Freebox est maintenant reliée à Jeedom}}");
                             $('.FreeboxOS_OK').show();
                             $('.FreeboxOS_OK_NEXT').show();
                             $('.FreeboxOS_Display.' + $(this).attr('rights')).show();

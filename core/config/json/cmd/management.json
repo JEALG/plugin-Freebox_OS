@@ -753,7 +753,7 @@
         },
         // Option DHCP sticky_assign : état, ordre 49
         {
-            "name": "{{Etat DHCP Assignation IP fixe par machine}}",
+            "name": "{{État DHCP Assignation IP fixe par machine}}",
             "logicalId": "sticky_assign",
             "type": "info",
             "subtype": "binary",
@@ -876,7 +876,7 @@
         },
         // Option DHCP always_broadcast : état
         {
-            "name": "{{Etat Forcer la réponse en broadcast}}",
+            "name": "{{État Forcer la réponse en broadcast}}",
             "logicalId": "always_broadcast",
             "type": "info",
             "subtype": "binary",
@@ -999,7 +999,7 @@
         },
         // Option DHCP ignore_out_of_range_hint : état
         {
-            "name": "{{Etat Ignorer les requêtes hors de la plage}}",
+            "name": "{{État Ignorer les requêtes hors de la plage}}",
             "logicalId": "ignore_out_of_range_hint",
             "type": "info",
             "subtype": "binary",

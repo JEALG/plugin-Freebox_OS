@@ -109,7 +109,7 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
                 <h3>{{Réglages}}</h3>
             </div>
             <h4 class="textFreebox"></h4>
-            <div class="alert alert-info">{{C'est parti, lançons nous. Pour commencer nous allons valider les réglages}}</div>
+            <div class="alert alert-info">{{C'est parti, lançons-nous. Pour commencer, nous allons valider les réglages}}</div>
             <form class="form-horizontal fbxPair-form">
                 <fieldset>
                     <div class="form-group">
@@ -256,7 +256,7 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
             <div class="alert alert-info">
                 <ol class="fbxPair-list">
                     <li>{{Se connecter à l’interface de la Freebox puis ouvrir les paramètres de la Freebox}}</li>
-                    <li>{{Ensuite Ouvrir la gestion des accès de la Freebox (ce réglage se trouve dans le mode avancé)}}</li>
+                    <li>{{Ensuite, ouvrir la gestion des accès de la Freebox (ce réglage se trouve dans le mode avancé)}}</li>
                     <li>{{Cliquer sur l’onglet Applications et dans la liste, choisir l’Application déclarée lors de l’installation du Plugin (par défaut : Jeedom Core)}}</li>
                     <li>{{Cocher les cases comme sur l'image et cliquer sur les boutons OK}}</li>
                     <li>{{Puis une fois les droits modifiés, cliquez sur le bouton Vérification des droits, si OK cliquez sur le bouton suivant}}</li>
@@ -376,7 +376,7 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
                 <tbody>
                 </tbody>
             </table>
-            <p class="fbxPair-hint">{{Une fois les options choisies , cliquez sur le bouton Sauvegarder}}</p>
+            <p class="fbxPair-hint">{{Une fois les options choisies, cliquez sur le bouton Sauvegarder}}</p>
         </div>
 
         <div class="FreeboxOS_Display scan" style="display:none;">
@@ -390,11 +390,11 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
             <div class="fbxPair-title"><i class="fas fa-search-plus"></i>
                 <h3>{{Scan des équipements}}</h3>
             </div>
-            <div class="alert alert-info">{{Cette partie vous permet de rechercher les différents équipements de votre freebox}}</div>
+            <div class="alert alert-info">{{Cette partie vous permet de rechercher les différents équipements de votre Freebox}}</div>
             <div class="fbxPair-cards">
                 <div class="thumbnail fbxPair-card">
                     <img src="plugins/Freebox_OS/core/img/system.png" alt="" />
-                    <h4>{{Mes Equipements}}</h4>
+                    <h4>{{Mes Équipements}}</h4>
                     <p>{{Ici vous scannez les équipements <b>systèmes</b> de la Freebox}}</p>
                     <a class="btn btn-primary bt_eqlogic_standard">{{Scan des équipements standards}} <i class="fas fa-bullseye"></i></a>
                 </div>
@@ -406,7 +406,7 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
                 </div>
                 <div class="thumbnail fbxPair-card">
                     <img src="plugins/Freebox_OS/core/img/homeadapters.png" alt="" />
-                    <h4>{{Mes Equipements}} Home - Tiles</h4>
+                    <h4>{{Mes Équipements}} Home - Tiles</h4>
                     <p>{{Ici vous scannez les équipements de type <b>Home et Tiles</b> (Maison).}}<br><i>{{Uniquement sur la Freebox Delta}}</i></p>
                     <a class="btn btn-primary bt_eqlogic_tiles">{{Scan des Tiles}} <i class="fas fa-search"></i></a>
                 </div>
@@ -438,7 +438,7 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
                     <span>Jeedom</span>
                 </div>
             </div>
-            <div class="alert alert-success FreeboxOS_OK">{{Authentification réussie, Vous pouvez fermer cette fenêtre}}</div>
+            <div class="alert alert-success FreeboxOS_OK">{{Authentification réussie, vous pouvez fermer cette fenêtre}}</div>
         </div>
     </div>
 

@@ -678,9 +678,9 @@ class Free_CreateTil
         if ($eq_group != null) {
             $eq_group = '_' . $eq_group;
         }
-        // Reset Label et logicalId
+        // Reset Label et logicalId ("Etat" écrit "État")
         if ((stripos($Label_O, 'État') !== FALSE || stripos($Label_O, 'Etat') !== FALSE)) {
-            $Label_O = str_replace("État", "Etat", $Label_O);
+            $Label_O = str_replace("Etat", "État", $Label_O);
         }
         $Search =  $Setting1 . '_' . $Setting2  . $Setting3 . $Setting4 . "_" . $Access  . $eq_group;
         Free_API::log(Freebox_OS::LOG_TILES, 'debug', '|:fg-info: ───▶︎ ' . (__('Réglage pour la commande de type', __FILE__)) . ':/fg::fg-warning: STRING :/fg::fg-info:' . (__('pour', __FILE__)) . '::/fg: ' . $Search);
@@ -692,7 +692,7 @@ class Free_CreateTil
         $Icon_I = null;
         $Generic_type = null;
         $Generic_type_I = null;
-        $Label_I = 'Etat ' . $Label_O;
+        $Label_I = 'État ' . $Label_O;
         $Label = $Label_O;
         $CreateCMD = true;
         $TypeCMD_BOOL = null;
@@ -709,7 +709,7 @@ class Free_CreateTil
                 break;
             case 'alarm_control_state_r_tiles':
                 $Icon_I = "fas fa-bell icon_red";
-                $Label_I = "Etat Alarme";
+                $Label_I = "État Alarme";
                 $Templatecore = 'Freebox_OS::Alarme Freebox';
                 $Order = 4;
                 $IsVisible_I = '0';
@@ -812,7 +812,7 @@ class Free_CreateTil
             case 'info_up_store_w_tiles':
                 $Generic_type = 'FLAP_UP';
                 $Icon = 'fas fa-arrow-up icon_green';
-                $Label_I = "Etat";
+                $Label_I = "État";
                 $TypeCMD_BOOL = 'PB_SP';
                 $Order = 2;
                 break;
@@ -820,14 +820,14 @@ class Free_CreateTil
             case 'info_stop_store_slider_w_tiles':
                 $Generic_type = 'FLAP_STOP';
                 $Icon = 'fas fa-stop icon_red';
-                $Label_I = "Etat";
+                $Label_I = "État";
                 $TypeCMD_BOOL = 'PB_SP';
                 $Order = 3;
                 break;
             case 'info_down_store_w_tiles':
                 $Generic_type = 'FLAP_DOWN';
                 $Icon = 'fas fa-arrow-down icon_green';
-                $Label_I = "Etat";
+                $Label_I = "État";
                 $TypeCMD_BOOL = 'PB_SP';
                 $Order = 4;
                 break;
@@ -936,7 +936,7 @@ class Free_CreateTil
         $Label_sup = null;
         $repeatevent  = 'never';
         if ($Access == "rw") {
-            $Label_sup = 'Etat ';
+            $Label_sup = 'État ';
         }
         $Label_I = $Label_sup . $Label_O;
         $Label = $Label_O;
@@ -944,7 +944,7 @@ class Free_CreateTil
 
         switch ($Search) {
             case 'info_position_store_slider_rw_tiles':
-                $Label_I = 'Etat volet';
+                $Label_I = 'État volet';
                 $Label = 'Consigne Ouverture';
                 $Generic_type_I = 'FLAP_STATE';
                 $Generic_type = 'FLAP_SLIDER';
@@ -967,7 +967,7 @@ class Free_CreateTil
             case 'light_hs_color_picker_rw_tiles':
                 $Icon_I = 'fas fa-palette';
                 $Icon = 'fas fa-palette icon_green';
-                $Label_I = 'Etat ' . $Label_O;
+                $Label_I = 'État ' . $Label_O;
                 $Label = $Label_O;
                 $Generic_type = 'LIGHT_SET_COLOR';
                 $Generic_type_I = 'LIGHT_COLOR';
@@ -998,7 +998,7 @@ class Free_CreateTil
                 break;
             // Début caméra
             case 'camera_threshold_rw_nodes':
-                $Label_I = 'Etat ' . $Label;
+                $Label_I = 'État ' . $Label;
                 $Templatecore = 'button';
                 $_Min = '0';
                 $_Max = 4;
@@ -1006,7 +1006,7 @@ class Free_CreateTil
                 $ForceLineB = 1;
                 break;
             case 'camera_sensitivity_rw_nodes':
-                $Label_I = 'Etat ' . $Label;
+                $Label_I = 'État ' . $Label;
                 $Templatecore = 'button';
                 $_Min = '0';
                 $_Max = 4;
@@ -1022,7 +1022,7 @@ class Free_CreateTil
                 break;
             case 'camera_volume_r_nodes':
             case 'camera_volume_w_nodes':
-                $Label_I = 'Etat Volume du Micro';
+                $Label_I = 'État Volume du Micro';
                 $Label = 'Volume du Micro';
                 $Icon_I = 'fas fa-volume-up';
                 $Icon = 'fas fa-volume-up icon_green';
@@ -1035,7 +1035,7 @@ class Free_CreateTil
                 break;
             case 'camera_sound_trigger_r_nodes':
             case 'camera_sound_trigger_w_nodes':
-                $Label_I = 'Etat Sensibilité du micro';
+                $Label_I = 'État Sensibilité du micro';
                 $Label = 'Sensibilité du micro';
                 $Templatecore = 'button';
                 $_Min = '0';
@@ -1076,7 +1076,7 @@ class Free_CreateTil
                         break;
                 }
                 $Templatecore = 'button';
-                $Label_I = 'Etat ' . $Label;
+                $Label_I = 'État ' . $Label;
                 $_Min = '0';
                 $TypeCMD = 'action_info';
                 $ForceLineB = true;
@@ -1164,9 +1164,9 @@ class Free_CreateTil
         $TemplatecoreON = null;
         $TemplatecoreOFF = null;
         $Templatecore = null;
-        // Reset Label et logicalId
+        // Reset Label et logicalId ("Etat" écrit "État")
         if ((stripos($Label_O, 'État') !== FALSE || stripos($Label_O, 'Etat') !== FALSE)) {
-            $Label_O = str_replace("État", "Etat", $Label_O);
+            $Label_O = str_replace("Etat", "État", $Label_O);
         }
         $Label_ETAT = $Label_O;
         $LabelON = 'PB_On';
@@ -1349,8 +1349,8 @@ class Free_CreateTil
             case 'light_switch_state_intensity_picker_rw_tiles':
             case 'light_switch_state_heat_picker_rw_tiles':
             case 'light_hs_heat_picker_rw_tiles':
-                if ($Label_O  != 'Etat') {
-                    $Label_ETAT = 'Etat';
+                if ($Label_O  != 'État') {
+                    $Label_ETAT = 'État';
                 }
                 $LabelON = 'On';
                 $LabelOFF = 'Off';
@@ -1370,8 +1370,8 @@ class Free_CreateTil
                 $Order_A = 81;
                 break;
             case 'info_switch_toggle_rw_tiles':
-                if ($Label_O  != 'Etat') {
-                    $Label_ETAT = 'Etat';
+                if ($Label_O  != 'État') {
+                    $Label_ETAT = 'État';
                 }
                 $LabelON = 'On';
                 $LabelOFF = 'Off';

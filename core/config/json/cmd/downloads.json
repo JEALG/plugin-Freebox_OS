@@ -75,7 +75,7 @@
         },
         // Nombre de tâches actives
         {
-            "name": "{{Nb de tâche(s) active}}",
+            "name": "{{Nb de tâche(s) active(s)}}",
             "logicalId": "nb_tasks_active",
             "type": "info",
             "subtype": "numeric",
@@ -444,7 +444,7 @@
         },
         // Nombre d'éléments RSS non lus
         {
-            "name": "{{Nb de flux RSS Non Lu}}",
+            "name": "{{Nb de flux RSS non lus}}",
             "logicalId": "nb_rss_items_unread",
             "type": "info",
             "subtype": "numeric",
@@ -485,7 +485,7 @@
         },
         // État de la connexion du gestionnaire de téléchargements (binaire)
         {
-            "name": "{{Etat connexion}}",
+            "name": "{{État connexion}}",
             "logicalId": "conn_ready",
             "type": "info",
             "subtype": "binary",
@@ -526,7 +526,7 @@
         },
         // Planification des téléchargements active (binaire)
         {
-            "name": "{{Etat Planning}}",
+            "name": "{{État Planning}}",
             "logicalId": "throttling_is_scheduled",
             "type": "info",
             "subtype": "binary",

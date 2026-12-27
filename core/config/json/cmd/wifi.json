@@ -16,7 +16,7 @@
     "commands": [
         // Etat du Wifi (masquée), ordre 1
         {
-            "name": "{{Etat Wifi}}",
+            "name": "{{État Wifi}}",
             "logicalId": "wifiStatut",
             "type": "info",
             "subtype": "binary",
@@ -180,7 +180,7 @@
         },
         // Planification du Wifi activée (masquée), ordre 0
         {
-            "name": "{{Etat Planning}}",
+            "name": "{{État Planning}}",
             "logicalId": "use_planning",
             "type": "info",
             "subtype": "binary",
@@ -321,7 +321,7 @@
         },
         // Etat du WPS (masquée), ordre 0 ; sessions WPS par réseau : core/config/json/cmd/wifi_bss.json
         {
-            "name": "{{Etat WPS}}",
+            "name": "{{État WPS}}",
             "logicalId": "wifiWPS",
             "type": "info",
             "subtype": "binary",
@@ -403,7 +403,7 @@
         },
         // Filtrage MAC : liste blanche, ordre 39
         {
-            "name": "{{Liste Mac Blanche}}",
+            "name": "{{Liste MAC Blanche}}",
             "logicalId": "whitelist",
             "type": "info",
             "subtype": "string",
@@ -485,7 +485,7 @@
         },
         // Mode du filtrage MAC (disabled / whitelist / blacklist), ordre 40
         {
-            "name": "{{Etat Mode filtrage MAC}}",
+            "name": "{{État Mode filtrage MAC}}",
             "logicalId": "mac_filter_state",
             "type": "info",
             "subtype": "string",
@@ -614,7 +614,7 @@
         },
         // Etat du mode Éco-WiFi (masquée) : variante eco_wifi
         {
-            "name": "{{Etat Mode Éco-WiFi}}",
+            "name": "{{État Mode Éco-WiFi}}",
             "logicalId": "power_saving",
             "type": "info",
             "subtype": "binary",
@@ -755,7 +755,7 @@
         },
         // Mode Steering (masquée), ordre 70 : variante steering (API v16 et plus)
         {
-            "name": "Etat Mode Steering Wifi",
+            "name": "État Mode Steering Wifi",
             "logicalId": "steering_level",
             "type": "info",
             "subtype": "numeric",

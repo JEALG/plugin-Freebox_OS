@@ -14,7 +14,7 @@
     "commands": [
         // Etat de la 4G (masquée, connection/lte/aggregation)
         {
-            "name": "{{Etat 4G}}",
+            "name": "{{État 4G}}",
             "logicalId": "4GStatut",
             "type": "info",
             "subtype": "binary",
@@ -137,7 +137,7 @@
         },
         // Etat du réseau 4G
         {
-            "name": "{{Etat du réseau 4G}}",
+            "name": "{{État du réseau 4G}}",
             "logicalId": "state_lte",
             "type": "info",
             "subtype": "string",
@@ -178,7 +178,7 @@
         },
         // Etat de la radio 4G
         {
-            "name": "{{Etat de la radio 4G}}",
+            "name": "{{État de la radio 4G}}",
             "logicalId": "associated_lte",
             "type": "info",
             "subtype": "binary",

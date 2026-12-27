@@ -228,7 +228,7 @@ class Free_CreateEq
     private static function createEq_connexion_FTTH($logicalinfo, $link_type = null, $Connexion = null)
     {
         if ($link_type != true) {
-            Free_API::log(Freebox_OS::LOG_EQ, 'debug', '| :fg-warning:───▶︎ ' . (__('Fonction type de connexion Fibre non présent', __FILE__)) . ':/fg:');
+            Free_API::log(Freebox_OS::LOG_EQ, 'debug', '| :fg-warning:───▶︎ ' . (__('Fonction type de connexion Fibre non présente', __FILE__)) . ':/fg:');
         }
         Free_API::log(Freebox_OS::LOG_EQ, 'debug', '| :fg-success:───▶︎ ' . (__('Ajout des commandes spécifiques pour la fibre', __FILE__)) . ' ::/fg: ' . $logicalinfo['connexionName']);
         // Commandes décrites dans core/config/json/cmd/connexion_FTTH.json
@@ -1088,7 +1088,7 @@ class Free_CreateEq
             if (Freebox_OS::cronDaemon('FreeboxGET', 'remove')) {
                 Free_API::log(Freebox_OS::LOG_EQ, $type_Log, '|  OK  ' . (__('Suppression du cron domotique', __FILE__)));
             }
-            Free_API::log(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Etat CRON Domotique', __FILE__)) . ' ::/fg: 0');
+            Free_API::log(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('État CRON Domotique', __FILE__)) . ' ::/fg: 0');
         }
         Free_API::log(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Box compatible avec la domotique', __FILE__)) . ' ::/fg: ' . $Setting['has_home_box']);
         config::save('TYPE_FREEBOX_TILES', $Setting['has_home_box'], 'Freebox_OS');
@@ -1117,7 +1117,7 @@ class Free_CreateEq
                 'error' => __('Le disque n\'a pas pu être monté', __FILE__),
                 'active' => __('Le disque est prêt', __FILE__),
             );
-            Free_API::log(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('Etat du disque', __FILE__)) . ' ::/fg: ' . $Setting['disk_status'] . ' / ' . ($disk_descriptions[$Setting['disk_status']] ?? $Setting['disk_status']));
+            Free_API::log(Freebox_OS::LOG_EQ, $type_Log, '| :fg-info:───▶︎ ' . (__('État du disque', __FILE__)) . ' ::/fg: ' . $Setting['disk_status'] . ' / ' . ($disk_descriptions[$Setting['disk_status']] ?? $Setting['disk_status']));
         }
 
         // Modèle de la box : board_name et pretty_name
@@ -1210,12 +1210,12 @@ class Free_CreateEq
         if (isset($system['model_info']['has_eco_wifi'])) {
             $variants[] = 'eco_wifi';
         } else {
-            Free_API::log(Freebox_OS::LOG_EQ, 'debug', '| ──────▶︎ ' . (__('Pas de mode Eco non supporté', __FILE__)));
+            Free_API::log(Freebox_OS::LOG_EQ, 'debug', '| ──────▶︎ ' . (__('Mode Eco non supporté', __FILE__)));
         }
         if ($API_version != 'v15') {
             $variants[] = 'steering';
         } else {
-            Free_API::log(Freebox_OS::LOG_EQ, 'error', __('La version minimun de l\'API doit être en', __FILE__) . ' = v16 ───▶︎ ' . (__('La version actuelle de la box est', __FILE__)) . ' ' . $API_version);
+            Free_API::log(Freebox_OS::LOG_EQ, 'error', __('La version minimum de l\'API doit être en', __FILE__) . ' = v16 ───▶︎ ' . (__('La version actuelle de la box est', __FILE__)) . ' ' . $API_version);
         }
         // Planification : mode de veille de la box (standby/config) géré par l'équipement Système, sinon ancienne planification du Wifi (variante wifi_planning, wifi/planning)
         $standby = self::$Free_API->universal_get('universalAPI', null, null, 'standby/config', true, true, false);
@@ -1239,7 +1239,7 @@ class Free_CreateEq
         $result = self::$Free_API->universal_get('universalAPI', null, null, 'wifi/ap', true, true, true);
         $order = 49;
         foreach ((array) ($result['result'] ?? array()) as $card) {
-            Free_API::log(Freebox_OS::LOG_EQ, 'debug', '| ──────▶︎ ' . (__('Nom de la commande', __FILE__)) . ' : ' .  (__('Etat Wifi', __FILE__)) . ' ' . $card['name'] . ' - Id : ' . $card['id'] . ' - ' . (__('Status', __FILE__)) . ' : ' . ($card['status']['state'] ?? ''));
+            Free_API::log(Freebox_OS::LOG_EQ, 'debug', '| ──────▶︎ ' . (__('Nom de la commande', __FILE__)) . ' : ' .  (__('État Wifi', __FILE__)) . ' ' . $card['name'] . ' - Id : ' . $card['id'] . ' - ' . (__('Status', __FILE__)) . ' : ' . ($card['status']['state'] ?? ''));
             $order += count($Wifi->AddCommand_json('wifi_ap', $order, array(), array('id' => $card['id'], 'name' => $card['name'])));
         }
         // Sessions WPS : core/config/json/cmd/wifi_bss.json, une par réseau Wifi (SSID) comme dans Freebox OS, ordre 30 et suivants

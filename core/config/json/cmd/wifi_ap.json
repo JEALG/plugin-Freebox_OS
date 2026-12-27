@@ -16,7 +16,7 @@
     "commands": [
         // Etat de la carte Wifi (masquée)
         {
-            "name": "{{Etat Wifi}} %name%",
+            "name": "{{État Wifi}} %name%",
             "logicalId": "%id%",
             "type": "info",
             "subtype": "string",

@@ -99,7 +99,7 @@
         },
         // LAN : adresse IP de la box
         {
-            "name": "{{Ip}}",
+            "name": "{{IP}}",
             "logicalId": "ip",
             "type": "info",
             "subtype": "string",
@@ -181,7 +181,7 @@
         },
         // Adresse MAC de la box (masquée)
         {
-            "name": "{{Mac}}",
+            "name": "{{MAC}}",
             "logicalId": "mac",
             "type": "info",
             "subtype": "string",
@@ -222,7 +222,7 @@
         },
         // Modèle de la box (model_info)
         {
-            "name": "{{Modele de Freebox}}",
+            "name": "{{Modèle de Freebox}}",
             "logicalId": "model_name",
             "type": "info",
             "subtype": "string",
@@ -386,7 +386,7 @@
         },
         // Etat du disque interne
         {
-            "name": "{{Status du disque}}",
+            "name": "{{Statut du disque}}",
             "logicalId": "disk_status",
             "type": "info",
             "subtype": "string",
@@ -550,7 +550,7 @@
         },
         // Langue de la box (lang)
         {
-            "name": "{{langue de la Box}}",
+            "name": "{{Langue de la Box}}",
             "logicalId": "lang",
             "type": "info",
             "subtype": "string",
@@ -679,7 +679,7 @@
         },
         // Mode de veille (standby/config, Système > Mode de veille de Freebox OS) : variante standby
         {
-            "name": "{{Etat Mode de veille}}",
+            "name": "{{État Mode de veille}}",
             "logicalId": "use_planning",
             "type": "info",
             "subtype": "binary",
@@ -820,7 +820,7 @@
         },
         // Type de mise en veille de la planification, ordre 66
         {
-            "name": "{{Etat Type de mise en veille}}",
+            "name": "{{État Type de mise en veille}}",
             "logicalId": "planning_mode",
             "type": "info",
             "subtype": "string",

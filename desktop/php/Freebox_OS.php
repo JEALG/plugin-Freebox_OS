@@ -86,7 +86,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
 		</div>
 		<!-- Liste des équipements du plugin "Mes équipements" -->
 		<!-- <div class="divEquipements"> -->
-		<legend><i class="fas fa-table"></i> {{Mes Equipements}}</legend>
+		<legend><i class="fas fa-table"></i> {{Mes Équipements}}</legend>
 		<div class="eqLogicThumbnailContainer">
 			<?php
 			$eqLogic_system = 0;
@@ -125,7 +125,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
 
 		<!-- Liste des équipements du plugin "Mes équipements Home - Tiles" -->
 		<!--<div class="divTiles"> -->
-		<legend><i class="fas fa-home"></i> {{Mes Equipements Home - Tiles}}</legend>
+		<legend><i class="fas fa-home"></i> {{Mes Équipements Home - Tiles}}</legend>
 		<div class=" eqLogicThumbnailContainer">
 			<?php
 			$eqLogic_tiles = 0;
@@ -229,7 +229,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
 			<span class="input-group-btn">
 				<!-- Les balises <a></a> sont volontairement fermées à la ligne suivante pour éviter les espaces. Ne pas modifier -->
 				<a class="btn btn-sm btn-default eqLogicAction roundedLeft" data-action="configure" title="{{Configuration de l'équipement}}"><i class="fas fa-cogs"></i><span class="hidden-xs"> {{Configuration avancée}}</span>
-				</a><a class="btn btn-sm btn-info eqLogicAction Equipement" title="{{Recherche les commandes supplémentaire de l'équipement}}"><i class="fas fa-search"></i><span class="hidden-xs"> {{Recherche des commandes}}</span>
+				</a><a class="btn btn-sm btn-info eqLogicAction Equipement" title="{{Recherche les commandes supplémentaires de l'équipement}}"><i class="fas fa-search"></i><span class="hidden-xs"> {{Recherche des commandes}}</span>
 				</a><a class="btn btn-sm btn-success eqLogicAction" data-action="save"><i class="fas fa-check-circle"></i> {{Sauvegarder}}
 				</a><a class="btn btn-sm btn-danger eqLogicAction roundedRight" data-action="remove"><i class="fas fa-minus-circle"></i><span class="hidden-xs"> {{Supprimer}}</span>
 				</a>
@@ -310,7 +310,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
 										</span>
 									</div>
 									<div id="CRON_TILES_INFO" class="input-group">
-										<label class="control-label">{{l’Auto-actualisation de l’ensemble de la partie domotique est actif}}</label>
+										<label class="control-label">{{l’auto-actualisation de l’ensemble de la partie domotique est active}}</label>
 									</div>
 								</div>
 							</div>
@@ -362,7 +362,7 @@ $eqLogics = eqLogic::byType($plugin->getId());
 							</div>
 							<div class="form-group IPV">
 								<label class="col-sm-4 control-label">{{Affichage IP sur le widget}}
-									<sup><i class="fas fa-question-circle" title="{{Si la case est cochée cela affiche l'IPv4 our l'IPv6 sur le widget}}"></i></sup>
+									<sup><i class="fas fa-question-circle" title="{{Si la case est cochée, cela affiche l'IPv4 ou l'IPv6 sur le widget}}"></i></sup>
 								</label>
 								<div class="col-sm-6">
 									<label class="checkbox-inline"><input type="checkbox" class="eqLogicAttr" title="Affiche l'IPv4 sur le widget" data-l1key="configuration" data-l2key="IPV4" />{{IPv4}}</label>
@@ -379,11 +379,11 @@ $eqLogics = eqLogic::byType($plugin->getId());
 							</div>
 							<div class="form-group ADD_EQLOGIC">
 								<label class="col-sm-4 control-label">{{Ajout des nouvelles commandes}}
-									<sup><i class="fas fa-question-circle" title="{{Permet d'ajouter les nouvelles commandes, champs vide = pas d'ajout des nouvelles commandes}}"></i></sup>
+									<sup><i class="fas fa-question-circle" title="{{Permet d'ajouter les nouvelles commandes, champ vide = pas d'ajout des nouvelles commandes}}"></i></sup>
 								</label>
 								<div class="col-sm-6">
 									<div class="input-group">
-										<input type="text" class="eqLogicAttr form-control roundedLeft" data-l1key="configuration" data-l2key="autorefresh_eqLogic" placeholder="{{Cliquer sur ? pour afficher l'assistant cron, Vide pas d'ajout}}" />
+										<input type="text" class="eqLogicAttr form-control roundedLeft" data-l1key="configuration" data-l2key="autorefresh_eqLogic" placeholder="{{Cliquer sur ? pour afficher l'assistant cron, vide : pas d'ajout}}" />
 										<span class="input-group-btn">
 											<a class="btn btn-default cursor jeeHelper roundedRight" data-helper="cron" title="{{Assistant cron}}">
 												<i class="fas fa-question-circle"></i>

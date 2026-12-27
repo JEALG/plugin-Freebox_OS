@@ -14,7 +14,7 @@
     "commands": [
         // Etat de la VM (running, stopped...)
         {
-            "name": "{{Status}}",
+            "name": "{{Statut}}",
             "logicalId": "status",
             "type": "info",
             "subtype": "string",
@@ -260,7 +260,7 @@
         },
         // Adresse MAC de la VM (masquée)
         {
-            "name": "{{Mac}}",
+            "name": "{{MAC}}",
             "logicalId": "mac",
             "type": "info",
             "subtype": "string",
@@ -383,7 +383,7 @@
         },
         // Ecran virtuel activé
         {
-            "name": "{{Ecran virtuel}}",
+            "name": "{{Écran virtuel}}",
             "logicalId": "enable_screen",
             "type": "info",
             "subtype": "binary",

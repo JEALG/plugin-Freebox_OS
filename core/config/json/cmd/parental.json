@@ -14,7 +14,7 @@
     "commands": [
         // Mode actuel du profil (autorisé, bloqué, temporaire...)
         {
-            "name": "{{Etat}}",
+            "name": "{{État}}",
             "logicalId": "current_mode",
             "type": "info",
             "subtype": "string",
@@ -219,7 +219,7 @@
         },
         // Appareils du profil
         {
-            "name": "{{Appareils associées au profil}}",
+            "name": "{{Appareils associés au profil}}",
             "logicalId": "macs",
             "type": "info",
             "subtype": "string",

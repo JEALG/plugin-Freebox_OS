@@ -370,7 +370,7 @@
         },
         // Nombre d'appels émis (badge)
         {
-            "name": "{{Nb Emis}}",
+            "name": "{{Nb Émis}}",
             "logicalId": "outgoing",
             "type": "info",
             "subtype": "numeric",
@@ -411,7 +411,7 @@
         },
         // Liste des appels émis
         {
-            "name": "{{Liste Emis}}",
+            "name": "{{Liste Émis}}",
             "logicalId": "listoutgoing",
             "type": "info",
             "subtype": "string",
@@ -452,7 +452,7 @@
         },
         // Action : vider le journal d'appels de la box
         {
-            "name": "{{Vider le journal d appels}}",
+            "name": "{{Vider le journal des appels}}",
             "logicalId": "phone_dell_call",
             "type": "action",
             "subtype": "other",
@@ -534,7 +534,7 @@
         },
         // Nombre de messages vocaux (badge)
         {
-            "name": "{{Nb de message vocal}}",
+            "name": "{{Nb de messages vocaux}}",
             "logicalId": "voicemail_nb",
             "type": "info",
             "subtype": "numeric",
@@ -698,7 +698,7 @@
         },
         // Action : marquer tous les messages vocaux comme lus
         {
-            "name": "{{Marquer tous les messages vocaux comme lu}}",
+            "name": "{{Marquer tous les messages vocaux comme lus}}",
             "logicalId": "voicemail_call",
             "type": "action",
             "subtype": "other",

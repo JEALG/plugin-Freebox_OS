@@ -307,7 +307,7 @@
         },
         // Etat de la connexion (up, down...)
         {
-            "name": "{{Etat de la connexion}}",
+            "name": "{{État de la connexion}}",
             "logicalId": "state",
             "type": "info",
             "subtype": "string",

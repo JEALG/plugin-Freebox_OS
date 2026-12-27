@@ -15,7 +15,7 @@
     "commands": [
         // Rôle du disque dans le RAID
         {
-            "name": "Etat Role Disque %serial%",
+            "name": "État Rôle Disque %serial%",
             "logicalId": "%id%_role",
             "type": "info",
             "subtype": "string",

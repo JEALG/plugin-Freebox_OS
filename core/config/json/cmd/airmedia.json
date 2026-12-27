@@ -57,7 +57,7 @@
         },
         // Choix du media (types pris en charge par le player choisi : photo, vidéo)
         {
-            "name": "{{Choix du Media}}",
+            "name": "{{Choix du Média}}",
             "logicalId": "media_type",
             "type": "action",
             "subtype": "select",

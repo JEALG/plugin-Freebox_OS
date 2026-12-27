@@ -154,23 +154,8 @@ function Freebox_OS_postUpdate()
 				}
 			}
 		}
-		// Afficheur LCD : faute d'orthographe dans le nom des commandes de luminosité ("Lumininosité" / "Luninosité"), corrigée seulement si le nom la contient encore
-		$LCD = eqLogic::byLogicalId('LCD', 'Freebox_OS');
-		if (is_object($LCD)) {
-			foreach (array('brightness', 'brightness_action', 'led_strip_brightness', 'led_strip_brightness_action') as $logicalId) {
-				$cmd = $LCD->getCmd(null, $logicalId);
-				if (!is_object($cmd)) continue;
-				$name = str_replace(array('Lumininosité', 'Luninosité'), 'Luminosité', $cmd->getName());
-				if ($name === $cmd->getName()) continue;
-				try {
-					Freebox_OS_log('info', '|  :fg-info:└───▶︎ ' . __('Correction faute d\'orthographe', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' ───▶︎ ' . $name);
-					$cmd->setName($name);
-					$cmd->save(true);
-				} catch (Exception $e) {
-					Freebox_OS_log('info', '|  :fg-warning:└───▶︎ ' . __('Faute d\'orthographe non corrigée', __FILE__) . ' ::/fg: ' . $cmd->getName() . ' (' . $e->getMessage() . ')');
-				}
-			}
-		}
+		// Noms de commandes corrigés (fautes d'orthographe), même id : scénarios et historique conservés
+		Freebox_OS_fixCmdNames();
 		Freebox_OS_log('info', '|  └───▶︎  OK  ' . __('Fin du changement de nom de certains équipements', __FILE__));
 		// Étape 3 : paramétrage de tous les équipements (version, groupe, template de widget), tiles compris
 		Freebox_OS_log('info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 3/3 ::/fg: ' . __('Mise à jour du paramétrage des équipements', __FILE__));
@@ -418,6 +403,62 @@ function Freebox_OS_updateConfig()
 	}
 	// Template de widget coché lors de la mise à jour si le scan du groupe est demandé et que son widget l'est aussi
 	return array('standard' => $Search_standard, 'titles' => $Search_titles, 'parental' => $Search_parental, 'widget_standard' => $Search_standard && $widget_eq_standard, 'widget_parental' => $Search_parental && $widget_eq_parental, 'version_standard' => $Update_EQ_VERSION_standard, 'version_titles' => $Update_EQ_VERSION_titles, 'version_parental' => $Update_EQ_VERSION_parental);
+}
+
+// Noms de commandes corrigés (fautes d'orthographe) : la commande garde son id, ses scénarios et son historique
+// Commande renommée seulement si elle porte encore l'ancien nom (suivi ou non d'un suffixe ajouté à la création, ex. " (Wifi)") : un nom choisi par l'utilisateur est conservé
+function Freebox_OS_fixCmdNames()
+{
+	$names = array(
+		'Appareils associées au profil' => 'Appareils associés au profil',
+		'Marquer tous les messages vocaux comme lu' => 'Marquer tous les messages vocaux comme lus',
+		'Nb de tâche(s) active' => 'Nb de tâche(s) active(s)',
+		'Liste Mac Blanche' => 'Liste MAC Blanche',
+		'Modele de Freebox' => 'Modèle de Freebox',
+		'Status du disque' => 'Statut du disque',
+		'Vider le journal d appels' => 'Vider le journal des appels',
+		'Nb de message vocal' => 'Nb de messages vocaux',
+		'Nb de flux RSS Non Lu' => 'Nb de flux RSS non lus',
+		'langue de la Box' => 'Langue de la Box',
+		'Choix du Media' => 'Choix du Média',
+		'Status' => 'Statut',
+		'Ip' => 'IP',
+		'Mac' => 'MAC',
+	);
+	foreach (eqLogic::byType('Freebox_OS') as $eqLogic) {
+		foreach ($eqLogic->getCmd() as $cmd) {
+			$old = $cmd->getName();
+			$new = null;
+			foreach ($names as $from => $to) {
+				if ($old === $from || strpos($old, $from . ' (') === 0 || strpos($old, $from . '(') === 0) {
+					$new = $to . substr($old, strlen($from));
+					break;
+				}
+			}
+			// Afficheur LCD : ancienne faute dans le nom des commandes de luminosité ("Lumininosité" / "Luninosité")
+			if ($new === null) {
+				$fixed = str_replace(array('Lumininosité', 'Luninosité'), 'Luminosité', $old);
+				if ($fixed !== $old) $new = $fixed;
+			}
+			// Accents sur les majuscules (27/12/2026) : Etat ───▶︎ État, Eteint, Eteindre, Economiseur, Ecran, Emis, Role (mots entiers, tiles compris)
+			$base = ($new === null) ? $old : $new;
+			$accent = preg_replace(array('/(?<!\p{L})Etat(?!\p{L})/u', '/(?<!\p{L})Eteint(?!\p{L})/u', '/(?<!\p{L})Eteindre(?!\p{L})/u', '/(?<!\p{L})Economiseur(?!\p{L})/u', '/(?<!\p{L})Ecran(?!\p{L})/u', '/(?<!\p{L})Emis(?!\p{L})/u', '/(?<!\p{L})Role Disque(?!\p{L})/u'), array('État', 'Éteint', 'Éteindre', 'Économiseur', 'Écran', 'Émis', 'Rôle Disque'), $base);
+			if (is_string($accent) && $accent !== $base) $new = $accent;
+			if ($new === null) continue;
+			// Nom déjà utilisé par une autre commande de l'équipement : pas de renommage
+			if (is_object(cmd::byEqLogicIdCmdName($eqLogic->getId(), $new))) {
+				Freebox_OS_log('info', '|  :fg-warning:└───▶︎ ' . __('Faute d\'orthographe non corrigée', __FILE__) . ' ::/fg: ' . $eqLogic->getName() . ' : ' . $old . ' (' . __('nom déjà utilisé', __FILE__) . ' : ' . $new . ')');
+				continue;
+			}
+			try {
+				Freebox_OS_log('info', '|  :fg-info:└───▶︎ ' . __('Correction faute d\'orthographe', __FILE__) . ' ::/fg: ' . $eqLogic->getName() . ' : ' . $old . ' ───▶︎ ' . $new);
+				$cmd->setName($new);
+				$cmd->save(true);
+			} catch (Exception $e) {
+				Freebox_OS_log('info', '|  :fg-warning:└───▶︎ ' . __('Faute d\'orthographe non corrigée', __FILE__) . ' ::/fg: ' . $eqLogic->getName() . ' : ' . $old . ' (' . $e->getMessage() . ')');
+			}
+		}
+	}
 }
 
 // Correction du 27/12/2026 : formule de calcul réduite à un nombre (ex. "360", reste d'anciennes versions de la création des commandes) : la commande valait toujours ce nombre ; formule supprimée

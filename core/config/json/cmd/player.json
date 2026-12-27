@@ -16,7 +16,7 @@
     "commands": [
         // Adresse MAC du player (ordre 0, avant les autres commandes)
         {
-            "name": "{{Mac}}",
+            "name": "{{MAC}}",
             "logicalId": "mac",
             "type": "info",
             "subtype": "string",
@@ -180,7 +180,7 @@
         },
         // État du player (allumé / veille) : commandes suivantes seulement si le statut du player est disponible (variante running)
         {
-            "name": "{{Etat}}",
+            "name": "{{État}}",
             "logicalId": "power_state",
             "type": "info",
             "subtype": "string",
@@ -426,7 +426,7 @@
         },
         // État de la lecture
         {
-            "name": "{{Etat du player}}",
+            "name": "{{État du player}}",
             "logicalId": "playback_state",
             "type": "info",
             "subtype": "string",

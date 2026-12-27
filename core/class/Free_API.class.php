@@ -28,7 +28,7 @@ class Free_API
         $Config_KEY = config::byKey('FREEBOX_API', 'Freebox_OS');
         if (empty($Config_KEY)) {
             $this->API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-            Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('Version API Non Défini Compatible avec la Freebox', __FILE__)) . ' : ' . $this->API_version);
+            Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('Version API non définie, compatible avec la Freebox', __FILE__)) . ' : ' . $this->API_version);
         } else {
             $this->API_version = config::byKey('FREEBOX_API', 'Freebox_OS');
         }
@@ -158,7 +158,7 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle, mise en place d\'une version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = self::baseUrl() . '/api/' . $API_version . '/login/authorize/';
             $http = self::http($_URL);
@@ -188,7 +188,7 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle, mise en place d\'une version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = self::baseUrl() . '/api/' . $API_version . '/login/authorize/';
             $http = self::http($_URL . $this->track_id);
@@ -208,7 +208,7 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle, mise en place d\'une version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = self::baseUrl() . '/api/' . $API_version . '/login/';
             $http = self::http($_URL);
@@ -308,7 +308,7 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle, mise en place d\'une version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = self::baseUrl() . '/api/' . $API_version . '/login/session/';
             $http = self::http($_URL);
@@ -327,13 +327,13 @@ class Free_API
                 if ($this->ErrorLoop < 5) {
                     return $this->getFreeboxOpenSession();
                 }
-                Free_API::log(Freebox_OS::$logCreate, 'debug', ' KO  [Freebox Etat Session]');
+                Free_API::log(Freebox_OS::$logCreate, 'debug', ' KO  [Freebox État Session]');
                 return false;
             }
             $this->ErrorLoop = 0;
             cache::set('Freebox_OS::SessionToken', $result['result']['session_token'], 0);
             self::savePermissions($result);
-            Free_API::log(Freebox_OS::$logCreate, 'debug', ' OK  [Freebox Etat Session]');
+            Free_API::log(Freebox_OS::$logCreate, 'debug', ' OK  [Freebox État Session]');
             return true;
         } catch (Exception $e) {
             Free_API::log(Freebox_OS::$logCreate, 'error', '[Freebox Open Session] : ' . $e->getCode());
@@ -579,7 +579,7 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle, mise en place d\'une version provisoire', __FILE__)) . ' : ' . $API_version);
             };
             $_URL = self::baseUrl() . '/api/' . $API_version . '/login/session';
             $http = self::http($_URL);
@@ -786,7 +786,7 @@ class Free_API
             ),
             'auth_required' => array(
                 'text'   => __('[Redémarrage session à cause de l\'erreur]', __FILE__),
-                'text2'  => __('[Redémarrage session Terminée à cause de l\'erreur]', __FILE__),
+                'text2'  => __('[Redémarrage session terminée à cause de l\'erreur]', __FILE__),
                 'return' => 'auth_required',
                 'level'  => 'Debug',
             ),
@@ -854,7 +854,7 @@ class Free_API
                 ),
                 array(
                     'url'   => array('/network_control/'),
-                    'text'  => __('Pas de contrôle de parental existant avec ce profil', __FILE__),
+                    'text'  => __('Pas de contrôle parental existant avec ce profil', __FILE__),
                     'level' => 'Debug',
                 ),
                 array(
@@ -894,7 +894,7 @@ class Free_API
             ),
             'missing_right' => array('text' => __('Erreur Autorisation : Les autorisations de votre application ne vous permettent pas d\'accéder à cette API', __FILE__)),
             'denied_from_external_ip' => array('text' => __('Erreur Accès : Vous essayez d\'obtenir un Token d\'application depuis une adresse IP distante', __FILE__)),
-            'new_apps_denied' => array('text' => __('Erreur Application : L\'application a été désactivé', __FILE__)),
+            'new_apps_denied' => array('text' => __('Erreur Application : L\'application a été désactivée', __FILE__)),
             'apps_denied' => array('text' => __('Erreur Application : L\'accès à l\'API depuis les applications a été désactivé', __FILE__)),
             'invalid_token' => array('text' => __('Erreur : Le Token que vous essayez d\'utiliser est non valide ou a été révoqué', __FILE__)),
             'pending_token' => array('text' => __('Erreur : Le Token que vous essayez d\'utiliser n\'a pas encore été validé par l\'utilisateur', __FILE__)),
@@ -961,7 +961,7 @@ class Free_API
             $API_version = $this->API_version;
             if ($API_version == null) {
                 $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+                Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle, mise en place d\'une version provisoire', __FILE__)) . ' : ' . $API_version);
             }
             $_URL = self::baseUrl() . '/api/' . $API_version . '/login/logout/';
             $http = self::http($_URL);
@@ -1199,7 +1199,7 @@ class Free_API
         $API_version = $this->API_version;
         if ($API_version == null) {
             $API_version = config::byKey('FREEBOX_API_DEFAUT', 'Freebox_OS');
-            Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle mise en place version provisoire', __FILE__)) . ' : ' . $API_version);
+            Free_API::log(Freebox_OS::$logCreate, 'debug', '───▶︎ ' . (__('La version API est nulle, mise en place d\'une version provisoire', __FILE__)) . ' : ' . $API_version);
         }
         if ($id != null) {
             $id = '/' . $id;

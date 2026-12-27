@@ -97,7 +97,7 @@
         },
         // Luminosité du bandeau (info, masquée)
         {
-            "name": "{{Etat Luminosité du bandeau LED}}",
+            "name": "{{État Luminosité du bandeau LED}}",
             "logicalId": "led_strip_brightness",
             "type": "info",
             "subtype": "numeric",
@@ -179,7 +179,7 @@
         },
         // Bandeau allumé (info, masquée)
         {
-            "name": "{{Etat du bandeau de LED}}",
+            "name": "{{État du bandeau de LED}}",
             "logicalId": "led_strip_enabled",
             "type": "info",
             "subtype": "binary",

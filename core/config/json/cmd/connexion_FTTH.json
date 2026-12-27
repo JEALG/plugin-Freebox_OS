@@ -143,7 +143,7 @@
         },
         // Alimentation du module fibre
         {
-            "name": "{{Etat Alimentation}}",
+            "name": "{{État Alimentation}}",
             "logicalId": "sfp_alim_ok",
             "type": "info",
             "subtype": "binary",

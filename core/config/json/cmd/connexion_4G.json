@@ -178,7 +178,7 @@
         },
         // Etat de la connexion xDSL : même logicalId que "Etat de la connexion" (cmd/connexion.json), la commande existante est conservée
         {
-            "name": "{{Etat de la connexion xDSL 4G}}",
+            "name": "{{État de la connexion xDSL 4G}}",
             "logicalId": "state",
             "type": "info",
             "subtype": "string",

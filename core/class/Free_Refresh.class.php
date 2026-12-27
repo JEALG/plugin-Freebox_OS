@@ -51,7 +51,7 @@ class Free_Refresh
                         Free_API::log('Freebox_OS', 'debug', '───▶︎ ' . (__('Reset des valeurs pour cet équipement', __FILE__)));
                         Free_Refresh::refresh_management($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null,  $para_Value_calcul = null, $para_Config_eq = null, $typerefresh);
                         //} else {
-                        // Free_API::log('Freebox_OS', 'debug', '───▶︎ ' . (__('Pas de fonction rafraichir pour cet équipement', __FILE__)));
+                        // Free_API::log('Freebox_OS', 'debug', '───▶︎ ' . (__('Pas de fonction rafraîchir pour cet équipement', __FILE__)));
                     } else {
                         Free_Refresh::refresh_management($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null,  $para_Value_calcul = null, $para_Config_eq = null, $typerefresh);
                     }
@@ -85,7 +85,7 @@ class Free_Refresh
                                     } else {
                                         $homeadapters_value = 0;
                                     }
-                                    Free_API::log('Freebox_OS', 'debug', '| ───▶︎ Update pour Id : ' . $Cmd['id'] . ' -- Nom : ' . $Cmd['label'] . ' -- Etat : ' . $homeadapters_value);
+                                    Free_API::log('Freebox_OS', 'debug', '| ───▶︎ Update pour Id : ' . $Cmd['id'] . ' -- Nom : ' . $Cmd['label'] . ' -- État : ' . $homeadapters_value);
                                     $EqLogics->checkAndUpdateCmd($Command->getLogicalId(), $homeadapters_value);
                                 }
                             }
@@ -544,7 +544,7 @@ class Free_Refresh
                     $cdayranges = implode('<br>', $holidays);
                 }
                 if ($cdayranges == null) {
-                    $cdayranges =  (__('Aucune période de Vacances associées au profil', __FILE__));
+                    $cdayranges =  (__('Aucune période de vacances associée au profil', __FILE__));
                 }
             }
             // --> MAC
@@ -828,7 +828,7 @@ class Free_Refresh
         $para_resultDO = array('nb' => 2, 1 => 'result', 2 => 'throttling', 3 => null);
         Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultDO, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
 
-        Free_API::log('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('de l\'Etat', __FILE__)));
+        Free_API::log('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('de l\'état', __FILE__)));
         $list = 'conn_ready,throttling_is_scheduled,nb_tasks,nb_tasks_downloading,nb_tasks_done,nb_rss,nb_rss_items_unread,rx_rate,tx_rate,nb_tasks_active,nb_tasks_stopped,nb_tasks_queued,nb_tasks_repairing,nb_tasks_extracting,nb_tasks_error,nb_tasks_checking';
         $para_Value_calcul  = array('rx_rate' => '_bcdiv_', 'tx_rate' => '_bcdiv_');
         $result = $Free_API->universal_get('universalAPI', null, null, 'downloads/stats', true, true, true);
@@ -1063,15 +1063,15 @@ class Free_Refresh
         Free_API::log('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('Mise à jour des noms', __FILE__)) . ' ::/fg: ' . ($updatename ? __('actif', __FILE__) : __('non actif', __FILE__)));
         if ($EqLogics->getConfiguration('UpdateVisible') == true) {
             $_UpdateVisible = true;
-            Free_API::log('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('ETAT Option "Afficher uniquement les connectés"', __FILE__)) . ' = :/fg:' . $_UpdateVisible . ' :fg-info:───▶︎ ' . (__('Les équipements avec statut 0 ne seront pas affichés', __FILE__) . ':/fg:'));
+            Free_API::log('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('État Option "Afficher uniquement les connectés"', __FILE__)) . ' = :/fg:' . $_UpdateVisible . ' :fg-info:───▶︎ ' . (__('Les équipements avec statut 0 ne seront pas affichés', __FILE__) . ':/fg:'));
         } else {
             $_UpdateVisible = false;
-            Free_API::log('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('ETAT Option "Afficher uniquement les connectés"', __FILE__)) . ' = :/fg:' . '0' . ' :fg-info:───▶︎ ' . (__('Les équipements avec statut 0 seront affichés', __FILE__) . ':/fg:'));
+            Free_API::log('Freebox_OS', 'debug', '| ───▶︎ :fg-success:' . (__('État Option "Afficher uniquement les connectés"', __FILE__)) . ' = :/fg:' . '0' . ' :fg-info:───▶︎ ' . (__('Les équipements avec statut 0 seront affichés', __FILE__) . ':/fg:'));
         }
 
         if (!isset($result_network_ping['result'])) {
             //  if (!$result_network_ping['success']) {
-            Free_API::log('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . (__('RESULTAT Requête pas correct ou Pas d\'appareil trouvé', __FILE__)) . ':/fg:');
+            Free_API::log('Freebox_OS', 'debug', '|:fg-warning: ───▶︎ ' . (__('RÉSULTAT Requête incorrecte ou pas d\'appareil trouvé', __FILE__)) . ':/fg:');
         } else {
             foreach ($EqLogics->getCmd('info') as $Command) {
                 $result_network = $result_network_ping['result'];
@@ -1732,7 +1732,7 @@ class Free_Refresh
             }
         }
         if (($log_result == true & $data['name'] != 'pushed')) {
-            Log::add('Freebox_OS', 'debug', '───▶︎ :fg-info:' . $logicalId_name . ' (' . $_cmd_id . ') =:/fg: ' . $_value . ' -- :fg-info:' . (__('valeur Box', __FILE__)) . ' =:/fg: ' . $data['value'] . ' -- :fg-info:' . (__('Etat Option Inverser', __FILE__)) . ' =:/fg: ' . $Cmd->getDisplay('invertBinary'));
+            Log::add('Freebox_OS', 'debug', '───▶︎ :fg-info:' . $logicalId_name . ' (' . $_cmd_id . ') =:/fg: ' . $_value . ' -- :fg-info:' . (__('valeur Box', __FILE__)) . ' =:/fg: ' . $data['value'] . ' -- :fg-info:' . (__('État Option Inverser', __FILE__)) . ' =:/fg: ' . $Cmd->getDisplay('invertBinary'));
         }
         return $_value;
     }
@@ -1803,7 +1803,7 @@ class Free_Refresh
         $_value = $data['history'][$nb_pushed_k]['value'];
         $timestamp = $data['history'][$nb_pushed_k]['timestamp'];
         if ($log_result == true) {
-            Free_API::log('Freebox_OS', 'debug', '───▶︎ :fg-info:' . '[' . $Cmd->getName() . ']' . ' :' . (__('Nb de valeur enregistrée -1', __FILE__)) . ' =:/fg: ' . $nb_pushed_k . ' -- :fg-info:' . (__('Valeur historique récente', __FILE__)) . ' =:/fg: ' . $_value . ' [' . date("d/m/Y H:i:s", $timestamp) . ' - ' . $timestamp  . ']');
+            Free_API::log('Freebox_OS', 'debug', '───▶︎ :fg-info:' . '[' . $Cmd->getName() . ']' . ' :' . (__('Nb de valeurs enregistrées -1', __FILE__)) . ' =:/fg: ' . $nb_pushed_k . ' -- :fg-info:' . (__('Valeur historique récente', __FILE__)) . ' =:/fg: ' . $_value . ' [' . date("d/m/Y H:i:s", $timestamp) . ' - ' . $timestamp  . ']');
         }
         if ($Cmd->getConfiguration('history_remote') == $timestamp) {
             if ($log_result == true) {
@@ -1847,7 +1847,7 @@ class Free_Refresh
                 $_cmd_ep_id = $data['ep_id'];
             }
             $EqLogic->checkAndUpdateCmd($_cmd_ep_id, $_value);
-            if ($Cmd->getName() == 'Etat Code PIN') {
+            if ($Cmd->getName() == 'État Code PIN') {
                 $_value = 'XXXXXXXXX';
             }
             Free_API::log('Freebox_OS', 'debug', ':fg-info:───▶︎ ' . $Cmd->getName() . ' ::/fg: ' . str_replace(["\r", "\n"], "", $_value) . ' ' . $Cmd->getUnite());
@@ -1930,16 +1930,16 @@ class Free_Refresh
             Free_API::log('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('La version API du player est disponible', __FILE__)) . ':/fg: : ' . $player_API_VERSION);
         } else {
             if (!isset($results_player['api_version'])) {
-                Free_API::log('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . (__('La version API du player n\'est disponible', __FILE__)) . ':/fg: ' . Free_API::okNok(false));
+                Free_API::log('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . (__('La version API du player n\'est pas disponible', __FILE__)) . ':/fg: ' . Free_API::okNok(false));
             } else {
                 $player_API_VERSION = $results_player['api_version'];
-                Free_API::log('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . (__('La version API du player n\'est disponible, utilisation API par défaut', __FILE__)) . ':/fg: : ' . $player_API_VERSION);
+                Free_API::log('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . (__('La version API du player n\'est pas disponible, utilisation API par défaut', __FILE__)) . ':/fg: : ' . $player_API_VERSION);
             }
         }
         if ($EqLogics->getConfiguration('player') == 'OK' && $EqLogics->getConfiguration('player_MAC') === 'ID') {
             $results_playerID = $Free_API->universal_get('universalAPI', null, null, 'player/' . $EqLogics->getConfiguration('action') . '/api/' . $player_API_VERSION . '/status', true, true, false);
             if (isset($results_playerID['power_state'])) {
-                Free_API::log('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Le status du Player est disponible', __FILE__)) . ':/fg:');
+                Free_API::log('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('Le statut du Player est disponible', __FILE__)) . ':/fg:');
                 //Status
                 $list = 'power_state';
                 $para_resultTV = array('nb' => 0, 1 => null, 2 => null, 3 => null);
@@ -1957,7 +1957,7 @@ class Free_Refresh
                 if (isset($results_playerID['player']['state'])) {
                     $resultTV = $results_playerID['player']['state'];
                 } else {
-                    $resultTV = array('playback_state' => (__('Arrêter ou non disponible', __FILE__)));
+                    $resultTV = array('playback_state' => (__('Arrêté ou non disponible', __FILE__)));
                     Free_API::log('Freebox_OS', 'debug', ':fg-warning:' . (__('Il n\'est pas possible de récupérer l\'état du player, forçage de la valeur', __FILE__)) . ' ::/fg: ' . $resultTV['playback_state']);
                 }
                 $list = 'playback_state';
@@ -1986,10 +1986,10 @@ class Free_Refresh
                 $result = $results_player_info;
                 Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultTV, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
             } else {
-                Free_API::log('Freebox_OS', 'debug', ':fg-info:' . (__('Le status du Player n\'est pas disponible car le Player n\'est pas joignable', __FILE__)) . ':/fg:');
+                Free_API::log('Freebox_OS', 'debug', ':fg-info:' . (__('Le statut du Player n\'est pas disponible car le Player n\'est pas joignable', __FILE__)) . ':/fg:');
             }
         } else {
-            Free_API::log('Freebox_OS', 'debug', ':fg-info:' . (__('Il n\'est pas possible de récupérer le status du Player', __FILE__)) . ':/fg:');
+            Free_API::log('Freebox_OS', 'debug', ':fg-info:' . (__('Il n\'est pas possible de récupérer le statut du Player', __FILE__)) . ':/fg:');
         }
         if ($_action) {
             // Après une action : adresse IP et télécommande non relues
@@ -2024,7 +2024,7 @@ class Free_Refresh
                 }
             }
         } else {
-            Free_API::log('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . (__('BOX EN MODE BRIDGE : Pas de Récupération de l\'adresse IP', __FILE__)) . ':/fg:');
+            Free_API::log('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . (__('BOX EN MODE BRIDGE : Pas de récupération de l\'adresse IP', __FILE__)) . ':/fg:');
         }
     }
     private static function refresh_freeplug($EqLogics, $Free_API, $para_LogicalId = null, $para_Value = null, $para_Config = null, $log_Erreur = null, $para_Value_calcul = null, $para_Config_eq = null)
@@ -2101,7 +2101,7 @@ class Free_Refresh
                     Free_API::log('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . $log_Erreur .  ':/fg: ' .  (__('VM : Impossible de faire la mise à jour', __FILE__)));
                 }
             } else {
-                Free_API::log('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . 'VM' .  ':/fg: : ' .  (__('Problème lors de la requête impossible de faire la mise à jour de l\'équipement', __FILE__)));
+                Free_API::log('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . 'VM' .  ':/fg: : ' .  (__('Problème lors de la requête : impossible de faire la mise à jour de l\'équipement', __FILE__)));
             }
         }
 
@@ -2217,7 +2217,7 @@ class Free_Refresh
             Free_Refresh::refresh_VALUE($EqLogics, $result, $list, $para_resultWI, $para_LogicalId, $para_Value, $para_Config, $log_Erreur, $para_Value_calcul);
             $para_LogicalId = null;
         } else {
-            Free_API::log('Freebox_OS', 'warning', ':fg-warning:' . __('La version minimun de l\'API doit être en', __FILE__) . ' = v16 :/fg:───▶︎ ' . (__('La version actuelle de la box est', __FILE__)) . ' ' . $API_version);
+            Free_API::log('Freebox_OS', 'warning', ':fg-warning:' . __('La version minimum de l\'API doit être en', __FILE__) . ' = v16 :/fg:───▶︎ ' . (__('La version actuelle de la box est', __FILE__)) . ' ' . $API_version);
         }
 
         Free_API::log('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Mise à jour', __FILE__)) . ' ::/fg: ' . (__('Status des Cartes', __FILE__)));
