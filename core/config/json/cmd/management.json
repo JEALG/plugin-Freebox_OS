@@ -431,7 +431,7 @@
             "subtype": "binary",
             "template": "default",
             // "unit": "",
-            // "generic_type": "",
+            "generic_type": "SWITCH_STATE",
             "visible": true,
             // "historized": false,
             // "link": "",

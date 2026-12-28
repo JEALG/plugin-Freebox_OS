@@ -138,6 +138,8 @@ function Freebox_OS_postUpdate()
 		Freebox_OS_moveWifiPlanningToSystem();
 		// Lampes couleur : commande action "Couleur" passée du type curseur au type couleur du core
 		Freebox_OS_updateLightColorCmd();
+		// Types génériques : appliqués aux commandes déjà créées dont le type générique est vide (partie domotique non touchée)
+		Freebox_OS_updateGenericTypes();
 		Freebox_OS_log('info', '|  └───▶︎  OK  ' . __('Fin du nettoyage lors de la migration de box', __FILE__));
 		Freebox_OS_log('info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 2/3 ::/fg: ' . __('Changement de nom de certains équipements', __FILE__));
 		$eqLogics = eqLogic::byType($plugin->getId());
@@ -490,4 +492,65 @@ function Freebox_OS_removeConstantCalcul()
 			}
 		}
 	}
+}
+
+/**
+ * Types génériques (generic_type) des commandes : déclarés dans les fichiers core/config/json/cmd/*.json, ils ne sont posés
+ * par le core qu'à la création de la commande. Cette migration les applique aux commandes déjà créées dont le type générique
+ * est encore vide, sans jamais écraser un type générique existant (choix de l'utilisateur ou déjà correct).
+ * La partie domotique (eq_group tiles / nodes / tiles_SP) n'est pas touchée.
+ * Le type générique n'est posé que si le type et le sous-type de la commande sont identiques à ceux de la définition JSON.
+ */
+function Freebox_OS_updateGenericTypes()
+{
+	// Carte logicalId => array(generic_type, type, sous-type), lue dans les JSON du plugin
+	$map = array();
+	foreach (glob(__DIR__ . '/../core/config/json/cmd/*.json') as $path) {
+		$content = translate::exec((string) @file_get_contents($path), $path);
+		// Commentaires // seulement en début de ligne (comme Freebox_OS::AddCommand_json) : les // d'une URL sont conservés
+		$config = json_decode(preg_replace('/,(\s*[}\]])/', '$1', preg_replace('#^\s*//.*$#m', '', $content)), true);
+		foreach ((array) ($config['commands'] ?? array()) as $c) {
+			if (empty($c['logicalId']) || empty($c['generic_type'])) {
+				continue;
+			}
+			// logicalId avec marqueur dynamique (%id%...) : ignoré, la commande reçoit déjà son générique à sa création
+			if (strpos($c['logicalId'], '%') !== false) {
+				continue;
+			}
+			$map[$c['logicalId']] = array($c['generic_type'], $c['type'] ?? '', $c['subtype'] ?? '');
+		}
+	}
+	if (empty($map)) {
+		return;
+	}
+	$count = 0;
+	foreach (eqLogic::byType('Freebox_OS') as $eqLogic) {
+		// Partie domotique non touchée (tuiles et noeuds de la maison connectée)
+		if (in_array($eqLogic->getConfiguration('eq_group'), array('tiles', 'nodes', 'tiles_SP'), true)) {
+			continue;
+		}
+		foreach ($eqLogic->getCmd() as $cmd) {
+			if (!isset($map[$cmd->getLogicalId()])) {
+				continue;
+			}
+			// Type générique déjà renseigné : on ne touche pas
+			if ((string) $cmd->getGeneric_type() !== '') {
+				continue;
+			}
+			list($generic, $type, $subtype) = $map[$cmd->getLogicalId()];
+			// Type et sous-type identiques à la définition JSON : pas de générique sur une commande de forme différente
+			if ($cmd->getType() !== $type || $cmd->getSubType() !== $subtype) {
+				continue;
+			}
+			try {
+				$cmd->setGeneric_type($generic);
+				$cmd->save(true);
+				$count++;
+				Freebox_OS_log('info', '|  :fg-info:└───▶︎ ' . __('Type générique ajouté', __FILE__) . ' ::/fg: ' . $eqLogic->getName() . ' : ' . $cmd->getName() . ' ───▶︎ ' . $generic);
+			} catch (Exception $e) {
+				Freebox_OS_log('warning', '|  └───▶︎ ' . __('Type générique non ajouté', __FILE__) . ' : ' . $cmd->getName() . ' (' . $e->getMessage() . ')');
+			}
+		}
+	}
+	Freebox_OS_log('info', '|  └───▶︎  OK  ' . __('Types génériques des commandes mis à jour', __FILE__) . ' : ' . $count);
 }

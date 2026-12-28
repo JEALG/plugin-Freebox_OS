@@ -620,7 +620,7 @@
             "subtype": "binary",
             "template": "core::line",
             // "unit": "",
-            // "generic_type": "",
+            "generic_type": "SWITCH_STATE",
             "visible": false,
             "historized": true,
             // "link": "",
