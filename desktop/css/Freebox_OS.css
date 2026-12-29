@@ -54,8 +54,6 @@
 .fbx-widget .fbx-info { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: calc(12 * var(--fbx-u)); }
 .fbx-widget .fbx-info > span:first-child { opacity: .7; overflow-wrap: anywhere; }
 .fbx-widget .fbx-info > span:last-child { text-align: right; overflow-wrap: anywhere; }
-.fbx-widget .fbx-info > .fbx-stats { margin-left: auto; font-size: calc(10 * var(--fbx-u)); opacity: .55; white-space: nowrap; } /* statistiques (min | moyenne | max) collées à gauche de la valeur */
-.fbx-widget .fbx-info > .fbx-stats i.fbx-trend { width: auto; margin: 0 0 0 5px; font-size: calc(10 * var(--fbx-u)); } /* icône de tendance après les statistiques */
 /* Icônes des libellés : même largeur pour aligner les textes */
 .fbx-widget .fbx-info i, .fbx-widget .fbx-line > span i, .fbx-widget .fbx-switch > span i { width: 16px; margin-right: 6px; text-align: center; }
 .fbx-widget .fbx-info i.fbx-arrow { width: 10px; margin: 0 0 0 4px; font-size: calc(10 * var(--fbx-u)); opacity: .6; } /* partie repliée (option fold) : flèche après le libellé */

@@ -34,6 +34,9 @@ class Freebox_OS extends eqLogic
 	public static $logCreate = 'Freebox_OS';
 	// Valeur de "Afficher uniquement les connectés" avant l'enregistrement, lue en base dans preSave (préfixe _ : non enregistré en base)
 	private $_oldUpdateVisible = null;
+	// Clés de configuration du plugin chiffrees en base par le core : le jeton d'application de la box (secret durable)
+	// config::save le chiffre, config::byKey le dechiffre de maniere transparente (voir la migration dans plugin_info/install.php)
+	public static $_encryptConfigKey = array('FREEBOX_SERVER_APP_TOKEN');
 
 	/*     * ***********************Methode static*************************** */
 	// Dossiers exclus de la sauvegarde Jeedom : icônes des appareils réseau, téléchargées depuis la box à chaque scan
@@ -1210,32 +1213,11 @@ class Freebox_OS extends eqLogic
 			}
 			return $list;
 		};
-		// Statistiques d'une info numérique historisée (min | moyenne | max sur la période de calcul du core), mêmes conditions que les widgets du core :
-		// option "Afficher statistiques sur les widgets" de Jeedom et case "Afficher les statistiques" de la commande (Dashboard ou Mobile)
-		$stats = function ($_cmd) use ($_version) {
-			if (config::byKey('displayStatsWidget') != 1 || $_cmd->getIsHistorized() != 1 || $_cmd->getSubType() != 'numeric' || $_cmd->getDisplay('showStatsOn' . $_version, 1) != 1) return null;
-			$hours = (int) config::byKey('historyCalculPeriod');
-			$statistique = $_cmd->getStatistique(date('Y-m-d H:i:s', strtotime('-' . $hours . ' hour')), date('Y-m-d H:i:s'));
-			// Pas d'historique sur la période : valeur actuelle partout (comme le core)
-			if (empty($statistique['min']) && empty($statistique['avg']) && empty($statistique['max'])) {
-				$statistique = array_fill_keys(array('min', 'avg', 'max'), floatval($_cmd->execCmd()));
-			}
-			// Tendance sur sa propre période du core, seuils du core : monte, descend ou stable
-			$tendance = $_cmd->getTendance(date('Y-m-d H:i:s', strtotime('-' . (int) config::byKey('historyCalculTendance') . ' hour')), date('Y-m-d H:i:s'));
-			if ($tendance > config::byKey('historyCalculTendanceThresholddMax')) {
-				$trend = 'fas fa-arrow-up';
-			} elseif ($tendance < config::byKey('historyCalculTendanceThresholddMin')) {
-				$trend = 'fas fa-arrow-down';
-			} else {
-				$trend = 'fas fa-minus';
-			}
-			return array('min' => round(floatval($statistique['min']), 1), 'avg' => round(floatval($statistique['avg']), 1), 'max' => round(floatval($statistique['max']), 1), 'hours' => $hours, 'trend' => $trend);
-		};
-		// Ligne d'info : une valeur (options : unit, map, round, prefix, alert), hideEmpty / hideZero / bar dans $_item ; statistiques avant la valeur (option du core)
-		$info = function ($_logicalId, $_label, $_icon = '', $_part = array(), $_item = array()) use ($cmd, $ref, $stats) {
+		// Ligne d'info : une valeur (options : unit, map, round, prefix, alert), hideEmpty / hideZero / bar dans $_item
+		$info = function ($_logicalId, $_label, $_icon = '', $_part = array(), $_item = array()) use ($cmd, $ref) {
 			$info = $cmd('info', $_logicalId);
 			if (!is_object($info)) return null;
-			return array_merge(array('type' => 'info', 'label' => $_label, 'icon' => $_icon, 'parts' => array(array_merge(array('ref' => $ref($info), 'unit' => $info->getUnite()), $_part)), 'stats' => $stats($info)), $_item);
+			return array_merge(array('type' => 'info', 'label' => $_label, 'icon' => $_icon, 'parts' => array(array_merge(array('ref' => $ref($info), 'unit' => $info->getUnite()), $_part))), $_item);
 		};
 		// Interrupteur : info d'état + commandes On / Off visibles
 		$toggle = function ($_state, $_on, $_off, $_label, $_icon) use ($cmd, $ref) {
@@ -2035,7 +2017,6 @@ class Freebox_OS extends eqLogic
 			'admin' => (isConnect('admin') || ($_key == 'VM' && $this->getConfiguration('vmUserControl', 0) == 1)) ? 1 : 0,
 			'txt' => array(
 				'readOnly' => __('Réservé aux administrateurs', __FILE__),
-				'stats' => __('Minimum | Moyenne | Maximum sur %s h', __FILE__),
 				'showSecret' => __('Afficher le nom complet', __FILE__),
 				'hideSecret' => __('Masquer le nom', __FILE__),
 			),

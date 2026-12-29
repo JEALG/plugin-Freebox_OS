@@ -188,13 +188,6 @@
 				info: function(item, box) {
 					var row = el('div', 'fbx-info');
 					row.appendChild(label(item));
-					// Statistiques (option du core) juste avant la valeur : min | moyenne | max sur la période de calcul
-					if (item.stats) {
-						var stats = el('span', 'fbx-stats', item.stats.min + ' | ' + item.stats.avg + ' | ' + item.stats.max);
-						stats.title = T.stats.replace('%s', item.stats.hours);
-						if (item.stats.trend) stats.appendChild(el('i', item.stats.trend + ' fbx-trend')); // tendance : monte, descend ou stable
-						row.appendChild(stats);
-					}
 					var value = el('span', item.secret ? 'fbx-secret' : '');
 					row.appendChild(value);
 					box.appendChild(row);

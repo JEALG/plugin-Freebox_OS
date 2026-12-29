@@ -12,31 +12,30 @@ function Freebox_OS_log($_level, $_message)
 		log::add('Freebox_OS', $_level, $_message);
 	}
 }
+
 function Freebox_OS_install()
 {
 	// Cron FreeboxPUT (mise à jour des commandes)
 	Freebox_OS::cronCreate('FreeboxPUT');
 
-	// Nouvelle installation : connexion sécurisée (HTTPS) activée
-	if (config::byKey('FREEBOX_HTTPS', 'Freebox_OS') === '') {
-		config::save('FREEBOX_HTTPS', 1, 'Freebox_OS');
-	}
-	Freebox_OS_updateConfig();
+	// true : première installation (HTTPS activé par défaut dans Freebox_OS_updateConfig)
+	Freebox_OS_updateConfig(true);
 }
 function Freebox_OS_update()
 {
-	// Mise à jour : connexion HTTP gardée, la connexion sécurisée (HTTPS) s'active dans l'assistant d'appairage après un test
-	if (config::byKey('FREEBOX_HTTPS', 'Freebox_OS') === '') {
-		config::save('FREEBOX_HTTPS', 0, 'Freebox_OS');
-	}
-	// Pas de clé API (aucune API plugin exposée) : purge d'une éventuelle clé existante
-	$pluginId = basename(realpath(__DIR__ . '/..'));
-	config::remove('api', $pluginId);
-	config::remove("api::{$pluginId}::mode");
-	config::remove("api::{$pluginId}::restricted");
+	// Pas de clé API (aucune API plugin exposée) : purge d'une éventuelle clé héritée
+	Freebox_OS_removeApiKey();
 
 	// Variables du plugin, dont la version des équipements (FREEBOX_EQ_VERSION) : avant toute création ou mise à jour d'équipement
 	Freebox_OS_updateConfig();
+
+	// Chiffrement en base du jeton d'application (voir Freebox_OS::$_encryptConfigKey) : on relit puis réécrit la valeur.
+	// Idempotent : un jeton déjà en clair est renvoyé tel quel par config::byKey, puis chiffré par config::save ;
+	// un jeton déjà chiffré est déchiffré à la lecture puis rechiffré à l'écriture (pas de double chiffrement).
+	$appToken = config::byKey('FREEBOX_SERVER_APP_TOKEN', 'Freebox_OS');
+	if ($appToken !== '') {
+		config::save('FREEBOX_SERVER_APP_TOKEN', $appToken, 'Freebox_OS');
+	}
 
 	// Anciens fichiers supprimés après la copie des nouveaux (pre_update s'exécute avec l'ancienne version du plugin)
 	Freebox_OS_removeOldFiles();
@@ -81,6 +80,9 @@ function Freebox_OS_update()
 	$cron->save();
 	Freebox_OS_log('info', ' OK  ' . __('Création du cron', __FILE__) . ' FreeboxUpdate : ' . date('d/m/Y H:i', time() + 120));
 	Freebox_OS_log('info', ':fg-warning:[Update] ' . __('Certaines fonctions seront mises à jour dans environ 2 minutes (modification des équipements, puis redémarrage du démon)', __FILE__) . ':/fg:');
+
+	// Sécurité : si une clé API subsiste malgré la purge, la désactiver et la restreindre
+	Freebox_OS_disableApiKey();
 }
 /**
  * Suite de la mise à jour : modifications des équipements, exécutées par le cron unique FreeboxUpdate (Freebox_OS::FreeboxUpdate) et pas pendant la mise à jour du plugin.
@@ -174,10 +176,7 @@ function Freebox_OS_remove()
 	}
 	config::remove('FREEBOX_UPDATE_AFTER', 'Freebox_OS');
 	// Suppression Clef API
-	$pluginId = basename(realpath(__DIR__ . '/..'));
-	config::remove('api', $pluginId);
-	config::remove("api::{$pluginId}::mode");
-	config::remove("api::{$pluginId}::restricted");
+	Freebox_OS_removeApiKey();
 }
 
 // Fonctions préfixées par l'id du plugin : pas de conflit avec les mêmes fonctions d'un autre plugin chargées dans le même processus PHP
@@ -349,7 +348,7 @@ function Freebox_OS_removeOldFiles()
 		}
 	}
 }
-function Freebox_OS_updateConfig()
+function Freebox_OS_updateConfig($_isInstall = false)
 {
 	//Info version API 	
 	$FREEBOX_API = 'v16';
@@ -382,6 +381,11 @@ function Freebox_OS_updateConfig()
 		if (empty(config::byKey($key, 'Freebox_OS'))) {
 			config::save($key, $value, 'Freebox_OS');
 		}
+	}
+	// Connexion sécurisée (HTTPS) : activée à la première installation, HTTP conservé sur une installation existante
+	// (elle s'active ensuite dans l'assistant d'appairage après un test)
+	if (config::byKey('FREEBOX_HTTPS', 'Freebox_OS') === '') {
+		config::save('FREEBOX_HTTPS', $_isInstall ? 1 : 0, 'Freebox_OS');
 	}
 	// Ancienne clé de configuration, plus utilisée
 	config::remove('FREEBOX_REBOOT_DEAMON', 'Freebox_OS');
@@ -547,4 +551,23 @@ function Freebox_OS_updateGenericTypes()
 		}
 	}
 	Freebox_OS_log('info', '|  └───▶︎  OK  ' . __('Types génériques des commandes mis à jour', __FILE__) . ' : ' . $count);
+}
+
+// Purge d'une éventuelle clé API héritée (aucune API plugin exposée) : appelée au début de update et dans remove
+function Freebox_OS_removeApiKey()
+{
+	$pluginId = basename(realpath(__DIR__ . '/..'));
+	config::remove('api', $pluginId);
+	config::remove("api::{$pluginId}::mode");
+	config::remove("api::{$pluginId}::restricted");
+}
+
+// Sécurité : si une clé API subsiste malgré la purge, la désactiver et la restreindre
+function Freebox_OS_disableApiKey()
+{
+	$pluginId = basename(realpath(__DIR__ . '/..'));
+	if (config::byKey('api', $pluginId) !== '') {
+		config::save("api::{$pluginId}::mode", 'disable');
+		config::save("api::{$pluginId}::restricted", 1);
+	}
 }
