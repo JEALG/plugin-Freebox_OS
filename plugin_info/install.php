@@ -14,12 +14,6 @@ function Freebox_OS_log($_level, $_message)
 }
 function Freebox_OS_install()
 {
-	// Pas de clé API (aucune API plugin exposée) : purge d'une éventuelle clé existante
-	$pluginId = basename(realpath(__DIR__ . '/..'));
-	config::remove('api', $pluginId);
-	config::remove("api::{$pluginId}::mode");
-	config::remove("api::{$pluginId}::restricted");
-
 	// Cron FreeboxPUT (mise à jour des commandes)
 	Freebox_OS::cronCreate('FreeboxPUT');
 
