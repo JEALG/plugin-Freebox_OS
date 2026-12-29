@@ -14,11 +14,11 @@ function Freebox_OS_log($_level, $_message)
 }
 function Freebox_OS_install()
 {
-	//Clef API    
-	jeedom::getApiKey('Freebox_OS');
+	// Pas de clé API (aucune API plugin exposée) : purge d'une éventuelle clé existante
 	$pluginId = basename(realpath(__DIR__ . '/..'));
-	config::save("api::{$pluginId}::mode", 'disable');
-	config::save("api::{$pluginId}::restricted", 1);
+	config::remove('api', $pluginId);
+	config::remove("api::{$pluginId}::mode");
+	config::remove("api::{$pluginId}::restricted");
 
 	// Cron FreeboxPUT (mise à jour des commandes)
 	Freebox_OS::cronCreate('FreeboxPUT');
@@ -35,11 +35,11 @@ function Freebox_OS_update()
 	if (config::byKey('FREEBOX_HTTPS', 'Freebox_OS') === '') {
 		config::save('FREEBOX_HTTPS', 0, 'Freebox_OS');
 	}
-	// Clef API
-	jeedom::getApiKey('Freebox_OS');
+	// Pas de clé API (aucune API plugin exposée) : purge d'une éventuelle clé existante
 	$pluginId = basename(realpath(__DIR__ . '/..'));
-	config::save("api::{$pluginId}::mode", 'disable');
-	config::save("api::{$pluginId}::restricted", 1);
+	config::remove('api', $pluginId);
+	config::remove("api::{$pluginId}::mode");
+	config::remove("api::{$pluginId}::restricted");
 
 	// Variables du plugin, dont la version des équipements (FREEBOX_EQ_VERSION) : avant toute création ou mise à jour d'équipement
 	Freebox_OS_updateConfig();
