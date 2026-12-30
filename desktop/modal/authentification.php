@@ -26,12 +26,13 @@ if (!isConnect('admin')) {
 include_file('core', 'authentification', 'php');
 // Assistant d'appairage : en-tête (logo Freebox, flèches animées dans les deux sens, logo Jeedom), étapes, contenu de l'étape, barre de progression en haut
 // Étapes : pastilles .li_FreeboxOS_Summary (data-href = classe du contenu .FreeboxOS_Display), parcourues par desktop/js/authentification.js
+// Ordre : la Sécurité (test HTTPS + diagnostic) interroge la box et nécessite une session authentifiée AVEC les droits accordés, elle est donc placée après Authentification et Droits.
 $steps = array(
     'home' => array('fab fa-ello', '{{Accueil}}'),
     'setting' => array('fas fa-cogs', '{{Réglages}}'),
-    'security' => array('fas fa-lock', '{{Sécurité}}'),
     'authentification' => array('fas fa-rss', '{{Authentification}}'),
     'rights' => array('fas fa-balance-scale-right', '{{Droits}}'),
+    'security' => array('fas fa-lock', '{{Sécurité}}'),
     'room' => array('fas fa-bezier-curve', '{{Freebox Delta}}'),
     'scan' => array('fas fa-search-plus', '{{Scan des équipements}}'),
     'end' => array('fas fa-check', '{{Fin}}'),
@@ -110,41 +111,18 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
             </div>
             <h4 class="textFreebox"></h4>
             <div class="alert alert-info">{{C'est parti, lançons-nous. Pour commencer, nous allons valider les réglages}}</div>
+            <p class="fbxPair-legend"><span class="fbxPair-dot"></span>{{Les lignes en vert sont modifiables ; les autres champs sont en lecture seule.}}</p>
             <form class="form-horizontal fbxPair-form">
                 <fieldset>
-                    <div class="form-group">
-                        <label class="col-sm-6 control-label">{{IP Freebox :}}</label>
-                        <div class="col-sm-6">
+                    <div class="form-group fbxPair-editable">
+                        <label class="col-sm-7 control-label">{{IP Freebox :}} <span class="label label-success fbxPair-editTag">{{Modifiable}}</span></label>
+                        <div class="col-sm-5">
                             <input id="input_freeboxIP" type="text" class="configKey form-control" data-l1key="FREEBOX_SERVER_IP" />
                         </div>
                     </div>
-                    <div class="form-group debugFreeOS debugHide">
-                        <label class="col-sm-6 control-label">{{Nom de l'application Freebox serveur :}}</label>
-                        <div class="col-sm-6">
-                            <input id="input_freeNameAPP" type="text" class="configKey form-control" data-l1key="FREEBOX_SERVER_APP_NAME" disabled />
-                        </div>
-                    </div>
-                    <div class="form-group debugFreeOS debugHide">
-                        <label class="col-sm-6 control-label">{{Id de l'application Freebox serveur :}}</label>
-                        <div class="col-sm-6">
-                            <input id="input_IdApp" type="text" class="configKey form-control" data-l1key="FREEBOX_SERVER_APP_ID" disabled />
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label class="col-sm-6 control-label">{{Nom de l'équipement connecté :}}</label>
-                        <div class="col-sm-6">
-                            <input id="input_DeviceName" type="text" class="configKey form-control" data-l1key="FREEBOX_SERVER_DEVICE_NAME" disabled />
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label class="col-sm-6 control-label">{{Version API de la Freebox :}}</label>
-                        <div class="col-sm-6">
-                            <input id="input_API" type="text" class="configKey form-control" data-l1key="FREEBOX_API" disabled />
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label class="col-sm-6 control-label">{{Ajouter automatiquement les équipements détectés dans :}}</label>
-                        <div class="col-sm-6">
+                    <div class="form-group fbxPair-editable">
+                        <label class="col-sm-7 control-label">{{Ajouter automatiquement les équipements détectés dans :}} <span class="label label-success fbxPair-editTag">{{Modifiable}}</span></label>
+                        <div class="col-sm-5">
                             <select id="sel_object_default" class="configKey form-control" data-l1key="defaultParentObject">
                                 <option value="">{{Aucune}}</option>
                                 <?php
@@ -157,12 +135,40 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
                             </select>
                         </div>
                     </div>
-                    <div class="form-group">
-                        <label class="col-sm-6 control-label">{{Créer l'équipement Air Média :}}
+                    <div class="form-group fbxPair-editable">
+                        <label class="col-sm-7 control-label">{{Créer l'équipement Air Média :}}
                             <sup><i class="fas fa-question-circle" title="{{Si la case est cochée, l'équipement Air Média est créé lors de la recherche des équipements. Attention : le fonctionnement d'AirMedia est vraiment aléatoire, il dépend du player (beaucoup refusent l'envoi de la Freebox, en particulier les appareils Apple)}}"></i></sup>
+                            <span class="label label-success fbxPair-editTag">{{Modifiable}}</span>
                         </label>
-                        <div class="col-sm-6 fbxPair-check">
-                            <input id="checkbox_freeboxAirmedia" type="checkbox" class="configKey" data-l1key="FREEBOX_AIRMEDIA" />
+                        <div class="col-sm-5 fbxPair-check">
+                            <label class="fbxPair-toggle">
+                                <input id="checkbox_freeboxAirmedia" type="checkbox" class="configKey" data-l1key="FREEBOX_AIRMEDIA" />
+                                <span class="fbxPair-toggle-slider"></span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="form-group debugFreeOS debugHide">
+                        <label class="col-sm-7 control-label">{{Nom de l'application Freebox serveur :}}</label>
+                        <div class="col-sm-5">
+                            <input id="input_freeNameAPP" type="text" class="configKey form-control" data-l1key="FREEBOX_SERVER_APP_NAME" disabled />
+                        </div>
+                    </div>
+                    <div class="form-group debugFreeOS debugHide">
+                        <label class="col-sm-7 control-label">{{Id de l'application Freebox serveur :}}</label>
+                        <div class="col-sm-5">
+                            <input id="input_IdApp" type="text" class="configKey form-control" data-l1key="FREEBOX_SERVER_APP_ID" disabled />
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="col-sm-7 control-label">{{Nom de l'équipement connecté :}}</label>
+                        <div class="col-sm-5">
+                            <input id="input_DeviceName" type="text" class="configKey form-control" data-l1key="FREEBOX_SERVER_DEVICE_NAME" disabled />
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="col-sm-7 control-label">{{Version API de la Freebox :}}</label>
+                        <div class="col-sm-5">
+                            <input id="input_API" type="text" class="configKey form-control" data-l1key="FREEBOX_API" disabled />
                         </div>
                     </div>
                 </fieldset>
@@ -177,6 +183,7 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
                     <a class="btn btn-primary fbxPair-doc" title="{{Documentation}}" target="_blank" href="<?php echo $doc; ?>"><i class="fas fa-book"></i><span class="hidden-xs"> {{Documentation}}</span></a>
                     <a class="btn btn-warning bt_FreeboxOS_TestHttps" title="{{Tester la connexion sécurisée}}"><i class="fas fa-vial"></i><span class="hidden-xs"> {{Tester}}</span></a>
                     <a class="btn btn-success bt_FreeboxOS_SaveHttps"><i class="fas fa-save"></i><span class="hidden-xs"> {{Sauvegarder}}</span></a>
+                    <a class="btn btn-primary bt_FreeboxOS_SecurityAudit" title="{{Lancer le diagnostic de sécurité}}"><i class="fas fa-stethoscope"></i><span class="hidden-xs"> {{Lancer Diagnostic}}</span></a>
                 </div>
                 <div class="fbxPair-nav fbxPair-navNext"><a class="btn btn-success bt_FreeboxOS_Next">{{Suivant}} <i class="fas fa-arrow-right"></i></a></div>
             </div>
@@ -184,37 +191,44 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
                 <h3>{{Sécurité}}</h3>
             </div>
             <div class="alert alert-info">{{La connexion sécurisée (HTTPS) chiffre les échanges entre Jeedom et la Freebox : le jeton de session et les réglages envoyés ne circulent plus en clair sur le réseau. Le certificat de la box est vérifié avec les autorités de certification Freebox fournies avec le plugin.}}</div>
-            <div class="alert alert-warning">{{Le chiffrement demande un peu plus de temps à chaque échange avec la Freebox : quelques millisecondes par requête sur le réseau local, ce qui peut rallonger légèrement les actualisations et la recherche des équipements. Le temps de réponse mesuré est affiché après le test.}}</div>
-            <form class="form-horizontal fbxPair-form">
-                <fieldset>
-                    <div class="form-group">
-                        <label class="col-sm-6 control-label">{{Adresse de la Freebox :}}</label>
-                        <div class="col-sm-6">
-                            <input id="input_freeboxHttpsIP" type="text" class="form-control" disabled />
+            <!-- Connexion sécurisée (carte) + diagnostic de sécurité : cartes alignées dans une même grille -->
+            <div class="fbxPair-security">
+                <div class="fbxSec-item fbxSec-wide" id="fbxRemoteCard">
+                    <i class="fbxSec-icon fas fa-globe"></i>
+                    <div class="fbxSec-body">
+                        <div class="fbxSec-label">{{Accès distant & connexion sécurisée}}</div>
+                        <!-- Statut de l'accès distant de la box (renseigné par le diagnostic) + bouton de correction éventuel -->
+                        <div id="fbxRemoteStatus" class="fbxSec-msg"><i class="fas fa-spinner fa-spin"></i> {{Diagnostic en cours}}</div>
+                        <div class="fbxPair-httpsField">
+                            <label>{{Adresse de la Freebox :}}</label>
+                            <input id="input_freeboxHttpsIP" type="text" class="form-control input-sm" disabled />
+                            <i id="fbxAddrEye" class="fas fa-eye cursor fbxPair-addrEye" title="{{Afficher l'adresse}}"></i>
+                        </div>
+                        <div class="fbxPair-httpsField">
+                            <label>{{Chiffrer les échanges Jeedom ↔ Freebox :}} <sup><i class="fas fa-question-circle" title="{{Activez l'interrupteur puis cliquez sur Sauvegarder : la connexion est d'abord testée, elle n'est activée que si le test réussit. Couper l'accès HTTP distant de la box impose que Jeedom communique en HTTPS. Le chiffrement ajoute quelques millisecondes par requête sur le réseau local (temps de réponse affiché après le test).}}"></i></sup></label>
+                            <label class="fbxPair-toggle">
+                                <input id="checkbox_freeboxHttps" type="checkbox" />
+                                <span class="fbxPair-toggle-slider"></span>
+                            </label>
                         </div>
                     </div>
-                    <div class="form-group">
-                        <label class="col-sm-6 control-label">{{Connexion sécurisée (HTTPS) :}}
-                            <sup><i class="fas fa-question-circle" title="{{Cochez la case puis cliquez sur Sauvegarder : la connexion est d'abord testée, elle n'est activée que si le test réussit}}"></i></sup>
-                        </label>
-                        <div class="col-sm-6 fbxPair-check">
-                            <input id="checkbox_freeboxHttps" type="checkbox" />
-                        </div>
-                    </div>
-                </fieldset>
-            </form>
-            <div id="httpsResult" class="alert" style="display:none;"></div>
-            <table id="table_https" class="table table-condensed fbxPair-table" style="display:none;">
-                <tbody>
-                    <tr><td style="width: 40%">{{Adresse testée}}</td><td class="https_url"></td></tr>
-                    <tr><td>{{Certificat de la box}}</td><td class="https_subject"></td></tr>
-                    <tr><td>{{Émis par}}</td><td class="https_issuer"></td></tr>
-                    <tr><td>{{Valable jusqu'au}}</td><td class="https_expire"></td></tr>
-                    <tr><td>{{Modèle de la box}}</td><td class="https_box_model"></td></tr>
-                    <tr><td>{{Temps de réponse}}</td><td class="https_time"></td></tr>
-                </tbody>
-            </table>
-            <p class="fbxPair-hint">{{Cliquez sur Tester pour vérifier la connexion, puis sur Sauvegarder pour enregistrer votre choix}}</p>
+                </div>
+                <div id="fbxSecurityChecks" class="fbxPair-secContents"></div>
+            </div>
+
+            <!-- Zone de résultat toujours présente : l'activation ne décale plus la page, le contenu change en place -->
+            <div id="httpsResult" class="alert alert-info"><i class="fas fa-info-circle"></i> {{Le résultat du test de la connexion sécurisée s'affiche ici.}}</div>
+            <div id="table_https" class="fbxPair-info" style="display:none;">
+                <div class="fbxPair-infoHead" title="{{Afficher / masquer les détails}}"><i class="fas fa-chevron-right fbxPair-infoChevron"></i><i class="fas fa-certificate"></i> {{Détails de la connexion sécurisée}}</div>
+                <div class="fbxPair-infoBody">
+                    <div class="fbxPair-infoRow"><span class="fbxPair-infoLabel"><i class="fas fa-link"></i> {{Adresse testée}}</span><span class="fbxPair-infoVal https_url"></span></div>
+                    <div class="fbxPair-infoRow"><span class="fbxPair-infoLabel"><i class="fas fa-certificate"></i> {{Certificat de la box}}</span><span class="fbxPair-infoVal https_subject"></span></div>
+                    <div class="fbxPair-infoRow"><span class="fbxPair-infoLabel"><i class="fas fa-building"></i> {{Émis par}}</span><span class="fbxPair-infoVal https_issuer"></span></div>
+                    <div class="fbxPair-infoRow"><span class="fbxPair-infoLabel"><i class="far fa-calendar-check"></i> {{Valable jusqu'au}}</span><span class="fbxPair-infoVal https_expire"></span></div>
+                    <div class="fbxPair-infoRow"><span class="fbxPair-infoLabel"><i class="fas fa-hdd"></i> {{Modèle de la box}}</span><span class="fbxPair-infoVal https_box_model"></span></div>
+                    <div class="fbxPair-infoRow"><span class="fbxPair-infoLabel"><i class="fas fa-stopwatch"></i> {{Temps de réponse}}</span><span class="fbxPair-infoVal https_time"></span></div>
+                </div>
+            </div>
         </div>
 
         <div class="FreeboxOS_Display authentification" style="display:none;">
@@ -807,14 +821,108 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
         margin: 10px 0;
     }
 
-    /* Largeur suffisante pour garder les libellés sur une ligne (ex. "Ajouter automatiquement les équipements détectés dans :") */
+    /* Largeur suffisante pour garder les libellés et le badge "Modifiable" sur une ligne (ex. "Ajouter automatiquement les équipements détectés dans :") */
     #fbxPair .fbxPair-form {
-        max-width: 860px;
+        max-width: 1040px;
         margin: 0 auto;
     }
 
     #fbxPair .fbxPair-check {
         padding-top: 7px;
+    }
+
+    /* Étape Réglages : lignes modifiables bien visibles (barre + fond verts) pour les distinguer des champs en lecture seule grisés */
+    #fbxPair .FreeboxOS_Display.setting .fbxPair-editable {
+        position: relative;
+        background: rgba(76, 168, 52, .16);
+        border: 1px solid rgba(76, 168, 52, .45);
+        border-left: 5px solid var(--al-success-color, rgb(76, 168, 52));
+        border-radius: 8px;
+        padding: 8px 12px;
+        margin: 0 0 10px !important;
+    }
+
+    #fbxPair .FreeboxOS_Display.setting .fbxPair-editable .control-label {
+        color: inherit;
+        font-weight: bold;
+    }
+
+    #fbxPair .FreeboxOS_Display.setting .fbxPair-editable .form-control:not([disabled]) {
+        border: 2px solid var(--al-success-color, rgb(76, 168, 52)) !important;
+    }
+
+    /* Interrupteur (comme les widgets) : l'input réel est transparent au-dessus du slider, aucun rendu natif du thème ne s'affiche */
+    #fbxPair .fbxPair-toggle {
+        position: relative;
+        display: inline-block;
+        width: 46px;
+        height: 24px;
+        margin: 0;
+        vertical-align: middle;
+    }
+
+    #fbxPair .fbxPair-toggle input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+        z-index: 2;
+    }
+
+    #fbxPair .fbxPair-toggle-slider {
+        position: absolute;
+        inset: 0;
+        border-radius: 12px;
+        background: rgba(var(--contrast-color, 128, 128, 128), .45);
+        transition: background .2s;
+    }
+
+    #fbxPair .fbxPair-toggle-slider::before {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+        transition: left .2s;
+    }
+
+    #fbxPair .fbxPair-toggle input:checked + .fbxPair-toggle-slider {
+        background: var(--al-success-color, rgb(76, 168, 52));
+    }
+
+    #fbxPair .fbxPair-toggle input:checked + .fbxPair-toggle-slider::before {
+        left: 24px;
+    }
+
+    #fbxPair .fbxPair-editTag {
+        margin-left: 6px;
+        font-size: 10px;
+        white-space: nowrap;
+        vertical-align: middle;
+    }
+
+    #fbxPair .fbxPair-legend {
+        text-align: center;
+        font-size: 12px;
+        margin: 0 auto 10px;
+    }
+
+    #fbxPair .fbxPair-legend .fbxPair-dot {
+        display: inline-block;
+        width: 11px;
+        height: 11px;
+        border-radius: 3px;
+        vertical-align: -1px;
+        margin-right: 4px;
+        background: rgba(76, 168, 52, .25);
+        border-left: 3px solid var(--al-success-color, rgb(76, 168, 52));
     }
 
     #fbxPair .fbxPair-columns {
@@ -1030,5 +1138,303 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
     #fbxPair .debugHide {
         display: none;
         visibility: hidden;
+    }
+
+    /* Diagnostic de sécurité : séparateur et liste de contrôles (icône, libellé, message, bouton de correction), bordure et icône colorées selon le statut */
+    /* Harmonisation de toutes les étapes de l'assistant : blocs d'information présentés en cartes (bordure gauche colorée, fond doux) comme le diagnostic de sécurité */
+    #fbxPair .alert {
+        position: relative;
+        border: 0;
+        border-left: 4px solid rgba(var(--contrast-color, 128, 128, 128), .4);
+        border-radius: 10px;
+        background: rgba(var(--contrast-color, 128, 128, 128), .07);
+        color: inherit;
+        /* Gouttière gauche : laisse la place à l'icône que le thème Jeedom ajoute en ::before (sinon elle se superpose au 2e caractère) */
+        padding: 10px 14px 10px 42px;
+        margin: 0 auto 10px;
+        max-width: 1040px;
+    }
+
+    #fbxPair .alert-info {
+        border-left-color: var(--al-info-color, rgb(70, 150, 220));
+    }
+
+    #fbxPair .alert-warning {
+        border-left-color: var(--al-warning-color, rgb(240, 150, 0));
+    }
+
+    #fbxPair .alert-danger {
+        border-left-color: var(--al-danger-color, rgb(217, 83, 79));
+        background: rgba(217, 83, 79, .12);
+    }
+
+    #fbxPair .alert-success {
+        border-left-color: var(--al-success-color, rgb(76, 168, 52));
+    }
+
+    /* Formulaires de réglages présentés dans une carte douce */
+    #fbxPair .fbxPair-form fieldset {
+        background: rgba(var(--contrast-color, 128, 128, 128), .07);
+        border-radius: 10px;
+        padding: 12px 14px;
+    }
+
+    /* Tableaux (droits, pièces, test HTTPS) arrondis et sur fond doux */
+    #fbxPair .fbxPair-body .table {
+        border-radius: 10px;
+        overflow: hidden;
+        max-width: 900px;
+        margin: 0 auto 10px;
+        background: rgba(var(--contrast-color, 128, 128, 128), .07);
+    }
+
+    /* Détails de la connexion sécurisée : panneau d'informations (icône + libellé à gauche, valeur à droite, séparateurs pointillés) */
+    /* Écart avec la grille de cartes au-dessus */
+    #fbxPair #httpsResult,
+    #fbxPair .fbxPair-info {
+        margin-top: 16px;
+    }
+
+    #fbxPair .fbxPair-info {
+        max-width: 1040px;
+        margin-left: auto;
+        margin-right: auto;
+        margin-bottom: 10px;
+        border-radius: 10px;
+        background: rgba(var(--contrast-color, 128, 128, 128), .07);
+        padding: 4px 14px 8px;
+    }
+
+    /* Panneau repliable (comme METAR) : en-tête cliquable, corps masqué par défaut */
+    #fbxPair .fbxPair-infoHead {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: bold;
+        padding: 8px 0;
+        cursor: pointer;
+        user-select: none;
+    }
+
+    #fbxPair .fbxPair-info.is-open .fbxPair-infoHead {
+        margin-bottom: 2px;
+        border-bottom: 1px solid rgba(var(--contrast-color, 128, 128, 128), .18);
+    }
+
+    #fbxPair .fbxPair-infoHead i {
+        color: var(--al-info-color, rgb(70, 150, 220));
+    }
+
+    #fbxPair .fbxPair-infoChevron {
+        transition: transform .2s;
+    }
+
+    #fbxPair .fbxPair-info.is-open .fbxPair-infoChevron {
+        transform: rotate(90deg);
+    }
+
+    #fbxPair .fbxPair-infoBody {
+        display: none;
+    }
+
+    #fbxPair .fbxPair-info.is-open .fbxPair-infoBody {
+        display: block;
+    }
+
+    #fbxPair .fbxPair-infoRow {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 8px 0;
+        border-bottom: 1px dashed rgba(var(--contrast-color, 128, 128, 128), .3);
+    }
+
+    #fbxPair .fbxPair-infoRow:last-child {
+        border-bottom: 0;
+    }
+
+    #fbxPair .fbxPair-infoLabel {
+        flex: none;
+        font-weight: 500;
+    }
+
+    #fbxPair .fbxPair-infoLabel i {
+        width: 18px;
+        text-align: center;
+        margin-right: 6px;
+        opacity: .7;
+    }
+
+    #fbxPair .fbxPair-infoVal {
+        text-align: right;
+        opacity: .8;
+        word-break: break-word;
+    }
+
+    #fbxPair .fbxPair-sep {
+        border: 0;
+        border-top: 1px solid rgba(var(--contrast-color, 128, 128, 128), .2);
+        margin: 18px 0 12px;
+    }
+
+    #fbxPair .fbxPair-security {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        align-items: stretch;
+        gap: 8px;
+        max-width: 1040px;
+        margin: 0 auto;
+    }
+
+    /* Le conteneur du diagnostic ne forme pas de boîte : ses cartes tuilent directement dans la grille parente, alignées avec la carte Connexion sécurisée */
+    #fbxPair .fbxPair-secContents {
+        display: contents;
+    }
+
+    /* Carte Connexion sécurisée : plus large (2 colonnes) */
+    #fbxPair .fbxSec-wide {
+        grid-column: span 2;
+    }
+
+    #fbxPair .fbxPair-httpsField {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+        font-size: 13px;
+    }
+
+    #fbxPair .fbxPair-httpsField > label:first-child {
+        margin: 0;
+        font-weight: normal;
+        opacity: .85;
+        flex: none;
+    }
+
+    #fbxPair .fbxPair-httpsField .form-control {
+        height: 28px;
+        padding: 2px 8px;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    #fbxPair .fbxPair-addrEye {
+        flex: none;
+        opacity: .7;
+        padding: 4px;
+    }
+
+    #fbxPair .fbxPair-addrEye:hover {
+        opacity: 1;
+    }
+
+    #fbxPair .fbxSec-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        border-left: 4px solid rgba(var(--contrast-color, 128, 128, 128), .4);
+        background: rgba(var(--contrast-color, 128, 128, 128), .07);
+    }
+
+    #fbxPair .fbxSec-icon {
+        font-size: 18px;
+        width: 22px;
+        text-align: center;
+        flex: none;
+        margin-top: 2px;
+    }
+
+    #fbxPair .fbxSec-body {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    #fbxPair .fbxSec-label {
+        font-weight: bold;
+    }
+
+    #fbxPair .fbxSec-msg {
+        font-size: 12px;
+        opacity: .85;
+    }
+
+    #fbxPair .fbxSec-action {
+        margin-top: 6px;
+    }
+
+    /* Plusieurs corrections possibles (ex. un VPN par serveur) : boutons alignés, qui passent à la ligne si besoin */
+    #fbxPair .fbxSec-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+    }
+
+    #fbxPair .fbxSec-actions .fbxSec-action {
+        margin-top: 0;
+    }
+
+    /* Liste de détail dépliable (ex. UPnP IGD) */
+    #fbxPair .fbxSec-detailWrap {
+        margin-top: 6px;
+    }
+
+    #fbxPair .fbxSec-detailLink {
+        font-size: 12px;
+    }
+
+    #fbxPair .fbxSec-detailLink.is-open {
+        font-weight: bold;
+    }
+
+    #fbxPair .fbxSec-detailList {
+        margin: 4px 0 0;
+        padding-left: 18px;
+        font-size: 12px;
+        opacity: .85;
+    }
+
+    #fbxPair .fbxSec-detailList li {
+        word-break: break-word;
+    }
+
+    #fbxPair .fbxSec-ok {
+        border-left-color: var(--al-success-color, rgb(76, 168, 52));
+    }
+
+    #fbxPair .fbxSec-ok .fbxSec-icon {
+        color: var(--al-success-color, rgb(76, 168, 52));
+    }
+
+    #fbxPair .fbxSec-warning {
+        border-left-color: var(--al-warning-color, rgb(240, 150, 0));
+    }
+
+    #fbxPair .fbxSec-warning .fbxSec-icon {
+        color: var(--al-warning-color, rgb(240, 150, 0));
+    }
+
+    #fbxPair .fbxSec-danger {
+        border-left-color: var(--al-danger-color, rgb(217, 83, 79));
+        background: rgba(217, 83, 79, .12);
+    }
+
+    #fbxPair .fbxSec-danger .fbxSec-icon {
+        color: var(--al-danger-color, rgb(217, 83, 79));
+    }
+
+    #fbxPair .fbxSec-info {
+        border-left-color: var(--al-info-color, rgb(70, 150, 220));
+    }
+
+    #fbxPair .fbxSec-info .fbxSec-icon {
+        color: var(--al-info-color, rgb(70, 150, 220));
+    }
+
+    #fbxPair .fbxSec-na {
+        opacity: .7;
     }
 </style>

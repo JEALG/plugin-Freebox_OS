@@ -104,6 +104,24 @@ $('.bt_FreeboxOS_SaveHttps').on('click', function () {
     SetHttps($('#checkbox_freeboxHttps').is(':checked') ? 1 : 0);
 });
 
+$('.bt_FreeboxOS_SecurityAudit').on('click', function () {
+    logs('info', "──────────▶︎ :fg-warning:{{Lancement}}:/fg: {{diagnostic de sécurité}} ◀︎───────────");
+    SecurityAudit();
+});
+
+// Panneau "Détails de la connexion sécurisée" : replié par défaut, l'en-tête l'ouvre/ferme
+$('#fbxPair').on('click', '.fbxPair-infoHead', function () {
+    $(this).closest('.fbxPair-info').toggleClass('is-open');
+});
+
+// Adresse de la Freebox : masquée par défaut (domaine d'accès distant / IP visibles en capture d'écran), l'oeil l'affiche/la masque
+$('#fbxPair').on('click', '#fbxAddrEye', function () {
+    var icon = $(this);
+    var show = icon.hasClass('fa-eye');
+    icon.toggleClass('fa-eye', !show).toggleClass('fa-eye-slash', show).attr('title', show ? '{{Masquer l\'adresse}}' : '{{Afficher l\'adresse}}');
+    $('#input_freeboxHttpsIP').val(show ? fbxAddrReal : fbxAddrMask());
+});
+
 $('.bt_Freebox_Autorisation').on('click', function () {
     logs('info', "──────────▶︎ :fg-warning:{{Lancement}}:/fg: {{Autorisation Freebox}} ◀︎───────────");
     autorisationFreebox();
@@ -154,7 +172,12 @@ function updateMenu(objectclass) {
     $('.li_FreeboxOS_Summary.active').removeClass('active');
     $(objectclass).addClass('active');
     $('.FreeboxOS_Display').hide();
-    $('.FreeboxOS_Display.' + $(objectclass).attr('data-href')).show();
+    var href = $(objectclass).attr('data-href');
+    $('.FreeboxOS_Display.' + href).show();
+    // Lancement automatique du diagnostic de sécurité dès l'ouverture de l'étape Sécurité
+    if (href == 'security' && typeof SecurityAudit === 'function') {
+        SecurityAudit();
+    }
 }
 
 function autorisationFreebox() {
@@ -533,9 +556,17 @@ function SetSetting(ip, VersionAPP, Categorie, Airmedia) {
     });
 }
 // Étape Sécurité : connexion sécurisée (HTTPS)
+// Adresse de la Freebox affichée dans la carte : masquée par défaut, conservée en clair pour l'oeil
+var fbxAddrReal = '';
+function fbxAddrMask() { return fbxAddrReal ? '••••••••••' : ''; }
+function setFreeboxAddr(ip) {
+    fbxAddrReal = ip || '';
+    $('#fbxAddrEye').removeClass('fa-eye-slash').addClass('fa-eye').attr('title', '{{Afficher l\'adresse}}').toggle(!!fbxAddrReal);
+    $('#input_freeboxHttpsIP').val(fbxAddrMask());
+}
+
 function GetHttps() {
-    $('#httpsResult').hide();
-    $('#table_https').hide();
+    $('#table_https').removeClass('is-open').hide(); // détails repliés/masqués jusqu'au test (la zone de résultat, elle, reste en place)
     $.ajax({
         type: "POST",
         url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
@@ -551,13 +582,17 @@ function GetHttps() {
                 jeedomUtils.showAlert({ message: data.result, level: 'danger' });
                 return;
             }
-            $('#input_freeboxHttpsIP').val(data.result.ip);
+            setFreeboxAddr(data.result.ip);
             $('#checkbox_freeboxHttps').prop('checked', data.result.https == 1);
             fbxPairHttpsSaved = (data.result.https == 1);
             setLockState(data.result.https == 1);
             // Connexion sécurisée active : test lancé tout de suite, résultat et certificat affichés sans cliquer sur Tester
             if (data.result.https == 1) {
                 TestHttps();
+            } else {
+                // HTTP : zone de résultat conservée (pas de saut), état affiché en place à la place du test
+                $('#httpsResult').removeClass('alert-success alert-danger alert-warning').addClass('alert-info')
+                    .html('<i class="fas fa-info-circle"></i> {{Connexion non chiffrée (HTTP). Activez le chiffrement puis Sauvegarder pour sécuriser les échanges avec la Freebox ; le test s\'affichera alors ici.}}').show();
             }
             logs('info', "───▶︎ :fg-info:{{Connexion sécurisée}} ::/fg: " + okNok(data.result.https == 1));
         }
@@ -600,9 +635,12 @@ function showHttpsResult(result) {
     $('#httpsResult').removeClass('alert-success alert-danger').addClass(result.success ? 'alert-success' : 'alert-danger').html(message).show();
     $.each(['url', 'subject', 'issuer', 'expire', 'box_model', 'time'], function (i, key) {
         var cell = $('#table_https .https_' + key);
-        // Adresse testée et certificat : domaine d accès à distance et IP masqués, oeil pour les afficher
         if ((key === 'url' || key === 'subject') && result[key] && httpsMask(result[key]) !== result[key]) {
+            // Adresse testée et certificat : domaine d'accès à distance et IP masqués, oeil pour les afficher
             cell.empty().append(httpsSecret(result[key]));
+        } else if ((key === 'expire' || key === 'box_model') && result[key]) {
+            // Détails identifiants de la box (modèle, validité du certificat) : masqués par défaut, oeil pour les afficher
+            cell.empty().append(httpsHidden(result[key]));
         } else {
             cell.text(result[key] || '-');
         }
@@ -626,6 +664,19 @@ function httpsSecret(_text) {
     return $('<span>').append(text, icon);
 }
 
+// Valeur identifiante masquée en entier (modèle de box, validité du certificat), révélable par l'oeil
+function httpsHidden(_text) {
+    var hidden = '••••••';
+    var text = $('<span>').text(hidden);
+    var icon = $('<i class="fas fa-eye cursor" style="margin-left:6px;">').attr('title', '{{Afficher}}');
+    icon.on('click', function () {
+        var show = icon.hasClass('fa-eye');
+        icon.toggleClass('fa-eye', !show).toggleClass('fa-eye-slash', show).attr('title', show ? '{{Masquer}}' : '{{Afficher}}');
+        text.text(show ? _text : hidden);
+    });
+    return $('<span>').append(text, icon);
+}
+
 function TestHttps() {
     $('#httpsResult').removeClass('alert-success alert-danger').addClass('alert-info').html('<i class="fas fa-spinner fa-spin"></i> {{Test en cours}}').show();
     $.ajax({
@@ -636,13 +687,14 @@ function TestHttps() {
         },
         dataType: 'json',
         error: function (request, status, error) {
-            $('#httpsResult').hide();
+            // Zone de résultat conservée en place (pas de saut), état d'erreur affiché à la place du spinner
+            $('#httpsResult').removeClass('alert-info alert-success').addClass('alert-danger').html('<i class="fas fa-times-circle"></i> {{Test de la connexion sécurisée impossible.}}');
             handleAjaxError(request, status, error);
         },
         success: function (data) {
             $('#httpsResult').removeClass('alert-info');
             if (data.state != 'ok') {
-                $('#httpsResult').hide();
+                $('#httpsResult').removeClass('alert-success').addClass('alert-danger').html('<i class="fas fa-times-circle"></i> ' + (data.result || '{{Test de la connexion sécurisée impossible.}}'));
                 jeedomUtils.showAlert({ message: data.result, level: 'danger' });
                 return;
             }
@@ -652,7 +704,7 @@ function TestHttps() {
     });
 }
 
-function SetHttps(https) {
+function SetHttps(https, onDone) {
     $.ajax({
         type: "POST",
         url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
@@ -675,6 +727,164 @@ function SetHttps(https) {
                 level: 'success'
             });
             GetHttps();
+            if (typeof onDone === 'function') onDone(); // ex. relancer le diagnostic de sécurité
+        }
+    });
+}
+
+// Retour en arrière proposé après la dernière correction (null si aucun) : bouton ajouté directement sur la carte concernée (pas de bandeau séparé, donc aucun décalage)
+var fbxSecurityUndo = null;
+
+// Diagnostic de sécurité de la box : récupère les contrôles et les affiche
+function SecurityAudit() {
+    var box = $('#fbxSecurityChecks');
+    // Spinner uniquement au tout premier diagnostic (grille vide) : lors d'un réaffichage (après une correction),
+    // on garde les cartes en place et on les remplace d'un coup à l'arrivée des données, pour ne pas décaler la page.
+    if (box.children('.fbxSec-item').length === 0) {
+        box.html('<div class="text-center" style="padding:8px;"><i class="fas fa-spinner fa-spin"></i> {{Diagnostic en cours}}</div>');
+    }
+    $.ajax({
+        type: "POST",
+        url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
+        data: { action: "SecurityAudit" },
+        dataType: 'json',
+        error: function (request, status, error) {
+            box.children(':not(.fbxSec-item)').remove(); // retire le spinner, garde les cartes déjà affichées
+            handleAjaxError(request, status, error);
+        },
+        success: function (data) {
+            if (data.state != 'ok') {
+                box.children(':not(.fbxSec-item)').remove();
+                jeedomUtils.showAlert({ message: data.result, level: 'danger' });
+                return;
+            }
+            renderSecurityChecks(data.result.checks || []);
+        }
+    });
+}
+
+// Bouton de correction d'un contrôle. Couleur : vert si l'action ouvre/active (enable=1),
+// gris sur une carte "info" (état neutre, pas un risque), orange sinon (risque à corriger).
+function fbxFixButton(check, fix) {
+    var level = (fix.enable == 1) ? 'btn-success' : (check.status === 'info' ? 'btn-default' : 'btn-warning');
+    var button = $('<a class="btn btn-xs fbxSec-action ' + level + '">').html('<i class="fas fa-wrench"></i> ' + fix.label);
+    button.on('click', function () { confirmSecurityFix({ label: check.label, key: check.key, fix: fix }); });
+    return button;
+}
+
+// Liste de détail d'un contrôle (ex. ports ouverts par l'UPnP) : lien qui déplie/replie la liste dans la carte
+function fbxDetailToggle(check) {
+    var link = $('<a class="fbxSec-detailLink cursor">').html('<i class="fas fa-list-ul"></i> {{Voir la liste}} (' + check.detail.length + ')');
+    var list = $('<ul class="fbxSec-detailList" style="display:none;">');
+    check.detail.forEach(function (d) { list.append($('<li>').text(d)); });
+    link.on('click', function () {
+        var open = list.is(':visible');
+        list.toggle(!open);
+        link.toggleClass('is-open', !open);
+    });
+    return $('<div class="fbxSec-detailWrap">').append(link, list);
+}
+
+// Affichage des contrôles : une tuile par contrôle (grille multi-colonnes via CSS), icône selon le statut, libellé, message, bouton(s) de correction
+function renderSecurityChecks(checks) {
+    var box = $('#fbxSecurityChecks').empty();
+    var statusIcons = { ok: 'fas fa-check-circle', warning: 'fas fa-exclamation-triangle', danger: 'fas fa-radiation', info: 'fas fa-info-circle', na: 'fas fa-question-circle' };
+    checks.forEach(function (check) {
+        // Le contrôle "Accès distant" est fusionné dans la carte "Accès distant & connexion sécurisée" (tout est lié : couper le HTTP distant impose Jeedom en HTTPS)
+        if (check.key === 'remote') {
+            renderRemoteStatus(check);
+            return;
+        }
+        var item = $('<div class="fbxSec-item fbxSec-' + (check.status || 'na') + '">');
+        item.append($('<i class="fbxSec-icon">').addClass(check.icon || statusIcons[check.status] || 'fas fa-info-circle'));
+        var body = $('<div class="fbxSec-body">');
+        body.append($('<div class="fbxSec-label">').text(check.label || ''));
+        body.append($('<div class="fbxSec-msg">').text(check.message || ''));
+        // Liste de détail dépliable (ex. UPnP IGD : ports ouverts par appareil)
+        if (check.detail && check.detail.length) {
+            body.append(fbxDetailToggle(check));
+        }
+        // Bouton unique, ou liste de boutons (ex. un VPN par serveur à fermer)
+        if (check.fixList && check.fixList.length) {
+            var actions = $('<div class="fbxSec-actions">');
+            check.fixList.forEach(function (fix) { actions.append(fbxFixButton(check, fix)); });
+            body.append(actions);
+        } else if (check.fix && check.fix.label) {
+            body.append(fbxFixButton(check, check.fix));
+        }
+        // Retour en arrière de la dernière correction : bouton ajouté sur la carte concernée (pas de bandeau séparé)
+        if (fbxSecurityUndo && fbxSecurityUndo.key === check.key) {
+            var undoBtn = $('<a class="btn btn-xs fbxSec-action btn-default fbxSec-undoBtn">').html('<i class="fas fa-undo"></i> ' + (fbxSecurityUndo.label || '{{Annuler}}'));
+            undoBtn.on('click', function () { confirmSecurityFix({ label: check.label, key: check.key, fix: fbxSecurityUndo }); });
+            body.append(undoBtn);
+        }
+        item.append(body);
+        box.append(item);
+    });
+}
+
+// Contrôle "Accès distant" rendu dans la carte fusionnée : couleur de bordure selon le statut, message et bouton de correction
+function renderRemoteStatus(check) {
+    $('#fbxRemoteCard').removeClass('fbxSec-ok fbxSec-warning fbxSec-danger fbxSec-info fbxSec-na').addClass('fbxSec-' + (check.status || 'na'));
+    var zone = $('#fbxRemoteStatus').empty().text(check.message || '');
+    if (check.fix && check.fix.label) {
+        zone.append('<br>').append(fbxFixButton(check, check.fix));
+    }
+}
+
+// Correction d'un contrôle : confirmation (modifie la Freebox, avec avertissement éventuel) puis application.
+// Texte agrandi et couleur forcée sur celle du thème (contrastée en clair comme en sombre), le gris pâle par défaut du dialogue étant peu lisible.
+function confirmSecurityFix(check) {
+    var msg = '<div style="color:rgb(var(--contrast-color, 60, 60, 60));font-size:15px;line-height:1.6;">'
+        + '<div style="font-weight:bold;font-size:17px;margin-bottom:4px;">' + $('<span>').text(check.label || '').html() + '</div>'
+        + '<div>' + $('<span>').text((check.fix.label || '') + ' ?').html() + '</div>';
+    if (check.fix.warn) msg += '<div style="margin-top:8px;"><span class="label label-warning">!</span> ' + $('<span>').text(check.fix.warn).html() + '</div>';
+    msg += '<div style="margin-top:8px;opacity:.8;">{{Cette action modifie la configuration de votre Freebox.}}</div></div>';
+    jeeDialog.confirm(msg, function (result) {
+        if (!result) return;
+        logs('info', "──────────▶︎ :fg-warning:{{Correction}}:/fg: " + (check.fix.label || '') + " ◀︎───────────");
+        SecurityFix(check.fix, check.key);
+    });
+}
+
+function SecurityFix(fix, key) {
+    // Activation de la connexion sécurisée Jeedom↔Freebox : réutilise le flux HTTPS de la section du haut (test + enregistrement), puis relance le diagnostic
+    if (fix.type == 'jeedom_https') {
+        SetHttps(1, SecurityAudit);
+        return;
+    }
+    var payload = { action: "SecurityFix", type: fix.type };
+    if (fix.type == 'incoming') {
+        payload.ids = fix.ids || [];
+        payload.enable = fix.enable;
+    } else if (fix.type == 'upnpigd') {
+        payload.enable = fix.enable;
+    }
+    $.ajax({
+        type: "POST",
+        url: "plugins/Freebox_OS/core/ajax/FreeboxOS.ajax.php",
+        data: payload,
+        dataType: 'json',
+        error: function (request, status, error) {
+            handleAjaxError(request, status, error);
+        },
+        success: function (data) {
+            if (data.state != 'ok') {
+                jeedomUtils.showAlert({ message: data.result, level: 'danger' });
+                return;
+            }
+            jeedomUtils.showAlert({ message: '{{Correction appliquée}}', level: 'success' });
+            // Propose le retour en arrière (bouton sur la carte concernée), sauf pour la DMZ (réactiver exige une IP) et le pare-feu IPv6
+            if (fix.type == 'incoming' || fix.type == 'upnpigd') {
+                var back = (fix.enable == 1) ? 0 : 1;
+                fbxSecurityUndo = {
+                    key: key, type: fix.type, ids: fix.ids, enable: back, name: fix.name,
+                    label: ((back == 1) ? '{{Rouvrir}}' : '{{Refermer}}') + (fix.name ? ' ' + fix.name : '')
+                };
+            } else {
+                fbxSecurityUndo = null;
+            }
+            SecurityAudit(); // relance le diagnostic pour afficher le nouvel état
         }
     });
 }
@@ -713,6 +923,8 @@ function SetDefaultSetting() {
         success: function (data) {
             // Réglages relus seulement une fois le reset fait sur le serveur
             GetSetting();
+            // Reset : la connexion n'est plus établie/vérifiée → cadenas ouvert. Il se refermera après un test HTTPS réussi à l'étape Sécurité.
+            setLockState(false);
             logs('info', "──────────▶︎ :fg-warning:{{Fin Reset de la configuration}}:/fg: ◀︎───────────");
             $('.bt_FreeboxOS_Next').show();
         }
@@ -972,7 +1184,7 @@ function funNext() {
             GetSetting();
             break;
         case 'security':
-            progress(20);
+            progress(60);
             GetHttps();
             break;
         case 'authentification':
@@ -1012,7 +1224,7 @@ function funPrev() {
             GetSetting();
             break;
         case 'security':
-            progress(20);
+            progress(60);
             GetHttps();
             break;
         case 'authentification':

@@ -154,6 +154,35 @@ class Free_API
 
     public function track_id() // Doit correspondre à la fonction "auth" de freeboxSession.js (homebridge freebox)
     {
+        $res = $this->requestTrackId();
+        if (self::boxReached($res)) {
+            return $res;
+        }
+        /*
+         * Garde-fou appairage : le protocole configuré (http/https) ne joint pas la box au tout premier authorize.
+         * Deux cas réels : box servant l'API uniquement en HTTPS, ou Jeedom distant dont l'accès HTTP de la box est fermé.
+         * On tente alors l'autre protocole et on mémorise celui qui répond, sinon on restaure le réglage initial.
+         * N'est déclenché qu'à l'appairage (track_id n'est appelé que par l'action "connect"), jamais en fonctionnement.
+         */
+        $https = self::isHttps();
+        config::save('FREEBOX_HTTPS', $https ? 0 : 1, 'Freebox_OS');
+        $alt = $this->requestTrackId();
+        if (self::boxReached($alt)) {
+            Free_API::log(Freebox_OS::$logCreate, 'info', '───▶︎ ' . (__('Garde-fou appairage : la box ne répond pas en', __FILE__)) . ' ' . ($https ? 'HTTPS' : 'HTTP') . ', ' . (__('bascule en', __FILE__)) . ' ' . ($https ? 'HTTP' : 'HTTPS'));
+            return $alt;
+        }
+        config::save('FREEBOX_HTTPS', $https ? 1 : 0, 'Freebox_OS');
+        return $res;
+    }
+
+    // Réponse exploitable de la box (un JSON avec une clé success, que l'autorisation soit accordée ou refusée) : le protocole joint bien la box
+    private static function boxReached($res)
+    {
+        return is_array($res) && array_key_exists('success', $res);
+    }
+
+    private function requestTrackId()
+    {
         try {
             $API_version = $this->API_version;
             if ($API_version == null) {
