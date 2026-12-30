@@ -531,7 +531,7 @@ class Free_CreateEq
                     if (preg_match('/url\(["\']?[^"\')]*\/(spriter-generated-lan\.png)/', $css, $match)) {
                         Free_API::log(Freebox_OS::LOG_EQ, 'debug', $logSprite . __('Téléchargement de', __FILE__) . ' /resources/images/' . $match[1]);
                         $http = Free_API::http(Free_API::baseUrl() . '/resources/images/' . $match[1]);
-                        $sprite = @imagecreatefromstring((string) $http->exec(10, 2));
+                        $sprite = self::imageFromStringNoInterlaceWarning((string) $http->exec(10, 2));
                         if ($sprite === false) {
                             Free_API::log(Freebox_OS::LOG_EQ, 'debug', $logSprite . __('Sprite invalide, utilisation des icônes de l\'API', __FILE__));
                         } else {
@@ -1282,6 +1282,23 @@ class Free_CreateEq
         }
         Free_API::log(Freebox_OS::LOG_EQ, 'debug', '└────────────────────');
     }
+    // Lit une image depuis des octets en masquant uniquement l'avertissement libpng sur les PNG entrelacés
+    // ("Interlace handling should be turned on..."). GD lit correctement ces PNG ; le @ ne suffit pas car le
+    // message est émis par la bibliothèque C libpng. Sert aussi de test : si ce warning disparaît des logs,
+    // c'est qu'il venait bien du plugin (lecture d'une image de la box) et pas d'ailleurs.
+    private static function imageFromStringNoInterlaceWarning($_bytes)
+    {
+        set_error_handler(function ($_errno, $_errstr) {
+            // true : avertissement avalé (seulement l'entrelacement libpng) ; false : laissé au gestionnaire habituel
+            return stripos($_errstr, 'Interlace handling') !== false;
+        });
+        try {
+            return imagecreatefromstring($_bytes);
+        } finally {
+            restore_error_handler();
+        }
+    }
+
     private static function boxImageCard($_png)
     {
         /**
@@ -1293,7 +1310,7 @@ class Free_CreateEq
         if (!function_exists('imagecreatefromstring') || !function_exists('imagecreatetruecolor')) {
             return $_png;
         }
-        $source = @imagecreatefromstring($_png);
+        $source = self::imageFromStringNoInterlaceWarning($_png);
         if ($source === false) {
             return $_png;
         }

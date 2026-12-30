@@ -278,6 +278,47 @@ class Freebox_OS extends eqLogic
 		Free_API::log('Freebox_OS', 'info', '└────────────────────');
 	}
 	/**
+	 * Migration matérielle (ex. passage à l'Ultra, TYPE_FREEBOX fbxgw9r) : suppression des commandes de capteurs
+	 * propres aux anciennes box (Delta, Révolution) qui n'existent plus sur la nouvelle ; les commandes action liées sont déliées.
+	 * Appelée après la vérification des droits de l'appairage (étape Droits de l'assistant). Idempotente : rien si déjà nettoyé.
+	 */
+	public static function cleanupHardwareMigrationCmd()
+	{
+		if (config::byKey('TYPE_FREEBOX', 'Freebox_OS') != 'fbxgw9r') {
+			return;
+		}
+		$oldIds = array(
+			// Migration de la Delta à l'Ultra
+			'temp_cpu_cp_master', 'temp_cpu_ap', 'temp_cpu_cp_slave', 'temp_hdd0',
+			'temp_t1', 'temp_t2', 'temp_t3', 'fan1_speed',
+			// Migration de la Révolution à l'Ultra
+			'temp_cpum', 'temp_cpub', 'temp_sw',
+			'tx_used_rate_xdsl', 'rx_used_rate_xdsl', 'rx_max_rate_xdsl'
+		);
+		$removed = 0;
+		foreach (eqLogic::byType('Freebox_OS') as $eqLogic) {
+			foreach ($oldIds as $cmdDel) {
+				$cmd = $eqLogic->getCmd(null, $cmdDel);
+				if (!is_object($cmd)) {
+					continue;
+				}
+				// Commandes action liées à la commande supprimée : lien retiré
+				foreach ($eqLogic->getCmd('action') as $actionCmd) {
+					if ((string) $actionCmd->getValue() === (string) $cmd->getId()) {
+						$actionCmd->setValue('');
+						$actionCmd->save(true);
+					}
+				}
+				Free_API::log('Freebox_OS', 'info', '───▶︎ ' . __('Migration de box : suppression de la commande', __FILE__) . ' : ' . $cmd->getName() . ' (' . $cmdDel . ') - ' . $eqLogic->getName());
+				$cmd->remove();
+				$removed++;
+			}
+		}
+		if ($removed > 0) {
+			Free_API::log('Freebox_OS', 'info', '───▶︎ :fg-success:' . __('Migration de box (Ultra) : nettoyage des commandes obsolètes terminé', __FILE__) . ':/fg: (' . $removed . ')');
+		}
+	}
+	/**
 	 * Récupère le cron démon $_function du plugin, ou le crée (activé) s'il n'existe pas.
 	 */
 	public static function cronCreate($_function)

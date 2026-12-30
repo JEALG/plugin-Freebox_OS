@@ -1165,7 +1165,10 @@ try {
 			if (Freebox_OS::deamon_info()['state'] != 'ok') {
 				Freebox_OS::deamon_start();
 			}
-			ajax::success((new Free_API())->getFreeboxOpenSessionData());
+			$sessionData = (new Free_API())->getFreeboxOpenSessionData();
+			// Après la vérification des droits de l'appairage : nettoyage des commandes obsolètes en cas de migration matérielle (ex. passage à l'Ultra)
+			Freebox_OS::cleanupHardwareMigrationCmd();
+			ajax::success($sessionData);
 			break;
 		case 'GetWebSocketStatus':
 			ajax::success(Freebox_OS::getWebSocketStatus(init('type') == 'VM' ? 'VM' : 'LAN'));

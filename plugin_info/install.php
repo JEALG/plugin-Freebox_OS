@@ -30,8 +30,6 @@ function Freebox_OS_update()
 	Freebox_OS_updateConfig();
 
 	// Chiffrement en base du jeton d'application (voir Freebox_OS::$_encryptConfigKey) : on relit puis réécrit la valeur.
-	// Idempotent : un jeton déjà en clair est renvoyé tel quel par config::byKey, puis chiffré par config::save ;
-	// un jeton déjà chiffré est déchiffré à la lecture puis rechiffré à l'écriture (pas de double chiffrement).
 	$appToken = config::byKey('FREEBOX_SERVER_APP_TOKEN', 'Freebox_OS');
 	if ($appToken !== '') {
 		config::save('FREEBOX_SERVER_APP_TOKEN', $appToken, 'Freebox_OS');
@@ -97,31 +95,9 @@ function Freebox_OS_postUpdate()
 		Freebox_OS_log('info', '| :fg-info:───▶︎ ' . __('Étape', __FILE__) . ' 1/3 ::/fg: ' . __('Mise à jour des nouveautés et corrections des commandes', __FILE__));
 		Freebox_OS_removeConstantCalcul();
 		Freebox_OS_log('info', '|  └───▶︎ ' . __('Début du nettoyage lors de la migration de box', __FILE__));
-		if (config::byKey('TYPE_FREEBOX', 'Freebox_OS') == 'fbxgw9r') {
-			foreach (
-				array(
-					// Amélioration - Suppression des commandes en cas de migration de Freebox de la Delta à l'Ultra
-					'temp_cpu_cp_master',
-					'temp_cpu_ap',
-					'temp_cpu_cp_slave',
-					'temp_hdd0', // Température disque dur
-					'temp_t1',
-					'temp_t2',
-					'temp_t3',
-					'fan1_speed',
-					// Amélioration - Suppression des commandes en cas de migration de Freebox de la Révolution à l'Ultra
-					'temp_cpum',
-					'temp_cpub',
-					'temp_sw',
-					'tx_used_rate_xdsl',
-					'rx_used_rate_xdsl',
-					'rx_max_rate_xdsl'
-				) as $oldId
-			) {
-				Freebox_OS_removeLogicId($oldId);
-			}
-		}
-		// Gestion réseau : options DHCP "Basculer" remplacées par une commande On et une commande Off (créées par le scan),
+
+		// Nettoyage suite update du 30.12.2027
+
 		// choix mémorisés dans le cache (Free_Update::update_management) et plus dans des commandes info
 		foreach (array('sticky_assignToggle', 'always_broadcastToggle', 'ignore_out_of_range_hintToggle', 'host_info', 'host_type_info', 'method_info', 'add_del_ip_info', 'primary_name_info', 'comment_info', 'profile_id_info', 'mac_filter_info') as $oldId) {
 			Freebox_OS_removeLogicId($oldId, 'management');
@@ -225,18 +201,8 @@ function Freebox_OS_removeLogicId($cmdDel, $eqLogicalId = null)
 	}
 }
 
-/**
- * Mode de veille (standby/config) géré par l'équipement Système : les commandes de planification de l'équipement Wifi
- * (use_planning, use_planningOn, use_planningOff, planning_mode, mode_planning) sont déplacées vers l'équipement Système.
- * Les commandes gardent leur id : scénarios, historiques et liens entre commandes restent valables.
- * Nom, ordre et liste des choix repris de core/config/json/cmd/system.json (traduits).
- * Seulement si la box a le mode de veille (commande has_standby du Système) ; une commande déjà présente dans le Système n'est pas déplacée
- * (la recherche des équipements standards supprimera celle du Wifi). Erreur sur une commande : elle reste dans le Wifi, la mise à jour continue.
- */
-/**
- * Lampes couleur (tiles color_picker) : la commande action "Couleur" (LIGHT_SET_COLOR) était un curseur,
- * elle devient une commande couleur du core (#RRGGBB) et l'info "Etat Couleur" (LIGHT_COLOR) est convertie en #RRGGBB.
- */
+
+// Fonction ajouté pour les corrections du 30.12.2026
 function Freebox_OS_updateLightColorCmd()
 {
 	foreach (eqLogic::byType('Freebox_OS') as $eqLogic) {
@@ -260,7 +226,7 @@ function Freebox_OS_updateLightColorCmd()
 		}
 	}
 }
-
+// Fonction ajouté pour les corrections du 30.12.2026
 function Freebox_OS_moveWifiPlanningToSystem()
 {
 	$wifi = eqLogic::byLogicalId('wifi', 'Freebox_OS');
@@ -307,8 +273,7 @@ function Freebox_OS_moveWifiPlanningToSystem()
 	$system->refreshWidget();
 }
 
-// Anciens fichiers du plugin qui ne sont plus utilisés : chemins depuis la racine du plugin, à compléter à chaque suppression de fichier
-// Appelée par Freebox_OS_update(), après la copie des nouveaux fichiers ; dossier vidé par la suppression retiré lui aussi
+// Nettoyage des anciens fichiers du plugin (après la copie des nouveaux, pre_update s'exécute avec l'ancienne version du plugin)
 function Freebox_OS_removeOldFiles()
 {
 	$oldFiles = array(
