@@ -1187,6 +1187,9 @@ try {
 			$isActive = function ($_id) use ($incoming) {
 				return isset($incoming[$_id]) && $incoming[$_id]['active'];
 			};
+			$isPresent = function ($_id) use ($incoming) {
+				return isset($incoming[$_id]);
+			};
 			$checks = array();
 
 			// 1. Pare-feu IPv6 (connection/ipv6/config)
@@ -1197,7 +1200,9 @@ try {
 					'key' => 'ipv6_firewall', 'icon' => 'fas fa-shield-alt', 'label' => __('Pare-feu IPv6', __FILE__),
 					'status' => $fwOn ? 'ok' : 'warning',
 					'message' => $fwOn ? __('Le pare-feu IPv6 est activé.', __FILE__) : __('Le pare-feu IPv6 est désactivé : les appareils du réseau sont exposés en IPv6.', __FILE__),
-					'fix' => $fwOn ? null : array('type' => 'ipv6_firewall', 'label' => __('Activer le pare-feu IPv6', __FILE__)),
+					'fix' => $fwOn
+						? array('type' => 'ipv6_firewall', 'enable' => 0, 'label' => __('Désactiver le pare-feu IPv6', __FILE__), 'tone' => 'risk', 'warn' => __('Vos appareils deviendront joignables depuis Internet en IPv6. À ne faire que si vous savez pourquoi.', __FILE__))
+						: array('type' => 'ipv6_firewall', 'enable' => 1, 'label' => __('Activer le pare-feu IPv6', __FILE__), 'tone' => 'safe'),
 				);
 			} else {
 				$checks[] = array('key' => 'ipv6_firewall', 'icon' => 'fas fa-shield-alt', 'label' => __('Pare-feu IPv6', __FILE__), 'status' => 'na', 'message' => __('Information indisponible (IPv6 non proposé par la box ou droits insuffisants).', __FILE__), 'fix' => null);
@@ -1212,15 +1217,15 @@ try {
 				$checks[] = array('key' => 'remote', 'icon' => 'fas fa-globe', 'label' => __('Accès distant Freebox OS', __FILE__), 'status' => 'ok', 'message' => __('Aucun accès distant ouvert.', __FILE__), 'fix' => null);
 			} elseif ($httpOn && !$httpsOn) {
 				// On ne propose jamais de couper le HTTP tant que le HTTPS distant n'est pas ouvert : on propose d'abord de l'activer.
-				$checks[] = array('key' => 'remote', 'icon' => 'fas fa-globe', 'label' => __('Accès distant Freebox OS', __FILE__), 'status' => 'warning', 'message' => __('Accès HTTP (non sécurisé) ouvert, HTTPS fermé. Activez d\'abord le HTTPS.', __FILE__), 'fix' => array('type' => 'incoming', 'ids' => array('https'), 'enable' => 1, 'label' => __('Activer l\'accès HTTPS', __FILE__)));
+				$checks[] = array('key' => 'remote', 'icon' => 'fas fa-globe', 'label' => __('Accès distant Freebox OS', __FILE__), 'status' => 'warning', 'message' => __('Accès HTTP (non sécurisé) ouvert, HTTPS fermé. Activez d\'abord le HTTPS.', __FILE__), 'fix' => array('type' => 'incoming', 'ids' => array('https'), 'enable' => 1, 'label' => __('Activer l\'accès HTTPS', __FILE__), 'tone' => 'safe'));
 			} elseif ($httpOn && $httpsOn && !$jeedomHttps) {
 				// HTTPS distant ouvert mais Jeedom joint encore la box en HTTP : on propose d'activer la connexion sécurisée (comme la section du haut), avant de pouvoir couper le HTTP.
-				$checks[] = array('key' => 'remote', 'icon' => 'fas fa-globe', 'label' => __('Accès distant Freebox OS', __FILE__), 'status' => 'warning', 'message' => __('HTTP et HTTPS ouverts, mais Jeedom joint encore la box en HTTP. Activez la connexion sécurisée : vous pourrez ensuite couper le HTTP.', __FILE__), 'fix' => array('type' => 'jeedom_https', 'enable' => 1, 'label' => __('Activer la connexion sécurisée (HTTPS)', __FILE__)));
+				$checks[] = array('key' => 'remote', 'icon' => 'fas fa-globe', 'label' => __('Accès distant Freebox OS', __FILE__), 'status' => 'warning', 'message' => __('HTTP et HTTPS ouverts, mais Jeedom joint encore la box en HTTP. Activez la connexion sécurisée : vous pourrez ensuite couper le HTTP.', __FILE__), 'fix' => array('type' => 'jeedom_https', 'enable' => 1, 'label' => __('Activer la connexion sécurisée (HTTPS)', __FILE__), 'tone' => 'safe'));
 			} elseif ($httpOn && $httpsOn) {
-				$checks[] = array('key' => 'remote', 'icon' => 'fas fa-globe', 'label' => __('Accès distant Freebox OS', __FILE__), 'status' => 'warning', 'message' => __('HTTP et HTTPS ouverts. Le HTTP peut être fermé.', __FILE__), 'fix' => array('type' => 'incoming', 'ids' => array('http'), 'enable' => 0, 'label' => __('Désactiver l\'accès HTTP', __FILE__)));
+				$checks[] = array('key' => 'remote', 'icon' => 'fas fa-globe', 'label' => __('Accès distant Freebox OS', __FILE__), 'status' => 'warning', 'message' => __('HTTP et HTTPS ouverts. Le HTTP peut être fermé.', __FILE__), 'fix' => array('type' => 'incoming', 'ids' => array('http'), 'enable' => 0, 'label' => __('Désactiver l\'accès HTTP', __FILE__), 'tone' => 'safe'));
 			} elseif (!$jeedomHttps) {
 				// Accès distant déjà en HTTPS uniquement, mais la liaison Jeedom↔Freebox reste en HTTP : on propose d'activer la connexion sécurisée ici aussi.
-				$checks[] = array('key' => 'remote', 'icon' => 'fas fa-globe', 'label' => __('Accès distant Freebox OS', __FILE__), 'status' => 'warning', 'message' => __('Accès distant en HTTPS, mais Jeedom joint la box en HTTP. Activez la connexion sécurisée.', __FILE__), 'fix' => array('type' => 'jeedom_https', 'enable' => 1, 'label' => __('Activer la connexion sécurisée (HTTPS)', __FILE__)));
+				$checks[] = array('key' => 'remote', 'icon' => 'fas fa-globe', 'label' => __('Accès distant Freebox OS', __FILE__), 'status' => 'warning', 'message' => __('Accès distant en HTTPS, mais Jeedom joint la box en HTTP. Activez la connexion sécurisée.', __FILE__), 'fix' => array('type' => 'jeedom_https', 'enable' => 1, 'label' => __('Activer la connexion sécurisée (HTTPS)', __FILE__), 'tone' => 'safe'));
 			} else {
 				$checks[] = array('key' => 'remote', 'icon' => 'fas fa-globe', 'label' => __('Accès distant Freebox OS', __FILE__), 'status' => 'ok', 'message' => __('Accès distant en HTTPS uniquement, et Jeedom joint la box en HTTPS (sécurisé).', __FILE__), 'fix' => null);
 			}
@@ -1230,14 +1235,16 @@ try {
 			$ftpServer = is_array($ftp) && !empty($ftp['enabled']);
 			$ftpEnabled = array_values(array_filter(array('ftp', 'ftp_pasv'), $isEnabled));
 			$ftpActive = array_values(array_filter($ftpEnabled, $isActive));
+				$ftpPresent = array_values(array_filter(array('ftp', 'ftp_pasv'), $isPresent));
+				$ftpOpenFix = !empty($ftpPresent) ? array('type' => 'incoming', 'ids' => $ftpPresent, 'enable' => 1, 'label' => __('Ouvrir le FTP', __FILE__), 'tone' => 'risk', 'warn' => __('Le port FTP sera de nouveau accessible. À n\'ouvrir que si vous en avez besoin.', __FILE__)) : null;
 			if (!empty($ftpActive)) {
-				$checks[] = array('key' => 'ftp', 'icon' => 'fas fa-folder-open', 'label' => 'FTP', 'status' => 'warning', 'message' => __('Le port est ouvert.', __FILE__), 'fix' => array('type' => 'incoming', 'ids' => $ftpEnabled, 'enable' => 0, 'label' => __('Fermer le FTP', __FILE__)));
+				$checks[] = array('key' => 'ftp', 'icon' => 'fas fa-folder-open', 'label' => 'FTP', 'status' => 'warning', 'message' => __('Le port est ouvert.', __FILE__), 'fix' => array('type' => 'incoming', 'ids' => $ftpEnabled, 'enable' => 0, 'label' => __('Fermer le FTP', __FILE__), 'tone' => 'safe'));
 			} elseif (!empty($ftpEnabled)) {
-				$checks[] = array('key' => 'ftp', 'icon' => 'fas fa-folder-open', 'label' => 'FTP', 'status' => 'info', 'message' => __('Serveur arrêté. Le port s\'ouvrira si vous le démarrez.', __FILE__), 'fix' => array('type' => 'incoming', 'ids' => $ftpEnabled, 'enable' => 0, 'label' => __('Fermer le FTP', __FILE__)));
+				$checks[] = array('key' => 'ftp', 'icon' => 'fas fa-folder-open', 'label' => 'FTP', 'status' => 'info', 'message' => __('Serveur arrêté. Le port s\'ouvrira si vous le démarrez.', __FILE__), 'fix' => array('type' => 'incoming', 'ids' => $ftpEnabled, 'enable' => 0, 'label' => __('Fermer le FTP', __FILE__), 'tone' => 'safe'));
 			} elseif ($ftpServer) {
-				$checks[] = array('key' => 'ftp', 'icon' => 'fas fa-folder-open', 'label' => 'FTP', 'status' => 'info', 'message' => __('Serveur activé, ports entrants fermés (accès local uniquement).', __FILE__), 'fix' => null);
+				$checks[] = array('key' => 'ftp', 'icon' => 'fas fa-folder-open', 'label' => 'FTP', 'status' => 'info', 'message' => __('Serveur activé, ports entrants fermés (accès local uniquement).', __FILE__), 'fix' => $ftpOpenFix);
 			} else {
-				$checks[] = array('key' => 'ftp', 'icon' => 'fas fa-folder-open', 'label' => 'FTP', 'status' => 'ok', 'message' => __('Fermé.', __FILE__), 'fix' => null);
+				$checks[] = array('key' => 'ftp', 'icon' => 'fas fa-folder-open', 'label' => 'FTP', 'status' => 'ok', 'message' => __('Fermé.', __FILE__), 'fix' => $ftpOpenFix);
 			}
 
 			// 4. Clients BitTorrent : ports autorisés / actifs + téléchargement en cours. L'orange est justifié si les ports sont actifs.
@@ -1254,18 +1261,20 @@ try {
 			}
 			$btEnabled = array_values(array_filter(array('bittorrent-main', 'bittorrent-dht'), $isEnabled));
 			$btActive = array_values(array_filter($btEnabled, $isActive));
+				$btPresent = array_values(array_filter(array('bittorrent-main', 'bittorrent-dht'), $isPresent));
+				$btOpenFix = !empty($btPresent) ? array('type' => 'incoming', 'ids' => $btPresent, 'enable' => 1, 'label' => __('Ouvrir BitTorrent', __FILE__), 'tone' => 'risk', 'warn' => __('Les ports BitTorrent seront de nouveau ouverts.', __FILE__)) : null;
 			if (!empty($btActive)) {
 				$btMsg = __('Les ports sont ouverts.', __FILE__) . ($btDownloading ? ' ' . __('Téléchargement en cours.', __FILE__) : '') . ' ' . __('Les fermer peut ralentir les prochains téléchargements.', __FILE__);
-				$checks[] = array('key' => 'bittorrent', 'icon' => 'fas fa-download', 'label' => 'BitTorrent', 'status' => 'warning', 'message' => $btMsg, 'fix' => array('type' => 'incoming', 'ids' => $btEnabled, 'enable' => 0, 'label' => __('Fermer BitTorrent', __FILE__)));
+				$checks[] = array('key' => 'bittorrent', 'icon' => 'fas fa-download', 'label' => 'BitTorrent', 'status' => 'warning', 'message' => $btMsg, 'fix' => array('type' => 'incoming', 'ids' => $btEnabled, 'enable' => 0, 'label' => __('Fermer BitTorrent', __FILE__), 'tone' => 'safe'));
 			} elseif (!empty($btEnabled)) {
-				$checks[] = array('key' => 'bittorrent', 'icon' => 'fas fa-download', 'label' => 'BitTorrent', 'status' => 'info', 'message' => __('Client arrêté. Les ports s\'ouvriront au prochain téléchargement.', __FILE__), 'fix' => array('type' => 'incoming', 'ids' => $btEnabled, 'enable' => 0, 'label' => __('Fermer BitTorrent', __FILE__)));
+				$checks[] = array('key' => 'bittorrent', 'icon' => 'fas fa-download', 'label' => 'BitTorrent', 'status' => 'info', 'message' => __('Client arrêté. Les ports s\'ouvriront au prochain téléchargement.', __FILE__), 'fix' => array('type' => 'incoming', 'ids' => $btEnabled, 'enable' => 0, 'label' => __('Fermer BitTorrent', __FILE__), 'tone' => 'safe'));
 			} else {
-				$checks[] = array('key' => 'bittorrent', 'icon' => 'fas fa-download', 'label' => 'BitTorrent', 'status' => 'ok', 'message' => __('Fermé.', __FILE__), 'fix' => null);
+				$checks[] = array('key' => 'bittorrent', 'icon' => 'fas fa-download', 'label' => 'BitTorrent', 'status' => 'ok', 'message' => __('Fermé.', __FILE__), 'fix' => $btOpenFix);
 			}
 
 			// 5. Serveurs VPN : distinguer port autorisé (enabled) et serveur en marche (active).
 			// On liste TOUS les serveurs VPN proposés par la box (même ceux dont le port est fermé) avec leur état ; un bouton de fermeture par serveur dont le port est ouvert.
-			$vpnIds = array('openvpn_routed', 'openvpn_bridge', 'pptp', 'ipsec_ike', 'ipsec_nat', 'wireguard');
+			$vpnIds = array('openvpn_routed', 'openvpn_bridge', 'ipsec_ike', 'ipsec_nat', 'wireguard');
 			$vpnPresent = array_values(array_filter($vpnIds, function ($id) use ($incoming) {
 				return isset($incoming[$id]);
 			}));
@@ -1282,19 +1291,40 @@ try {
 				}
 				$vpnDetail[] = $incoming[$id]['name'] . ' : ' . $state;
 			}
-			if (empty($vpnPresent)) {
+			// PPTP : protocole ancien et non sûr. Intégré DANS la carte VPN (pas de carte séparée) ; jamais d'ouverture proposée, seulement la fermeture.
+			$pptpInfo = null;
+			if (isset($incoming['pptp'])) {
+				$pptpOpen = !empty($incoming['pptp']['enabled']);
+				$pptpInfo = array(
+					'present' => true,
+					'open' => $pptpOpen,
+					'reco' => __('fermé, protocole ancien et non sûr', __FILE__),
+					'warn' => __('PPTP n\'est plus sûr, utilisez plutôt WireGuard.', __FILE__),
+					'closeFix' => $pptpOpen ? array('type' => 'incoming', 'ids' => array('pptp'), 'enable' => 0, 'label' => __('Fermer VPN PPTP', __FILE__), 'tone' => 'safe', 'warn' => __('Ce serveur VPN ne sera plus joignable depuis l\'extérieur, même démarré.', __FILE__)) : null,
+				);
+			}
+			if (empty($vpnPresent) && $pptpInfo === null) {
 				$checks[] = array('key' => 'vpn', 'icon' => 'fas fa-user-secret', 'label' => 'VPN', 'status' => 'na', 'message' => __('Aucun serveur VPN proposé par la box.', __FILE__), 'fix' => null);
-			} elseif (empty($vpnEnabled)) {
-				$checks[] = array('key' => 'vpn', 'icon' => 'fas fa-user-secret', 'label' => 'VPN', 'status' => 'ok', 'message' => __('Aucun port VPN ouvert.', __FILE__), 'detail' => $vpnDetail, 'fix' => null);
 			} else {
+				// Un bouton par serveur présent (hors PPTP), dans les deux sens : fermer s'il est ouvert, ouvrir s'il est fermé.
 				$vpnFixList = array();
-				foreach ($vpnEnabled as $id) {
-					$vpnFixList[] = array('type' => 'incoming', 'ids' => array($id), 'enable' => 0, 'name' => $incoming[$id]['name'], 'label' => __('Fermer', __FILE__) . ' ' . $incoming[$id]['name'], 'warn' => __('Ce serveur VPN ne sera plus joignable depuis l\'extérieur, même démarré.', __FILE__));
+				foreach ($vpnPresent as $id) {
+					if ($incoming[$id]['enabled']) {
+						$vpnFixList[] = array('type' => 'incoming', 'ids' => array($id), 'enable' => 0, 'name' => $incoming[$id]['name'], 'label' => __('Fermer', __FILE__) . ' ' . $incoming[$id]['name'], 'tone' => 'neutral', 'warn' => __('Ce serveur VPN ne sera plus joignable depuis l\'extérieur, même démarré.', __FILE__));
+					} else {
+						$vpnFixList[] = array('type' => 'incoming', 'ids' => array($id), 'enable' => 1, 'name' => $incoming[$id]['name'], 'label' => __('Ouvrir', __FILE__) . ' ' . $incoming[$id]['name'], 'tone' => 'risk', 'warn' => __('Ce serveur VPN sera joignable depuis l\'extérieur une fois démarré.', __FILE__));
+					}
 				}
-				$vpnMsg = empty($vpnActive)
-					? (count($vpnEnabled) . ' ' . __('port(s) VPN ouvert(s), serveur(s) arrêté(s).', __FILE__))
-					: (count($vpnActive) . ' ' . __('serveur(s) VPN en service, port(s) ouvert(s).', __FILE__));
-				$checks[] = array('key' => 'vpn', 'icon' => 'fas fa-user-secret', 'label' => 'VPN', 'status' => 'info', 'message' => $vpnMsg, 'detail' => $vpnDetail, 'fix' => null, 'fixList' => $vpnFixList);
+				if (empty($vpnEnabled)) {
+					$vpnStatus = 'ok';
+					$vpnMsg = empty($vpnPresent) ? __('Aucun autre serveur VPN.', __FILE__) : __('Aucun port VPN ouvert.', __FILE__);
+				} else {
+					$vpnStatus = 'info';
+					$vpnMsg = empty($vpnActive)
+						? __('Les ports sont ouverts, mais aucun serveur VPN ne tourne. Fermez ceux que vous n\'utilisez pas.', __FILE__)
+						: (count($vpnActive) . ' ' . __('serveur(s) VPN en service, port(s) ouvert(s).', __FILE__));
+				}
+				$checks[] = array('key' => 'vpn', 'icon' => 'fas fa-user-secret', 'label' => 'VPN', 'status' => $vpnStatus, 'message' => $vpnMsg, 'detail' => $vpnDetail, 'fix' => null, 'fixList' => $vpnFixList, 'pptp' => $pptpInfo);
 			}
 
 			// 6. DMZ : réglage le plus risqué (un appareil entièrement exposé depuis Internet)
@@ -1302,7 +1332,7 @@ try {
 			if ($dmz === false) {
 				$checks[] = array('key' => 'dmz', 'icon' => 'fas fa-bullseye', 'label' => 'DMZ', 'status' => 'na', 'message' => __('Information indisponible.', __FILE__), 'fix' => null);
 			} elseif (!empty($dmz['enabled'])) {
-				$checks[] = array('key' => 'dmz', 'icon' => 'fas fa-bullseye', 'label' => 'DMZ', 'status' => 'danger', 'message' => __('Active', __FILE__) . ($dmz['ip'] !== '' ? ' (' . $dmz['ip'] . ')' : '') . '. ' . __('L\'appareil visé est entièrement exposé : le réglage le plus risqué.', __FILE__), 'fix' => array('type' => 'dmz', 'enable' => 0, 'label' => __('Désactiver la DMZ', __FILE__)));
+				$checks[] = array('key' => 'dmz', 'icon' => 'fas fa-bullseye', 'label' => 'DMZ', 'status' => 'info', 'message' => __('Active', __FILE__) . ($dmz['ip'] !== '' ? ' (' . $dmz['ip'] . ')' : '') . '. ' . __('L\'appareil visé est entièrement exposé : le réglage le plus risqué.', __FILE__), 'fix' => array('type' => 'dmz', 'enable' => 0, 'label' => __('Désactiver la DMZ', __FILE__), 'tone' => 'safe'));
 			} else {
 				$checks[] = array('key' => 'dmz', 'icon' => 'fas fa-bullseye', 'label' => 'DMZ', 'status' => 'ok', 'message' => __('Désactivée.', __FILE__), 'fix' => null);
 			}
@@ -1333,9 +1363,9 @@ try {
 						}
 					}
 					$upnpMsg = __('Activé', __FILE__) . ', ' . $upnpPorts . ' ' . __('port(s) ouvert(s) par', __FILE__) . ' ' . count($upnpHosts) . ' ' . __('appareil(s).', __FILE__);
-					$checks[] = array('key' => 'upnpigd', 'icon' => 'fas fa-network-wired', 'label' => 'UPnP IGD', 'status' => 'warning', 'message' => $upnpMsg, 'detail' => $upnpDetail, 'fix' => array('type' => 'upnpigd', 'enable' => 0, 'label' => __('Désactiver l\'UPnP IGD', __FILE__)));
+					$checks[] = array('key' => 'upnpigd', 'icon' => 'fas fa-network-wired', 'label' => 'UPnP IGD', 'status' => 'warning', 'message' => $upnpMsg, 'detail' => $upnpDetail, 'fix' => array('type' => 'upnpigd', 'enable' => 0, 'label' => __('Désactiver l\'UPnP IGD', __FILE__), 'tone' => 'safe'));
 				} else {
-					$checks[] = array('key' => 'upnpigd', 'icon' => 'fas fa-network-wired', 'label' => 'UPnP IGD', 'status' => 'ok', 'message' => __('Désactivé.', __FILE__), 'fix' => null);
+					$checks[] = array('key' => 'upnpigd', 'icon' => 'fas fa-network-wired', 'label' => 'UPnP IGD', 'status' => 'ok', 'message' => __('Désactivé.', __FILE__), 'detail' => array(), 'detailEmpty' => __('Aucune redirection UPnP active', __FILE__), 'fix' => array('type' => 'upnpigd', 'enable' => 1, 'label' => __('Activer l\'UPnP IGD', __FILE__), 'tone' => 'risk', 'warn' => __('Les appareils du réseau pourront de nouveau ouvrir des ports eux-mêmes.', __FILE__)));
 				}
 			} else {
 				$checks[] = array('key' => 'upnpigd', 'icon' => 'fas fa-network-wired', 'label' => 'UPnP IGD', 'status' => 'na', 'message' => __('Information indisponible.', __FILE__), 'fix' => null);
@@ -1344,14 +1374,25 @@ try {
 			// Information complémentaire : redirections de ports actives (choix de l'utilisateur, non modifiées automatiquement)
 			$redir = $Free_API->universal_get('universalAPI', null, null, 'fw/redir/', true, false, false);
 			$redirOpen = 0;
+			$redirDetail = array();
 			if (is_array($redir)) {
 				foreach ($redir as $r) {
-					if (!empty($r['enabled'])) {
-						$redirOpen++;
+					if (empty($r['enabled'])) {
+						continue;
 					}
+					$redirOpen++;
+					$proto = strtoupper((string) ($r['ip_proto'] ?? ($r['proto'] ?? '')));
+					$wps = (string) ($r['wan_port_start'] ?? '');
+					$wpe = (string) ($r['wan_port_end'] ?? '');
+					$wan = ($wpe !== '' && $wpe !== $wps) ? ($wps . '-' . $wpe) : $wps;
+					$lanIp = (string) ($r['lan_ip'] ?? '');
+					$lanPort = (string) ($r['lan_port'] ?? '');
+					$dest = trim($lanIp . ($lanPort !== '' ? ':' . $lanPort : ''));
+					$comment = (string) ($r['comment'] ?? '');
+					$redirDetail[] = trim($proto . ' ' . $wan . ' â ' . $dest . ($comment !== '' ? ' (' . $comment . ')' : ''));
 				}
 			}
-			$checks[] = array('key' => 'redir', 'icon' => 'fas fa-random', 'label' => __('Redirections de ports', __FILE__), 'status' => $redirOpen > 0 ? 'info' : 'ok', 'message' => $redirOpen > 0 ? ($redirOpen . ' ' . __('redirection(s) manuelle(s).', __FILE__) . ' ' . __('Vérifiez qu\'elles sont toutes voulues (les redirections créées par l\'UPnP ne sont pas comptées ici).', __FILE__)) : __('Aucune redirection manuelle.', __FILE__), 'fix' => null);
+			$checks[] = array('key' => 'redir', 'icon' => 'fas fa-random', 'label' => __('Redirections de ports', __FILE__), 'status' => $redirOpen > 0 ? 'info' : 'ok', 'message' => $redirOpen > 0 ? ($redirOpen . ' ' . __('redirection(s) manuelle(s).', __FILE__) . ' ' . __('Vérifiez qu\'elles sont toutes voulues (les redirections créées par l\'UPnP ne sont pas comptées ici).', __FILE__)) : __('Aucune redirection manuelle.', __FILE__), 'detail' => $redirDetail, 'fix' => null);
 
 			ajax::success(array('checks' => $checks));
 			break;
@@ -1364,7 +1405,8 @@ try {
 			$Free_API = new Free_API();
 			$type = init('type');
 			if ($type == 'ipv6_firewall') {
-				if ($Free_API->universal_put(null, 'universal_put', null, null, 'connection/ipv6/config/', 'PUT', array('ipv6_firewall' => true)) !== true) {
+				$enable = (init('enable', 1) == 1);
+				if ($Free_API->universal_put(null, 'universal_put', null, null, 'connection/ipv6/config/', 'PUT', array('ipv6_firewall' => $enable)) !== true) {
 					throw new Exception(__('La Freebox a refusé la modification (voir le log du plugin)', __FILE__));
 				}
 			} elseif ($type == 'incoming') {

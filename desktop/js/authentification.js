@@ -1,6 +1,22 @@
 progress(0);
 eqLogic_id = null;
 
+// ───────── Mode test / captures documentation (harnais PERMANENT) ─────────
+// Ces variables restent TOUJOURS dans le code. En production, les laisser à false.
+// Passer une (ou plusieurs) à true FORCE l'affichage de l'état "problème" correspondant, de façon fidèle
+// (champ vidé, message, cadenas...) mais SANS bloquer la navigation : le bouton Suivant reste disponible.
+var fbxTestNoName  = false; // Jeedom sans nom      : champ Nom vidé + message + triangle danger (étape Réglages)
+var fbxTestNoHttps = false; // Sécurité non active  : cadenas ouvert (HTTP) + case HTTPS décochée (étape Sécurité)
+var fbxTestPairKO  = false; // Appairage pas OK     : triangle danger + résumé des droits en rouge (étape Droits)
+var fbxTestDelta   = false; // Freebox Delta        : force l'affichage de l'étape même si la box n'est pas une Delta (étape Freebox Delta)
+
+// "Sécurité non active" : l'en-tête est rendu FERMÉ par PHP si le HTTPS réel est actif. On force le cadenas
+// ouvert dès l'ouverture pour que l'état soit visible sur toutes les étapes (sauf si un triangle danger le remplace).
+if (fbxTestNoHttps) {
+    $('#fbxPair .fbxPair-lock').removeClass('is-secure').attr('title', '{{Connexion non sécurisée (HTTP)}}')
+        .find('i').removeClass('fa-lock').addClass('fa-lock-open');
+}
+
 // Hauteur de la fenêtre ajustée au contenu de l'étape affichée (haut de la fenêtre fixe, seul le bas bouge) :
 // recalculée à chaque changement de taille du contenu (changement d'étape, messages, tableau des droits...)
 (function () {
@@ -467,18 +483,24 @@ function GetSetting() {
             console.log('Nom API : ' + data.result.DeviceName)
             console.log('Objet par défaut : ' + data.result.Categorie)
             console.log('Version API : ' + data.result.API)
-            // Mettre à true pour simuler un Jeedom sans nom (capture de la documentation)
-            var forceNoName = false;
-            var noName = forceNoName || data.result.DeviceName == null || data.result.DeviceName == "";
+            // Jeedom sans nom : champ Nom vide, message d'alerte, triangle danger, et Suivant masqué (appairage bloqué).
+            // En mode test (fbxTestNoName), le MÊME rendu est simulé (champ Nom vidé + message + triangle) mais SANS bloquer : Suivant reste actif.
+            var noName = fbxTestNoName || data.result.DeviceName == null || data.result.DeviceName == "";
+            if (fbxTestNoName) $('#input_DeviceName').val(''); // capture : simule un Jeedom sans nom (champ vidé)
             setDangerState('name', noName, '{{Jeedom sans nom : appairage impossible}}');
             if (noName) {
-                $('.bt_FreeboxOS_Next').hide();
                 $('.textFreebox').text('{{Votre Jeedom n\'a pas de Nom, il est impossible de continuer l\'appairage}}');
                 logs('error', "ERREUR : " + "{{Votre Jeedom n\'a pas de Nom, il est impossible de continuer l\'appairage}}");
                 jeedomUtils.showAlert({
                     message: '{{Votre Jeedom n\'a pas de Nom, il est impossible de continuer l\'appairage}}',
                     level: 'danger'
                 });
+                if (fbxTestNoName) {
+                    $('.bt_FreeboxOS_Next').show(); // mode test : navigation conservée
+                    $('.FreeboxOS_OK_NEXT').show();
+                } else {
+                    $('.bt_FreeboxOS_Next').hide(); // vrai cas : appairage bloqué
+                }
             } else {
                 $('.textFreebox').text('');
                 $('.FreeboxOS_OK_NEXT').show();
@@ -583,11 +605,13 @@ function GetHttps() {
                 return;
             }
             setFreeboxAddr(data.result.ip);
-            $('#checkbox_freeboxHttps').prop('checked', data.result.https == 1);
-            fbxPairHttpsSaved = (data.result.https == 1);
-            setLockState(data.result.https == 1);
+            // Mode test (fbxTestNoHttps) : connexion forcée "non active" (case décochée, cadenas ouvert) pour capture
+            var https = (!fbxTestNoHttps && data.result.https == 1);
+            $('#checkbox_freeboxHttps').prop('checked', https);
+            fbxPairHttpsSaved = https;
+            setLockState(https);
             // Connexion sécurisée active : test lancé tout de suite, résultat et certificat affichés sans cliquer sur Tester
-            if (data.result.https == 1) {
+            if (https) {
                 TestHttps();
             } else {
                 // HTTP : zone de résultat conservée (pas de saut), état affiché en place à la place du test
@@ -602,6 +626,7 @@ function GetHttps() {
 // Cadenas de l'en-tête et de la fin : fermé et animé en HTTPS, ouvert en HTTP
 var fbxPairHttps = $('#fbxPair .fbxPair-lock').first().hasClass('is-secure');
 function setLockState(secure) {
+    if (fbxTestNoHttps) secure = false; // mode test : cadenas ouvert (connexion non sécurisée) forcé
     fbxPairHttps = secure;
     // Jeedom sans nom : l'icône danger reste affichée à la place du cadenas
     if ($('#fbxPair .fbxPair-lock').first().hasClass('is-danger')) return;
@@ -763,10 +788,12 @@ function SecurityAudit() {
     });
 }
 
-// Bouton de correction d'un contrôle. Couleur : vert si l'action ouvre/active (enable=1),
-// gris sur une carte "info" (état neutre, pas un risque), orange sinon (risque à corriger).
+// Bouton de correction d'un contrôle. Couleur selon l'effet de l'action (fix.tone), pas selon enable :
+// vert (safe) = protège (fermer un port, activer le pare-feu) ; orange (risk) = ouvre un accès / baisse la sécurité ;
+// gris (neutral) = action neutre pouvant couper un accès utile (ex. fermer un VPN).
 function fbxFixButton(check, fix) {
-    var level = (fix.enable == 1) ? 'btn-success' : (check.status === 'info' ? 'btn-default' : 'btn-warning');
+    var toneClass = { safe: 'btn-success', risk: 'btn-warning', neutral: 'btn-default' };
+    var level = toneClass[fix.tone] || (check.status === 'info' ? 'btn-default' : 'btn-warning');
     var button = $('<a class="btn btn-xs fbxSec-action ' + level + '">').html('<i class="fas fa-wrench"></i> ' + fix.label);
     button.on('click', function () { confirmSecurityFix({ label: check.label, key: check.key, fix: fix }); });
     return button;
@@ -785,24 +812,57 @@ function fbxDetailToggle(check) {
     return $('<div class="fbxSec-detailWrap">').append(link, list);
 }
 
+// Valeur standard conseillée par contrôle (repérée par une icône), clé = check.key
+var fbxRecommended = {
+    ipv6_firewall: '{{activé}}',
+    ftp: '{{fermé}}',
+    dmz: '{{désactivée}}',
+    remote: '{{HTTPS uniquement, ou désactivé s\'il ne sert pas}}',
+    bittorrent: '{{fermé s\'il ne sert pas}}',
+    upnpigd: '{{désactivé, sauf besoin (consoles, jeux)}}',
+    vpn: '{{un seul type ouvert, WireGuard de préférence}}',
+    redir: '{{aucune, sauf besoin précis}}'
+};
+
+// Ligne "Conseillé : <valeur>" avec icône, pour marquer un réglage recommandé
+function fbxReco(value) {
+    return $('<div class="fbxSec-reco">')
+        .append('<i class="fas fa-star" title="{{Réglage conseillé}}"></i> ')
+        .append($('<span>').text('{{Conseillé :}} ' + value));
+}
+
 // Affichage des contrôles : une tuile par contrôle (grille multi-colonnes via CSS), icône selon le statut, libellé, message, bouton(s) de correction
 function renderSecurityChecks(checks) {
     var box = $('#fbxSecurityChecks').empty();
     var statusIcons = { ok: 'fas fa-check-circle', warning: 'fas fa-exclamation-triangle', danger: 'fas fa-radiation', info: 'fas fa-info-circle', na: 'fas fa-question-circle' };
+    // La carte VPN est large (2 colonnes) comme la carte "Accès HTTPS" : on la rend en premier pour qu'elle se place juste à côté, sur la même ligne (les 2 grosses cartes côte à côte).
+    var vpnFirst = checks.filter(function (c) { return c.key === 'vpn'; });
+    var rest = checks.filter(function (c) { return c.key !== 'vpn'; });
+    checks = vpnFirst.concat(rest);
     checks.forEach(function (check) {
         // Le contrôle "Accès distant" est fusionné dans la carte "Accès distant & connexion sécurisée" (tout est lié : couper le HTTP distant impose Jeedom en HTTPS)
         if (check.key === 'remote') {
             renderRemoteStatus(check);
             return;
         }
-        var item = $('<div class="fbxSec-item fbxSec-' + (check.status || 'na') + '">');
+        // Cartes larges (2 colonnes, comme "Accès HTTPS") : VPN (liste de serveurs) et UPnP IGD (texte conseillé long) — ça réduit leur hauteur.
+        var wide = (check.key === 'vpn' || check.key === 'upnpigd') ? ' fbxSec-wide' : '';
+        var item = $('<div class="fbxSec-item fbxSec-' + (check.status || 'na') + wide + '">');
         item.append($('<i class="fbxSec-icon">').addClass(check.icon || statusIcons[check.status] || 'fas fa-info-circle'));
         var body = $('<div class="fbxSec-body">');
         body.append($('<div class="fbxSec-label">').text(check.label || ''));
         body.append($('<div class="fbxSec-msg">').text(check.message || ''));
-        // Liste de détail dépliable (ex. UPnP IGD : ports ouverts par appareil)
-        if (check.detail && check.detail.length) {
-            body.append(fbxDetailToggle(check));
+        // Réglage conseillé (valeur standard recommandée)
+        if (fbxRecommended[check.key]) {
+            body.append(fbxReco(fbxRecommended[check.key]));
+        }
+        // Liste de détail dépliable (ex. UPnP IGD : ports ouverts par appareil) ; liste présente mais vide => "Aucune"
+        if (check.detail) {
+            if (check.detail.length) {
+                body.append(fbxDetailToggle(check));
+            } else {
+                body.append($('<div class="fbxSec-detailNone">').text(check.detailEmpty || '{{Aucune}}'));
+            }
         }
         // Bouton unique, ou liste de boutons (ex. un VPN par serveur à fermer)
         if (check.fixList && check.fixList.length) {
@@ -811,6 +871,22 @@ function renderSecurityChecks(checks) {
             body.append(actions);
         } else if (check.fix && check.fix.label) {
             body.append(fbxFixButton(check, check.fix));
+        }
+        // PPTP : intégré dans la carte VPN (sous-bloc). État + conseil + bouton de fermeture quand il est ouvert (jamais d'ouverture proposée).
+        if (check.key === 'vpn' && check.pptp && check.pptp.present) {
+            var p = check.pptp;
+            var sub = $('<div class="fbxSec-sub">');
+            sub.append($('<div class="fbxSec-subLabel">').text('VPN PPTP'));
+            if (p.open) {
+                sub.append($('<div class="fbxSec-msg fbxSec-pptpWarn">').text(p.warn || ''));
+            } else {
+                sub.append($('<div class="fbxSec-msg">').text('{{Fermé.}}'));
+            }
+            sub.append(fbxReco(p.reco));
+            if (p.closeFix) {
+                sub.append(fbxFixButton(check, p.closeFix));
+            }
+            body.append(sub);
         }
         // Retour en arrière de la dernière correction : bouton ajouté sur la carte concernée (pas de bandeau séparé)
         if (fbxSecurityUndo && fbxSecurityUndo.key === check.key) {
@@ -830,6 +906,7 @@ function renderRemoteStatus(check) {
     if (check.fix && check.fix.label) {
         zone.append('<br>').append(fbxFixButton(check, check.fix));
     }
+    zone.append(fbxReco(fbxRecommended.remote));
 }
 
 // Correction d'un contrôle : confirmation (modifie la Freebox, avec avertissement éventuel) puis application.
@@ -857,7 +934,7 @@ function SecurityFix(fix, key) {
     if (fix.type == 'incoming') {
         payload.ids = fix.ids || [];
         payload.enable = fix.enable;
-    } else if (fix.type == 'upnpigd') {
+    } else if (fix.type == 'upnpigd' || fix.type == 'ipv6_firewall') {
         payload.enable = fix.enable;
     }
     $.ajax({
@@ -874,16 +951,8 @@ function SecurityFix(fix, key) {
                 return;
             }
             jeedomUtils.showAlert({ message: '{{Correction appliquée}}', level: 'success' });
-            // Propose le retour en arrière (bouton sur la carte concernée), sauf pour la DMZ (réactiver exige une IP) et le pare-feu IPv6
-            if (fix.type == 'incoming' || fix.type == 'upnpigd') {
-                var back = (fix.enable == 1) ? 0 : 1;
-                fbxSecurityUndo = {
-                    key: key, type: fix.type, ids: fix.ids, enable: back, name: fix.name,
-                    label: ((back == 1) ? '{{Rouvrir}}' : '{{Refermer}}') + (fix.name ? ' ' + fix.name : '')
-                };
-            } else {
-                fbxSecurityUndo = null;
-            }
+            // Chaque carte propose désormais l'action inverse en permanence (fermer/ouvrir, activer/désactiver) : plus besoin d'un bouton "Annuler" éphémère.
+            fbxSecurityUndo = null;
             SecurityAudit(); // relance le diagnostic pour afficher le nouvel état
         }
     });
@@ -933,6 +1002,11 @@ function SetDefaultSetting() {
 
 function GetSessionData(auto) {
     if (auto && rightsAutoCheck.busy) {
+        return;
+    }
+    // Mode test (fbxTestPairKO) : appairage/droits forcés NOK pour capture (résumé rouge + triangle danger), sans blocage
+    if (fbxTestPairKO) {
+        showRightsSummary({});
         return;
     }
     rightsAutoCheck.busy = true;
@@ -1109,12 +1183,11 @@ function getBox(type) {
             result = data.result.Type_box_tiles;
             setTilesCard(result === "OK");
 
-            // Mettre à true pour afficher l'étape Freebox Delta même si la box n'est pas compatible (capture de la documentation)
-            var forceDelta = false;
-            if (result === "OK" || forceDelta) {
+            // Freebox Delta : en mode test (fbxTestDelta), l'étape est affichée même si la box n'est pas une Delta (capture de la doc)
+            if (result === "OK" || fbxTestDelta) {
                 SearchTile_room();
             }
-            if (result !== "OK" && !forceDelta) {
+            if (result !== "OK" && !fbxTestDelta) {
                 if (type == "next") {
                     funNext();
                 } else {
@@ -1184,7 +1257,8 @@ function funNext() {
             GetSetting();
             break;
         case 'security':
-            progress(60);
+            // >= 65 (valeur atteinte quand les droits sont vérifiés) : évite que la barre recule en passant de Droits à Sécurité
+            progress(70);
             GetHttps();
             break;
         case 'authentification':
@@ -1224,7 +1298,8 @@ function funPrev() {
             GetSetting();
             break;
         case 'security':
-            progress(60);
+            // >= 65 (valeur atteinte quand les droits sont vérifiés) : évite que la barre recule en passant de Droits à Sécurité
+            progress(70);
             GetHttps();
             break;
         case 'authentification':

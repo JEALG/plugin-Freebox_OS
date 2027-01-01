@@ -289,11 +289,21 @@ class Freebox_OS extends eqLogic
 		}
 		$oldIds = array(
 			// Migration de la Delta à l'Ultra
-			'temp_cpu_cp_master', 'temp_cpu_ap', 'temp_cpu_cp_slave', 'temp_hdd0',
-			'temp_t1', 'temp_t2', 'temp_t3', 'fan1_speed',
+			'temp_cpu_cp_master',
+			'temp_cpu_ap',
+			'temp_cpu_cp_slave',
+			'temp_hdd0',
+			'temp_t1',
+			'temp_t2',
+			'temp_t3',
+			'fan1_speed',
 			// Migration de la Révolution à l'Ultra
-			'temp_cpum', 'temp_cpub', 'temp_sw',
-			'tx_used_rate_xdsl', 'rx_used_rate_xdsl', 'rx_max_rate_xdsl'
+			'temp_cpum',
+			'temp_cpub',
+			'temp_sw',
+			'tx_used_rate_xdsl',
+			'rx_used_rate_xdsl',
+			'rx_max_rate_xdsl'
 		);
 		$removed = 0;
 		foreach (eqLogic::byType('Freebox_OS') as $eqLogic) {
@@ -562,6 +572,21 @@ class Freebox_OS extends eqLogic
 		config::save('TYPE_FREEBOX_TILES', "", 'Freebox_OS');
 		config::remove('FREEBOX_RIGHTS', 'Freebox_OS'); // droits relus à l'étape Droits de l'appairage
 		Free_API::log('Freebox_OS', 'debug', ' OK  Réinitialisation');
+	}
+	/**
+	 * Réinitialise l'appairage : le démon est arrêté puis le jeton d'application et le track_id sont effacés.
+	 * Le démon ne pourra redémarrer qu'après un nouvel appairage (autorisation physique sur la Freebox).
+	 * Appelée par le verrou daté FREEBOX_APPAIRAGE_RESET de la mise à jour (plugin_info/install.php).
+	 */
+	public static function resetAppairage()
+	{
+		Free_API::log('Freebox_OS', 'info', ':fg-warning: ───▶︎ ' . (__('Réinitialisation de l\'appairage', __FILE__)) . ':/fg:');
+		self::deamon_stop();
+		config::save('FREEBOX_SERVER_TRACK_ID', '', 'Freebox_OS');
+		config::save('FREEBOX_SERVER_APP_TOKEN', '', 'Freebox_OS'); // chiffré en base (voir self::$_encryptConfigKey)
+		config::remove('FREEBOX_RIGHTS', 'Freebox_OS'); // droits relus à l'étape Droits du nouvel appairage
+		message::add('Freebox_OS', '{{Un nouvel appairage est nécessaire}}');
+		Free_API::log('Freebox_OS', 'info', ' OK  ' . __('Un nouvel appairage est nécessaire', __FILE__));
 	}
 	/**
 	 * Désactive l'équipement $EqLogic (s'il est donné) et, avec $TILES, supprime le cron global de la domotique (FreeboxGET).
@@ -1636,13 +1661,27 @@ class Freebox_OS extends eqLogic
 				$receivers = $select('receivers', null, __('Player', __FILE__), 'fas fa-tv', $choose);
 				if ($receivers !== null) $receivers += array('value' => $receiver, 'local' => 'receiver');
 				$mediaCmd = $cmd('action', 'media_type');
-				$media = is_object($mediaCmd) ? array('type' => 'select', 'label' => __('Média', __FILE__), 'icon' => 'fas fa-photo-video', 'id' => $mediaCmd->getId(), 'ref' => null, 'list' => array(), 'placeholder' => $choose,
-					'value' => $choices['media_type'] ?? '', 'local' => 'media_type', 'listBy' => array('input' => 'receiver', 'lists' => (object) $mediaLists), 'emptyText' => __('Aucun média pris en charge', __FILE__)) : null;
+				$media = is_object($mediaCmd) ? array(
+					'type' => 'select',
+					'label' => __('Média', __FILE__),
+					'icon' => 'fas fa-photo-video',
+					'id' => $mediaCmd->getId(),
+					'ref' => null,
+					'list' => array(),
+					'placeholder' => $choose,
+					'value' => $choices['media_type'] ?? '',
+					'local' => 'media_type',
+					'listBy' => array('input' => 'receiver', 'lists' => (object) $mediaLists),
+					'emptyText' => __('Aucun média pris en charge', __FILE__)
+				) : null;
 				$url = $message('media', __('URL', __FILE__), 'fas fa-file-export', 'http://...', $choices['media'] ?? '');
 				// Bouton "Choisir un fichier" (Dashboard) : fichier du disque de la Freebox ou envoyé depuis cet appareil (desktop/modal/airmedia.php), chemin mis dans le champ
-				if ($url !== null) $url += array('local' => 'media', 'placeholderBy' => array('input' => 'media_type', 'map' => array('photo' => __('/Disque dur/Photos/photo.jpg', __FILE__), 'video' => 'http://...')),
+				if ($url !== null) $url += array(
+					'local' => 'media',
+					'placeholderBy' => array('input' => 'media_type', 'map' => array('photo' => __('/Disque dur/Photos/photo.jpg', __FILE__), 'video' => 'http://...')),
 					// Droit "explorer" (accès aux fichiers de la Freebox) refusé : pas de bouton
-					'tools' => (Free_API::hasRight('explorer') === false) ? array() : array(array('icon' => 'fas fa-folder-open', 'label' => __('Choisir un fichier', __FILE__), 'modal' => 'airmedia&id=' . $this->getId(), 'modalInputs' => array('media_type' => 'type'), 'width' => 700, 'height' => 560)));
+					'tools' => (Free_API::hasRight('explorer') === false) ? array() : array(array('icon' => 'fas fa-folder-open', 'label' => __('Choisir un fichier', __FILE__), 'modal' => 'airmedia&id=' . $this->getId(), 'modalInputs' => array('media_type' => 'type'), 'width' => 700, 'height' => 560))
+				);
 				// Mot de passe : jamais affiché, ligne visible pour un player protégé (ou sans player choisi), envoyé seulement s'il est saisi
 				$password = $message('password', __('Mot de passe', __FILE__), 'fas fa-key', (($choices['password'] ?? '') !== '') ? __('Mot de passe enregistré', __FILE__) : __('Mot de passe du player', __FILE__), '', true);
 				if ($password !== null) $password += array('local' => 'password', 'showBy' => array('input' => 'receiver', 'values' => $protected));
@@ -1855,29 +1894,57 @@ class Freebox_OS extends eqLogic
 				$left = array_values(array_filter(array(
 					$keys(array($muteKey, $powerKey, $rebootKey), 3, array(), true),
 					$keys(array(
-						$cap($volUp, 'top'), $digit(1), $digit(2), $digit(3), $cap($chUp, 'top'),
-						$caption($volUp, 'VOL'), $digit(4), $digit(5), $digit(6), $caption($chUp, 'CH'),
-						$cap($volDown, 'bottom'), $digit(7), $digit(8), $digit(9), $cap($chDown, 'bottom'),
-						$empty, is_object($channel) ? array('back' => true, 'icon' => 'fas fa-backspace', 'label' => __('Effacer', __FILE__)) : $empty, $digit(0), is_object($channel) ? array('enter' => true, 'text' => 'OK', 'label' => __('Changer de chaîne', __FILE__)) : $empty, $empty,
+						$cap($volUp, 'top'),
+						$digit(1),
+						$digit(2),
+						$digit(3),
+						$cap($chUp, 'top'),
+						$caption($volUp, 'VOL'),
+						$digit(4),
+						$digit(5),
+						$digit(6),
+						$caption($chUp, 'CH'),
+						$cap($volDown, 'bottom'),
+						$digit(7),
+						$digit(8),
+						$digit(9),
+						$cap($chDown, 'bottom'),
+						$empty,
+						is_object($channel) ? array('back' => true, 'icon' => 'fas fa-backspace', 'label' => __('Effacer', __FILE__)) : $empty,
+						$digit(0),
+						is_object($channel) ? array('enter' => true, 'text' => 'OK', 'label' => __('Changer de chaîne', __FILE__)) : $empty,
+						$empty,
 					), 5, array('screen' => array('parts' => $screenParts), 'digits' => is_object($channel) ? array('id' => $channel->getId(), 'max' => (float) $channel->getConfiguration('maxValue', 3500), 'length' => 4, 'delay' => 2000) : null)),
 					$keys(array($nav('red', 'fas fa-circle icon_red'), $nav('green', 'fas fa-circle icon_green'), $nav('yellow', 'fas fa-circle icon_yellow'), $nav('blue', 'fas fa-circle icon_blue')), 4),
 					$keys(array(
-						$media('record', 'fas fa-circle icon_red', __('Enregistrement', __FILE__)), $media('select_audio_track', 'fas fa-headphones', __('Piste audio', __FILE__)),
-						$lit($media('select_srt_track', 'fas fa-closed-captioning', __('Sous-titres', __FILE__)), 'subtitle'), $media('select_stream', 'fas fa-sliders-h', __('Qualité du flux', __FILE__)),
+						$media('record', 'fas fa-circle icon_red', __('Enregistrement', __FILE__)),
+						$media('select_audio_track', 'fas fa-headphones', __('Piste audio', __FILE__)),
+						$lit($media('select_srt_track', 'fas fa-closed-captioning', __('Sous-titres', __FILE__)), 'subtitle'),
+						$media('select_stream', 'fas fa-sliders-h', __('Qualité du flux', __FILE__)),
 					), 4, array(), true),
 				)));
 				$right = array_values(array_filter(array(
 					$keys(array(
-						$empty, $nav('up', 'fas fa-caret-up'), $empty,
-						$nav('left', 'fas fa-caret-left'), $nav('ok', '', 'OK'), $nav('right', 'fas fa-caret-right'),
-						$empty, $nav('down', 'fas fa-caret-down'), $empty,
+						$empty,
+						$nav('up', 'fas fa-caret-up'),
+						$empty,
+						$nav('left', 'fas fa-caret-left'),
+						$nav('ok', '', 'OK'),
+						$nav('right', 'fas fa-caret-right'),
+						$empty,
+						$nav('down', 'fas fa-caret-down'),
+						$empty,
 					), 3, array('style' => 'dpad')),
 					// Touche Free seule sur sa ligne, en grande capsule
 					$keys(array($nav('free', '', 'Free')), 1, array('style' => 'free'), true),
 					$keys(array($nav('back', 'fas fa-undo-alt'), $nav('menu', 'fas fa-bars'), $nav('info', 'fas fa-info')), 3, array(), true),
 					$keys(array(
-						$media('prev', 'fas fa-step-backward', __('Précédent', __FILE__)), $media('play_pause', 'fas fa-play|fas fa-pause', __('Lecture - Pause', __FILE__)), $media('next', 'fas fa-step-forward', __('Suivant', __FILE__)),
-						$nav('rewind', 'fas fa-backward'), $media('stop', 'fas fa-stop', __('Stop', __FILE__)), $nav('forward', 'fas fa-forward'),
+						$media('prev', 'fas fa-step-backward', __('Précédent', __FILE__)),
+						$media('play_pause', 'fas fa-play|fas fa-pause', __('Lecture - Pause', __FILE__)),
+						$media('next', 'fas fa-step-forward', __('Suivant', __FILE__)),
+						$nav('rewind', 'fas fa-backward'),
+						$media('stop', 'fas fa-stop', __('Stop', __FILE__)),
+						$nav('forward', 'fas fa-forward'),
 					), 3),
 				)));
 				if (!empty($left) && !empty($right)) $right[0]['newcol'] = true;

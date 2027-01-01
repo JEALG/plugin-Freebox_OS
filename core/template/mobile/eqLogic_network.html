@@ -37,6 +37,19 @@
 			}
 			var root = document.querySelector('.eqLogic[data-eqLogic_uid="#uid#"]');
 			if (!root) return;
+			// Adaptation à la largeur réelle de la tuile : on mesure la largeur du contenu et on pilote
+			// --fbx-w (toutes les tailles en dépendent) + la classe .fbx-narrow (ancien @container max-width 300px).
+			var fbxBody = root.querySelector('.fbx-body');
+			if (fbxBody) {
+				var fbxFit = function() {
+					var w = fbxBody.clientWidth;
+					if (!w) return;
+					fbxBody.style.setProperty('--fbx-w', w + 'px');
+					root.classList.toggle('fbx-narrow', w <= 300);
+				};
+				fbxFit();
+				if (window.ResizeObserver) new ResizeObserver(fbxFit).observe(fbxBody);
+			}
 			// Rafraîchir : exécute la commande "refresh" de l'équipement ; icône retirée si l'équipement n'en a pas
 			var refresh = root.querySelector('.widget-name .refresh');
 			if (refresh) {

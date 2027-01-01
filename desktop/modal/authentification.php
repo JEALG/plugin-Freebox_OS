@@ -63,7 +63,7 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
                 <i class="fas fa-chevron-left"></i><i class="fas fa-chevron-left"></i><i class="fas fa-chevron-left"></i><i class="fas fa-chevron-left"></i><i class="fas fa-chevron-left"></i>
             </div>
         </div>
-        <div class="fbxPair-logo fbxPair-jeedom" title="Jeedom">
+        <div class="fbxPair-logo fbxPair-jeedom" title="<?php echo htmlspecialchars(config::byKey('name', 'core', 'Jeedom')); ?>">
             <img src="core/img/logo-jeedom-sans-nom-couleur.svg" alt="Jeedom" onerror="this.onerror=null;this.src='core/img/logo-jeedom-sans-nom-couleur-512x512.png';" />
             <span>Jeedom</span>
         </div>
@@ -205,12 +205,13 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
                             <i id="fbxAddrEye" class="fas fa-eye cursor fbxPair-addrEye" title="{{Afficher l'adresse}}"></i>
                         </div>
                         <div class="fbxPair-httpsField">
-                            <label>{{Chiffrer les échanges Jeedom ↔ Freebox :}} <sup><i class="fas fa-question-circle" title="{{Activez l'interrupteur puis cliquez sur Sauvegarder : la connexion est d'abord testée, elle n'est activée que si le test réussit. Couper l'accès HTTP distant de la box impose que Jeedom communique en HTTPS. Le chiffrement ajoute quelques millisecondes par requête sur le réseau local (temps de réponse affiché après le test).}}"></i></sup></label>
+                            <label>{{Chiffrer les échanges}} <?php echo htmlspecialchars(config::byKey('name', 'core', 'Jeedom')) ?> ↔ Freebox : <sup><i class="fas fa-question-circle" title="{{Activez l'interrupteur puis cliquez sur Sauvegarder : la connexion est d'abord testée, elle n'est activée que si le test réussit. Couper l'accès HTTP distant de la box impose que Jeedom communique en HTTPS. Le chiffrement ajoute quelques millisecondes par requête sur le réseau local (temps de réponse affiché après le test).}}"></i></sup></label>
                             <label class="fbxPair-toggle">
                                 <input id="checkbox_freeboxHttps" type="checkbox" />
                                 <span class="fbxPair-toggle-slider"></span>
                             </label>
                         </div>
+                        <div class="fbxSec-reco"><i class="fas fa-star" title="{{Réglage conseillé}}"></i> {{Conseillé : HTTPS activé}}</div>
                     </div>
                 </div>
                 <div id="fbxSecurityChecks" class="fbxPair-secContents"></div>
@@ -1365,16 +1366,38 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
         margin-top: 6px;
     }
 
-    /* Plusieurs corrections possibles (ex. un VPN par serveur) : boutons alignés, qui passent à la ligne si besoin */
+    /* Plusieurs corrections possibles (ex. un VPN par serveur) : boutons en grille à colonnes égales pour un alignement net (bords droits alignés) */
     #fbxPair .fbxSec-actions {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
         gap: 6px;
         margin-top: 6px;
     }
 
     #fbxPair .fbxSec-actions .fbxSec-action {
         margin-top: 0;
+        width: 100%;
+        text-align: left;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Sous-bloc dans une carte (ex. PPTP intégré à la carte VPN) : séparé par un filet, avec son propre libellé */
+    #fbxPair .fbxSec-sub {
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px dashed rgba(var(--contrast-color, 128, 128, 128), .25);
+    }
+
+    #fbxPair .fbxSec-subLabel {
+        font-weight: bold;
+        font-size: 13px;
+    }
+
+    #fbxPair .fbxSec-pptpWarn {
+        color: var(--al-danger-color, rgb(217, 83, 79));
+        font-weight: 600;
     }
 
     /* Liste de détail dépliable (ex. UPnP IGD) */
@@ -1399,6 +1422,24 @@ $lock = '<span class="fbxPair-lock' . ($https ? ' is-secure' : '') . '" title="'
 
     #fbxPair .fbxSec-detailList li {
         word-break: break-word;
+    }
+
+    #fbxPair .fbxSec-detailNone {
+        margin-top: 6px;
+        font-size: 12px;
+        font-style: italic;
+        opacity: .6;
+    }
+
+    #fbxPair .fbxSec-reco {
+        margin-top: 6px;
+        font-size: 12px;
+        opacity: .9;
+    }
+
+    #fbxPair .fbxSec-reco i {
+        color: var(--al-warning-color, rgb(240, 173, 78));
+        margin-right: 2px;
     }
 
     #fbxPair .fbxSec-ok {

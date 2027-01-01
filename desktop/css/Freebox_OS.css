@@ -21,9 +21,9 @@
 .fbx-widget { min-width: 210px; }
 /* Corps : en-tête puis parties empilées */
 .fbx-widget .fbx-body { padding: 4px 8px 8px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
-.fbx-widget .fbx-body { container-type: inline-size; }
+.fbx-widget .fbx-body { --fbx-w: 340px; } /* --fbx-w = largeur réelle mesurée en JS ; tailles en calc(... * var(--fbx-w)) */
 /* Taille du texte selon la largeur de la tuile : --fbx-u = 1 px pour un contenu de 340 px (texte de base de 10 à 16 px) ; tailles du widget en calc(N * --fbx-u) */
-.fbx-widget .fbx-body { --fbx-u: calc(clamp(10px, 3.5cqw, 16px) / 12); }
+.fbx-widget .fbx-body { --fbx-u: calc(clamp(10px, calc(3.5/100 * var(--fbx-w)), 16px) / 12); }
 .fbx-widget .fbx-body > * { font-size: calc(12 * var(--fbx-u)); }
 /* En-tête : icône (rouge Free) ou image du profil, titre et sous-titre, badge d'état à droite */
 .fbx-widget .fbx-head { display: flex; align-items: center; gap: 8px; }
@@ -163,14 +163,13 @@
 .fbx-widget .btn.fbx-off { pointer-events: none; } /* bouton grisé selon l'état (ex. VM) : pas de changement de couleur au survol */
 
 /* ---------- Tuile étroite (largeur du contenu, conteneur fbx-body) ---------- */
-@container (max-width: 300px) {
-    /* Libellé et contrôle (liste, saisie) l'un sous l'autre ; statistiques sous la valeur */
-    .fbx-widget .fbx-line { flex-wrap: wrap; row-gap: 3px; }
-    .fbx-widget .fbx-line > span:first-child { white-space: normal; }
-    .fbx-widget .fbx-line select, .fbx-widget .fbx-line input[type=text], .fbx-widget .fbx-line input[type=password] { flex: 1 1 100%; max-width: 100%; }
-    .fbx-widget .fbx-info { flex-wrap: wrap; row-gap: 0; }
-    .fbx-widget .fbx-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
+/* Tuile étroite (.fbx-narrow posée en JS) */
+/* Libellé et contrôle (liste, saisie) l'un sous l'autre ; statistiques sous la valeur */
+.fbx-widget.fbx-narrow .fbx-line { flex-wrap: wrap; row-gap: 3px; }
+.fbx-widget.fbx-narrow .fbx-line > span:first-child { white-space: normal; }
+.fbx-widget.fbx-narrow .fbx-line select, .fbx-widget.fbx-narrow .fbx-line input[type=text], .fbx-widget.fbx-narrow .fbx-line input[type=password] { flex: 1 1 100%; max-width: 100%; }
+.fbx-widget.fbx-narrow .fbx-info { flex-wrap: wrap; row-gap: 0; }
+.fbx-widget.fbx-narrow .fbx-pick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 /* ---------- Widget universel mobile : pleine largeur, rien ne dépasse, styles sans ceux du Dashboard ---------- */
 .fbx-widget.fbx-mobile { min-width: 0; width: 100% !important; max-width: 100% !important; height: auto !important; box-sizing: border-box; }

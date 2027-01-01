@@ -13,16 +13,42 @@ function Freebox_OS_log($_level, $_message)
 	}
 }
 
+/**
+ * Date (AAAA-MM-JJ) à partir de laquelle la mise à jour force un nouvel appairage.
+ * Avancer cette date force la réinitialisation de l'appairage une seule fois (voir Freebox_OS_update) ; '' = aucun reset.
+ */
+function Freebox_OS_appairageResetDate()
+{
+	return '2027-01-01'; // ex. '2027-01-15'
+}
+
 function Freebox_OS_install()
 {
 	// Cron FreeboxPUT (mise à jour des commandes)
 	Freebox_OS::cronCreate('FreeboxPUT');
+
+	// Appairage : date de reset marquée comme déjà appliquée (un nouvel utilisateur n'a jamais de reset à l'installation)
+	$resetDate = Freebox_OS_appairageResetDate();
+	config::save('FREEBOX_APPAIRAGE_RESET_TS', $resetDate !== '' ? strtotime($resetDate) : time(), 'Freebox_OS');
 
 	// true : première installation (HTTPS activé par défaut dans Freebox_OS_updateConfig)
 	Freebox_OS_updateConfig(true);
 }
 function Freebox_OS_update()
 {
+	// Réinitialisation de l'appairage forcée à partir d'une date (incident d'appairage, changement d'app_id/droits...).
+	// Une seule fois, et seulement vers l'avant : reset si la date du code est postérieure à la dernière appliquée.
+	$resetDate = Freebox_OS_appairageResetDate();
+	if ($resetDate !== '' && strtotime($resetDate) > (int) config::byKey('FREEBOX_APPAIRAGE_RESET_TS', 'Freebox_OS', 0)) {
+		// Uniquement si un appairage existe (token présent) : pas de reset ni de message sur une installation non appairée
+		if (config::byKey('FREEBOX_SERVER_APP_TOKEN', 'Freebox_OS') !== '') {
+			Freebox_OS::resetAppairage();
+			message::add('Freebox_OS', __('Cette mise à jour nécessite de refaire l\'appairage de la Freebox (page du plugin, bouton Appairage).', __FILE__));
+			Freebox_OS_log('info', ':fg-warning:[Update] ' . __('Appairage réinitialisé : un nouvel appairage est nécessaire', __FILE__) . ':/fg:');
+		}
+		config::save('FREEBOX_APPAIRAGE_RESET_TS', strtotime($resetDate), 'Freebox_OS');
+	}
+
 	// Pas de clé API (aucune API plugin exposée) : purge d'une éventuelle clé héritée
 	Freebox_OS_removeApiKey();
 
