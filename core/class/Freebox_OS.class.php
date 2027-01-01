@@ -585,7 +585,7 @@ class Freebox_OS extends eqLogic
 		config::save('FREEBOX_SERVER_TRACK_ID', '', 'Freebox_OS');
 		config::save('FREEBOX_SERVER_APP_TOKEN', '', 'Freebox_OS'); // chiffré en base (voir self::$_encryptConfigKey)
 		config::remove('FREEBOX_RIGHTS', 'Freebox_OS'); // droits relus à l'étape Droits du nouvel appairage
-		message::add('Freebox_OS', '{{Un nouvel appairage est nécessaire}}');
+		message::add('Freebox_OS',  __('Un nouvel appairage est nécessaire', __FILE__));
 		Free_API::log('Freebox_OS', 'info', ' OK  ' . __('Un nouvel appairage est nécessaire', __FILE__));
 	}
 	/**

@@ -1,6 +1,10 @@
 progress(0);
 eqLogic_id = null;
 
+// Appairage fait : vrai si le jeton d'application est présent (lu par GetSetting) ou obtenu pendant l'assistant.
+// Tant qu'il est faux, on ne peut pas passer de l'étape Authentification à l'étape Droits.
+var fbxPairDone = false;
+
 // ───────── Mode test / captures documentation (harnais PERMANENT) ─────────
 // Ces variables restent TOUJOURS dans le code. En production, les laisser à false.
 // Passer une (ou plusieurs) à true FORCE l'affichage de l'état "problème" correspondant, de façon fidèle
@@ -58,6 +62,12 @@ $('.bt_FreeboxOS_Previous').off('click').on('click', function () {
 var fbxPairHttpsSaved = null;
 function confirmLeaveStep(_next) {
     var step = $('.li_FreeboxOS_Summary.active').attr('data-href');
+    // Appairage obligatoire avant les Droits : vers l'avant, on ne quitte l'étape Authentification que si l'appairage est fait (token présent)
+    if (_next === funNext && step === 'authentification' && !fbxPairDone) {
+        logs('info', "───▶︎ :fg-warning:{{Appairage non effectué}} ::/fg: {{passage aux Droits bloqué}}");
+        jeedomUtils.showAlert({ message: '{{Vous devez d\'abord réaliser l\'authentification sur la Freebox (bouton "Lancement de l\'authentification" puis le bouton de validation de la box) avant de passer à l\'étape Droits.}}', level: 'warning' });
+        return;
+    }
     var checked = $('#checkbox_freeboxHttps').is(':checked');
     if (step !== 'security' || fbxPairHttpsSaved === null || checked === fbxPairHttpsSaved) {
         _next();
@@ -396,6 +406,7 @@ function AskTrackAuthorization() {
                             progress(-1);
                             break;
                         case "granted":
+                            fbxPairDone = true; // appairage réussi : le passage aux Droits est débloqué
                             $('.textFreebox').text('{{Félicitations, votre Freebox est maintenant reliée à Jeedom.}}');
                             logs('info', '(' + data.result.result.status + ') ' + "{{Félicitations, votre Freebox est maintenant reliée à Jeedom}}");
                             $('.FreeboxOS_OK').show();
@@ -464,6 +475,8 @@ function GetSetting() {
         },
         success: function (data) {
             //logs('info', "───▶︎ :fg-success:{{Lecture des données}}:/fg: ");
+            // Appairage fait ? (jeton présent en base) : conditionne le passage aux Droits
+            fbxPairDone = (data.result.hasToken === true);
             $('#input_freeboxIP').val(data.result.ip);
             logs('info', "───▶︎ :fg-info:IP ::/fg: " + data.result.ip);
             $('#input_freeNameAPP').val(data.result.NameAPP);

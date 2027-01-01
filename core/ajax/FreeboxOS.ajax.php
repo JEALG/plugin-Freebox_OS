@@ -1093,6 +1093,8 @@ try {
 				"Airmedia" => config::byKey('FREEBOX_AIRMEDIA', 'Freebox_OS', 0),
 				"LogLevel" => log::getLogLevel('Freebox_OS'),
 				"API" => config::byKey('FREEBOX_API', 'Freebox_OS'),
+				// Appairage fait : jeton d'application présent (vidé par Freebox_OS::resetAppairage) ; bloque le passage aux Droits si absent
+				"hasToken" => config::byKey('FREEBOX_SERVER_APP_TOKEN', 'Freebox_OS') !== '',
 			);
 			ajax::success($result);
 			break;
