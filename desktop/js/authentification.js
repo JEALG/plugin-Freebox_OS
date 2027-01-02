@@ -1276,6 +1276,8 @@ function funNext() {
             break;
         case 'authentification':
             progress(25);
+            // Suivant masqué tant que l'appairage n'est pas fait (token absent) : passage aux Droits impossible
+            $('.bt_FreeboxOS_Next').toggle(fbxPairDone);
             break;
         case 'rights':
             progress(50);
@@ -1317,6 +1319,8 @@ function funPrev() {
             break;
         case 'authentification':
             progress(25);
+            // Suivant masqué tant que l'appairage n'est pas fait (token absent) : passage aux Droits impossible
+            $('.bt_FreeboxOS_Next').toggle(fbxPairDone);
             break;
         case 'rights':
             progress(50);
